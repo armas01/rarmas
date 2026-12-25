@@ -1,0 +1,79 @@
+---
+import '@fontsource-variable/manrope';
+import '../styles/tokens.css';
+import '../styles/base.css';
+// Only the door is public. The panel's code and data come from Supabase after the sign-in is verified there.
+---
+
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0A0A0B" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>Acceso privado</title>
+    <script is:inline>
+      window.importar = (url) => import(url);
+    </script>
+  </head>
+  <body>
+    <main id="main" data-raiz>
+      <div class="puerta">
+        <h1>Acceso privado</h1>
+        <p data-estado role="status">
+          Revisando tu sesión…
+        </p>
+        <button type="button" data-entrar hidden>
+          Entrar con Google
+        </button>
+      </div>
+      <noscript>
+        <p class="puerta">Esta página necesita JavaScript.</p>
+      </noscript>
+    </main>
+    <script>
+      import '../scripts/agricultura';
+    </script>
+  </body>
+</html>
+<style>
+  .puerta {
+    min-height: 100svh;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--space-4);
+    width: min(100% - 40px, 420px);
+    margin-inline: auto;
+  }
+  h1 {
+    font-size: 2rem;
+    letter-spacing: -0.03em;
+    margin: 0;
+  }
+  p {
+    margin: 0;
+    color: var(--muted);
+  }
+  button {
+    font: inherit;
+    font-weight: 650;
+    min-height: 48px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--text);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  button[hidden] {
+    display: none;
+  }
+  button:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 3px;
+  }
+</style>

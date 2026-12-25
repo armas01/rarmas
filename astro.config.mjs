@@ -12,7 +12,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       i18n: { defaultLocale: 'en', locales: { en: 'en', es: 'es-CL' } },
-      filter: (page) => !page.endsWith('/404/'),
+      filter: (page) => !/\/(404|agricultura)\/$/.test(page),
     }),
   ],
 });
