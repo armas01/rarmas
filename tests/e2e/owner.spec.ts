@@ -14,7 +14,8 @@ for (const path of ['/', '/card/']) {
     const database: string[] = [];
     page.on('request', (r) => r.url().startsWith(cfg.url) && database.push(r.url()));
     page.on('response', (r) => {
-      if (r.url().endsWith('.js')) scripts.push(r.text());
+      // The click below leaves the page, which can cut off a body still being read.
+      if (r.url().endsWith('.js')) scripts.push(r.text().catch(() => ''));
     });
     await mockSupabase(page);
     await page.goto(path, { waitUntil: 'networkidle' });
