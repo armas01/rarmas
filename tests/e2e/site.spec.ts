@@ -455,3 +455,79 @@ test.describe('phone navbar', () => {
           }
       });
 });
+
+for (const path of ['/', '/es/'])
+  test(`photo placeholder labels fit their slots at 320px on ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(path);
+    const clipped = await page.locator('.slot .placeholder').evaluateAll(
+      (all) =>
+        all.filter((el) => {
+          const label = el.querySelector('span')!;
+          const slot = el.parentElement!;
+          return el.scrollWidth > el.clientWidth || label.getBoundingClientRect().width > slot.clientWidth;
+        }).length,
+    );
+    expect(clipped).toBe(0);
+  });
+
+test('a short screen can scroll the whole menu, starting below the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.goto('/');
+  await page.locator('.nav-toggle').click();
+  const bar = (await page.locator('header .nav-inner').boundingBox())!;
+  const first = page.locator('#mobile-menu a').first();
+  await expect.poll(async () => (await first.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  await page.mouse.move(450, 400);
+  await page.mouse.wheel(0, 2000);
+  await expect(page.locator('.overlay-cta')).toBeInViewport({ ratio: 1 });
+});
+
+test('language links have touch targets of at least 44px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/card/');
+  const lang = page.locator('.nav-inner .lang');
+  const box = (await lang.boundingBox())!;
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  for (const [dx, dy] of [
+    [0, -21],
+    [0, 21],
+    [-21, 0],
+    [21, 0],
+  ])
+    expect(
+      await lang.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), {
+        x: centre.x + dx,
+        y: centre.y + dy,
+      }),
+      `${dx},${dy}`,
+    ).toBe(true);
+  await page.goto('/');
+  await page.locator('.nav-toggle').click();
+  const menuLang = (await page.locator('.overlay-lang').boundingBox())!;
+  expect(menuLang.height).toBeGreaterThanOrEqual(44);
+  expect(menuLang.width).toBeGreaterThanOrEqual(44);
+});
+
+test('the timeline line shows if its script fails to load', async ({ page }) => {
+  await page.route(/\/_astro\/draw-line\..*\.js$/, (r) => r.abort());
+  await page.goto('/');
+  await page.locator('#timeline').scrollIntoViewIfNeeded();
+  await expect(page.locator('.timeline')).toHaveAttribute('data-motion-state', 'done');
+  await expect(page.locator('[data-line-fill]')).toHaveCSS(
+    'transform',
+    /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
+  );
+});
+
+test('chapter visuals are wider than their text on desktop, on alternating sides', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const chapters = await page.locator('#beyond article').all();
+  for (const [i, chapter] of chapters.entries()) {
+    const media = (await chapter.locator('.media').boundingBox())!;
+    const text = (await chapter.locator('.text').boundingBox())!;
+    expect(media.width / (media.width + text.width)).toBeCloseTo(0.58, 2);
+    expect(media.x < text.x).toBe(i % 2 === 0);
+  }
+});

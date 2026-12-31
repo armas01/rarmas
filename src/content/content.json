@@ -204,6 +204,7 @@
       "close": "Close"
     },
     "downloadCv": "Download CV",
+    "accountFailed": "Couldn't open Google. Try again.",
     "scrollNext": "Scroll to next section",
     "menu": "Menu",
     "photoSoon": "Photo coming soon",

@@ -41,13 +41,22 @@ const titleId = `${chapter.id}-title`;
 <style>
   .chapter {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(32px, 6vw, 96px);
     align-items: center;
     scroll-margin-top: calc(var(--nav-h) + 16px);
   }
-  .chapter:nth-of-type(even) .media {
-    order: 1;
+  /* The visuals lead: about 58% of the width against 42% for the text, on alternating sides. */
+  @media (min-width: 900px) {
+    .chapter {
+      grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    }
+    .chapter:nth-of-type(even) {
+      grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    }
+    .chapter:nth-of-type(even) .media {
+      order: 1;
+    }
   }
   .media > :global(.visual) {
     position: relative;
@@ -84,19 +93,12 @@ const titleId = `${chapter.id}-title`;
   }
   .photos {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Fewer columns when narrow, so the placeholder labels are never clipped. */
+    grid-template-columns: repeat(auto-fill, minmax(7.75rem, 1fr));
     gap: var(--space-3);
     width: 100%;
     margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
-  }
-  @media (max-width: 899px) {
-    .chapter {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .chapter:nth-of-type(even) .media {
-      order: 0;
-    }
   }
 </style>
