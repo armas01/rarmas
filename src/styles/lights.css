@@ -1,0 +1,74 @@
+/*
+ * The lights of the trip: still gradients, shared by the Professional page's backdrop and the Card's
+ * landscape. Whoever uses one places it and decides when it shows.
+ */
+[data-light] {
+  visibility: hidden;
+  opacity: 0;
+  background:
+    radial-gradient(
+      var(--size, 62vmax 52vmax) at var(--at),
+      hsl(var(--glow) / var(--power, 0.42)),
+      hsl(var(--glow) / calc(var(--power, 0.42) * 0.45)) 32%,
+      hsl(var(--glow) / calc(var(--power, 0.42) * 0.12)) 64%,
+      transparent
+    ),
+    linear-gradient(to bottom, var(--top), var(--mid) 58%, var(--low));
+}
+[data-light='night'] {
+  visibility: visible;
+  opacity: 1;
+  --top: #07080f;
+  --mid: #0a0e1e;
+  --low: #14204a;
+  --glow: 222 90% 58%;
+  --at: 82% 22%;
+}
+[data-light='violet'] {
+  --top: #0a0811;
+  --mid: #130e22;
+  --low: #2b1c50;
+  --glow: 265 78% 60%;
+  --at: 74% 40%;
+}
+[data-light='deep'] {
+  --top: #06080f;
+  --mid: #0a1024;
+  --low: #1a2560;
+  --glow: 236 82% 62%;
+  --at: 28% 22%;
+  --power: 0.36;
+}
+[data-light='cyan'] {
+  --top: #060b0e;
+  --mid: #09161c;
+  --low: #0f3a46;
+  --glow: 190 82% 44%;
+  --at: 76% 34%;
+  --power: 0.34;
+}
+[data-light='ember'] {
+  --top: #0d0809;
+  --mid: #1d0f0d;
+  --low: #5a2814;
+  --glow: 20 92% 52%;
+  --at: 58% 86%;
+  --size: 70vmax 46vmax;
+}
+[data-light='green'] {
+  --top: #060b0a;
+  --mid: #0a1a15;
+  --low: #15493a;
+  --glow: 156 62% 40%;
+  --at: 24% 66%;
+  --power: 0.36;
+}
+[data-light='dawn'] {
+  --top: #0b0c1c;
+  --mid: #2a1836;
+  --low: #c0613e;
+  --glow: 30 96% 62%;
+  --at: 50% 98%;
+  --size: 80vmax 44vmax;
+  --power: 0.8;
+}

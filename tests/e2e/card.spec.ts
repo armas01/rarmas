@@ -54,6 +54,299 @@ test('the card stays visible if its scripts fail to load', async ({ page }) => {
   await expect(page.locator('.links')).toHaveCSS('opacity', '1');
 });
 
+/** Sets the hour the page sees; the clock itself keeps running, so animations do too. */
+const atHour = (page: Page, hour: number) =>
+  page.addInitScript((h) => {
+    Date.prototype.getHours = () => h;
+  }, hour);
+
+const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
+
+/** The entrance is over: the card and what is under it are where they stay. */
+async function settled(page: Page) {
+  for (const el of await page.locator('[data-motion~="reveal-up"]').all())
+    await expect(el).toHaveAttribute('data-motion-state', 'done');
+}
+
+/**
+ * Lowest contrast between text and the pixels behind it (as in journey.spec.ts). The accessibility
+ * checker cannot tell: the landscape is a stack of see-through layers.
+ */
+async function worstContrast(page: Page) {
+  const texts = await page.evaluate(() => {
+    const out: { text: string; color: string; large: boolean; x: number; y: number; w: number; h: number }[] =
+      [];
+    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement!;
+      const style = getComputedStyle(el);
+      if (!node.textContent!.trim() || el.closest('svg, [aria-hidden="true"], .visually-hidden')) continue;
+      if (style.color === 'rgba(0, 0, 0, 0)') continue;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        const x = Math.max(0, r.x);
+        const y = Math.max(document.querySelector('header')!.getBoundingClientRect().bottom, r.y);
+        const w = Math.min(innerWidth, r.right) - x;
+        const h = Math.min(innerHeight, r.bottom) - y;
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        if (w > 4 && h > 4)
+          out.push({ text: node.textContent!.trim().slice(0, 40), color: style.color, large, x, y, w, h });
+      }
+    }
+    return out;
+  });
+  const hide = await page.addStyleTag({ content: '* { color: transparent !important; }' });
+  const shot = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
+  await hide.evaluate((el) => (el as HTMLElement).remove());
+  return page.evaluate(
+    async ({ texts, shot }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${shot}`;
+      await img.decode();
+      const canvas = new OffscreenCanvas(img.width, img.height);
+      const g = canvas.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0);
+      const lum = (rgb: number[]) => {
+        const [r, gr, b] = rgb.map((v) =>
+          v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+      };
+      return texts.flatMap((t) => {
+        const probe = new OffscreenCanvas(1, 1).getContext('2d')!;
+        const { data } = g.getImageData(Math.floor(t.x), Math.floor(t.y), Math.ceil(t.w), Math.ceil(t.h));
+        const pixels: number[][] = [];
+        for (let i = 0; i < data.length; i += 4 * 7) pixels.push([data[i], data[i + 1], data[i + 2]]);
+        // The 98th percentile of brightness: a lone star is not a background.
+        pixels.sort((a, b) => lum(a) - lum(b));
+        const back = pixels[Math.floor(pixels.length * 0.98)];
+        probe.fillStyle = `rgb(${back.join(' ')})`;
+        probe.fillRect(0, 0, 1, 1);
+        probe.fillStyle = t.color;
+        probe.fillRect(0, 0, 1, 1);
+        const front = Array.from(probe.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        const [hi, lo] = [lum(front), lum(back)].sort((a, b) => b - a);
+        const ratio = (hi + 0.05) / (lo + 0.05);
+        return ratio < (t.large ? 3 : 4.5) ? [`${t.text}: ${ratio.toFixed(2)}`] : [];
+      });
+    },
+    { texts, shot },
+  );
+}
+
+test.describe('landscape', () => {
+  for (const [hour, light] of [
+    [5, 'night'],
+    [6, 'dawn'],
+    [9, 'cyan'],
+    [17, 'ember'],
+    [20, 'night'],
+  ] as const)
+    test(`at ${hour}:00 the light is ${light}, from the first paint`, async ({ page }) => {
+      await atHour(page, hour);
+      // No module script: the light does not wait for one.
+      await page.route(/\/_astro\/.*\.js$/, (r) => r.abort());
+      await page.goto('/card/');
+      await expect(page.locator('[data-landscape] [data-light]')).toHaveAttribute('data-light', light);
+      await expect(page.locator('html')).toHaveAttribute('data-hour', light);
+    });
+
+  test('is a still picture, hidden from screen readers, that takes no click', async ({ page }) => {
+    await page.goto('/card/');
+    const landscape = page.locator('[data-landscape]');
+    await expect(landscape).toHaveAttribute('aria-hidden', 'true');
+    await expect(landscape).toHaveCSS('pointer-events', 'none');
+    await expect(landscape.locator('.ridge')).toHaveCount(3);
+    await expect(landscape.locator('.rider')).toBeVisible();
+    await expect(page.locator('canvas')).toHaveCount(0);
+    expect(await landscape.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+
+  for (const [width, height, path] of [
+    [320, 568, '/es/card/'],
+    [390, 844, '/card/'],
+    [1440, 900, '/card/'],
+  ] as const)
+    test(`text stands out in all four lights at ${width}px`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      // Eight photographs: each hour gets a page of its own.
+      for (const hour of [7, 12, 18, 22]) {
+        const tab = await page.context().newPage();
+        await tab.setViewportSize({ width, height });
+        await atHour(tab, hour);
+        await tab.goto(`${path}?met=BCG`);
+        await settled(tab);
+        await tab.locator('a[href$=".vcf"]').click();
+        await tab.waitForTimeout(800);
+        expect(await worstContrast(tab), `${hour}:00, front`).toEqual([]);
+        await tab.locator('[data-turn]').click();
+        await tab.waitForTimeout(1000);
+        expect(await worstContrast(tab), `${hour}:00, back`).toEqual([]);
+        await tab.close();
+      }
+    });
+});
+
+test.describe('where you met', () => {
+  test('the event joins the three stars as a fourth, under its name', async ({ page }) => {
+    await page.goto('/card/?met=BCG%20<b>Finals</b>');
+    const sky = page.locator('[data-sky]');
+    await expect(sky.locator('.new')).toBeVisible();
+    await expect(sky.locator('[data-met-name]')).toHaveText('BCG bFinalsb');
+    await expect(sky.locator('[data-met-name] *')).toHaveCount(0);
+    await expect(sky).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('[data-greeting]')).toHaveText('Great meeting you at BCG bFinalsb');
+  });
+
+  test('without an event there are three', async ({ page }) => {
+    await page.goto('/card/');
+    await expect(page.locator('[data-sky] .star:visible')).toHaveCount(3);
+    await expect(page.locator('[data-met-name]')).toBeHidden();
+  });
+
+  for (const [what, event] of [
+    ['long words', 'Congreso Latinoamericano de Ingenieria X'],
+    ['one unbroken word', 'W'.repeat(40)],
+  ])
+    test(`a name of 40 characters, ${what}, stays inside at 320px`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(`/card/?met=${encodeURIComponent(event)}`);
+      await settled(page);
+      const card = await box(page, '.front');
+      const name = await box(page, '[data-met-name]');
+      const who = await box(page, '.who');
+      expect(name.x).toBeGreaterThanOrEqual(card.x);
+      expect(name.x + name.width).toBeLessThanOrEqual(card.x + card.width);
+      expect(name.y + name.height).toBeLessThanOrEqual(who.y);
+      const greet = await box(page, '[data-greeting]');
+      expect(greet.x + greet.width).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    });
+});
+
+test.describe('turning the card over', () => {
+  const sides = (page: Page) => [page.locator('[data-face="front"]'), page.locator('[data-face="back"]')];
+  async function showing(page: Page, back: boolean) {
+    const [front, rear] = sides(page);
+    const [on, off] = back ? [rear, front] : [front, rear];
+    await expect(on).toHaveAttribute('aria-hidden', 'false');
+    await expect(on).not.toHaveAttribute('inert');
+    await expect(off).toHaveAttribute('aria-hidden', 'true');
+    await expect(off).toHaveAttribute('inert', '');
+    await expect(page.locator('[data-turn]')).toHaveAttribute('aria-pressed', String(back));
+  }
+
+  test('a click or the button shows a visitor three things to ask about', async ({ page }) => {
+    await page.goto('/card/');
+    const turn = page.getByRole('button', { name: 'Turn the card over' });
+    const size = (await turn.boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(43.5);
+    await expect(page.getByRole('heading', { name: 'Ask me about' })).toBeHidden();
+    await settled(page);
+    await page.locator('[data-flip]').click({ position: { x: 40, y: 100 } });
+    await showing(page, true);
+    await expect(page.getByRole('heading', { name: 'Ask me about' })).toBeVisible();
+    await expect(page.locator('.asks li')).toHaveCount(3);
+    await turn.focus();
+    await page.keyboard.press('Enter');
+    await showing(page, false);
+    await page.keyboard.press('Space');
+    await showing(page, true);
+  });
+
+  test('turned back halfway, it goes back from where it is', async ({ page }) => {
+    await page.goto('/card/');
+    await settled(page);
+    const flip = page.locator('[data-flip]');
+    // The cosine of the angle: 1 facing front, -1 facing back.
+    const facing = () => flip.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
+    const turn = page.locator('[data-turn]');
+    await turn.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(facing).toBeLessThan(0.9);
+    const before = await facing();
+    await page.keyboard.press('Enter');
+    expect(Math.abs((await facing()) - before)).toBeLessThan(0.8);
+    await expect.poll(facing).toBeGreaterThan(0.99);
+    await showing(page, false);
+  });
+
+  test('the owner finds the QR there', async ({ page }) => {
+    await asOwner(page);
+    await mockStats(page);
+    await page.goto('/card/');
+    await expectTools(page, true);
+    await page.locator('[data-turn]').click();
+    await showing(page, true);
+    await expect(page.locator('.qr svg')).toBeVisible();
+    await expect(page.locator('.asks')).toBeHidden();
+    await expect(page.locator('[data-flip-toggle]')).toHaveText('Back to card');
+    await page.locator('[data-flip-toggle]').click();
+    await showing(page, false);
+    await expect(page.locator('[data-flip-toggle]')).toHaveText('Show QR');
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the three things are written under the card, and no button is dead', async ({ page }) => {
+      await page.goto('/card/');
+      const asks = page.locator('.asks-plain');
+      await expect(asks.locator('li')).toHaveCount(3);
+      for (const ask of await asks.locator('li').all()) await expect(ask).toBeVisible();
+      await expect(page.locator('[data-turn]')).toBeHidden();
+      await expect(page.locator('[data-say-hi]')).toBeHidden();
+      await expect(page.locator('[data-landscape] [data-light="night"]')).toBeVisible();
+      await expect(page.locator('.name')).toBeVisible();
+    });
+  });
+});
+
+test.describe('Save contact', () => {
+  for (const [path, saved, hi] of [
+    ['/card/', 'Contact ready', 'Say hi on LinkedIn'],
+    ['/es/card/', 'Contacto listo', 'Salúdame en LinkedIn'],
+  ])
+    test(`downloads, says so and offers LinkedIn without moving anything on ${path}`, async ({ page }) => {
+      await page.clock.install();
+      await page.goto(path);
+      await settled(page);
+      const fixed = ['.stage', 'a[href$=".vcf"]', '.links', '.foot'];
+      const before = await Promise.all(fixed.map((s) => box(page, s)));
+      await expect(page.getByRole('link', { name: hi })).toBeHidden();
+      const download = page.waitForEvent('download');
+      await page.locator('a[href$=".vcf"]').click();
+      expect((await download).suggestedFilename()).toBe('Rodo Armas.vcf');
+      await expect(page.locator('a[href$=".vcf"]')).toHaveAccessibleName(saved);
+      await expect(page.locator('[data-save-status]')).toHaveText(saved);
+      const link = page.getByRole('link', { name: hi });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', 'https://www.linkedin.com/in/rodoarmas/');
+      expect(await Promise.all(fixed.map((s) => box(page, s)))).toEqual(before);
+      await page.clock.fastForward(5000);
+      await expect(page.locator('a[href$=".vcf"]')).not.toHaveAccessibleName(saved);
+      await expect(page.locator('[data-save-status]')).toBeEmpty();
+      await expect(link).toBeVisible();
+    });
+});
+
+test('a visitor gets the card, Save contact and the links on the first screen at 320x568', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const path of ['/card/?met=BCG', '/es/card/?met=BCG']) {
+    await page.goto(path);
+    await settled(page);
+    for (const selector of ['.stage', 'a[href$=".vcf"]', '.links']) {
+      const b = await box(page, selector);
+      expect(b.y + b.height, `${selector} on ${path}`).toBeLessThanOrEqual(568);
+    }
+  }
+});
+
 test.describe('card view', () => {
   test('visitors get the card, Save contact and links, but no sharing tools', async ({ page }) => {
     await page.goto('/card/?met=BCG%20<b>Finals</b>');
@@ -66,7 +359,8 @@ test.describe('card view', () => {
     await expect(page.locator('[data-flip-toggle]')).toBeHidden();
     await expect(page.locator('.owner-chip')).toBeHidden();
     await page.locator('[data-flip]').click();
-    await expect(page.locator('[data-flip]')).not.toHaveAttribute('data-flipped', '');
+    await expect(page.locator('.asks')).toBeVisible();
+    await expect(page.locator('.qr-side')).toBeHidden();
     const save = page.locator('a[href="/rodo-armas.vcf"]');
     await expect(save).toBeVisible();
     await expect(save).toHaveAttribute('download', /\.vcf$/);
@@ -265,8 +559,11 @@ test.describe('card view', () => {
     await expect(page.locator('body')).toHaveCSS('padding-bottom', '0px');
     const flip = page.locator('[data-flip]');
     await expect(flip).not.toHaveAttribute('data-flipped', '');
+    // What a visitor finds on the back, not the QR.
     await flip.click();
-    await expect(flip).not.toHaveAttribute('data-flipped', '');
+    await expect(flip).toHaveAttribute('data-flipped', '');
+    await expect(page.locator('.asks')).toBeVisible();
+    await expect(page.locator('.qr-side')).toBeHidden();
     expect(await stored(page, 'card:owner:2')).toBe('1');
     expect(await stored(page, AUTH_KEY)).not.toBeNull();
     await page.reload();

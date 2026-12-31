@@ -1,4 +1,4 @@
-// Owner-only tools, loaded lazily on the owner's devices: flip/QR, share sheet,
+// Owner-only tools, loaded lazily on the owner's devices: the event QR, share sheet,
 // print-ready QR downloads, and the stats panel (needs the live session).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import qrcode from 'qrcode-generator';
@@ -14,6 +14,7 @@ import {
   shareMessage,
   write,
 } from './card-shared';
+import { setFlipped } from '../components/card/flip';
 
 export function qrSvg(link: string, opts: { margin?: number } = {}): string {
   const qr = qrcode(0, 'M');
@@ -66,26 +67,6 @@ const slug = (s: string) =>
 /** Wires the tools up once. Returns how to put them away again. */
 export function initOwner(doc: Document, win: Window, root: HTMLElement | null): () => void {
   const greetTemplate = root?.dataset.greetingTemplate ?? 'Great meeting you at {event}';
-
-  // --- flip between the card and its QR side ---
-  const flip = doc.querySelector<HTMLElement>('[data-flip]');
-  const toggle = doc.querySelector<HTMLButtonElement>('[data-flip-toggle]');
-  const flipLabel = toggle?.querySelector<HTMLElement>('[data-flip-label]');
-  const front = flip?.querySelector<HTMLElement>('.front');
-  const back = flip?.querySelector<HTMLElement>('.back');
-  const frontLabel = flipLabel?.textContent ?? '';
-  const setFlipped = (on: boolean) => {
-    if (!flip || !toggle) return;
-    // Visitors can't flip the card, also after the tools are put away.
-    if (on && !root?.hasAttribute('data-owner-mode')) return;
-    flip.toggleAttribute('data-flipped', on);
-    toggle.setAttribute('aria-pressed', String(on));
-    if (flipLabel) flipLabel.textContent = on ? (toggle.dataset.labelBack ?? frontLabel) : frontLabel;
-    front?.setAttribute('aria-hidden', String(on));
-    back?.setAttribute('aria-hidden', String(!on));
-  };
-  toggle?.addEventListener('click', () => setFlipped(!flip?.hasAttribute('data-flipped')));
-  flip?.addEventListener('click', () => setFlipped(!flip.hasAttribute('data-flipped')));
 
   // --- the QR on the back follows the event you're sharing for ---
   const qrBox = doc.querySelector<HTMLElement>('.qr');
@@ -196,7 +177,7 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
     remember();
     setQr(current());
     sheet?.close();
-    setFlipped(true);
+    setFlipped(doc, true);
   });
 
   // --- print-ready QR downloads (for the event in the share sheet, or the plain card) ---
@@ -221,7 +202,7 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
 
   return () => {
     sheet?.close();
-    setFlipped(false);
+    setFlipped(doc, false);
   };
 }
 

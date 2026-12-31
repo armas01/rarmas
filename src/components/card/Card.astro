@@ -1,0 +1,538 @@
+---
+// The card itself: front, the two backs (questions for a visitor, QR for the owner) and the turn button.
+import QRCode from 'qrcode';
+import { ridge } from '../../motion/visuals/backdrop';
+import { getContent } from '../../content/schema';
+
+const content = getContent(Astro.currentLocale);
+const { card } = content;
+const cardUrl = 'https://rarmas.cl/card/';
+// QR is rendered at build time: no QR library ships to the browser.
+// The QR carries src=qr so stats can tell scans from shared links.
+const qrSvg = await QRCode.toString(`${cardUrl}?src=qr`, {
+  type: 'svg',
+  margin: 0,
+  errorCorrectionLevel: 'M',
+  color: { dark: '#0a0a0b', light: '#ffffff' },
+});
+
+// Strategy, agents and projects, in the shape they make on the Professional page. Percentages.
+const spots = [
+  { x: 5, y: 76 },
+  { x: 26, y: 14 },
+  { x: 40, y: 44 },
+];
+// Where you met.
+const met = { x: 86, y: 14 };
+
+const line = (layer: 0 | 1, from: number) =>
+  Array.from({ length: 61 }, (_, i) => {
+    const h = ridge(layer, from + (i / 60) * 0.6);
+    return `${((i / 60) * 1000).toFixed(0)} ${(96 - h * 90).toFixed(1)}`;
+  }).join(' L');
+const ridges = [line(0, 0.34), line(1, 0.2)];
+---
+
+<div class="stage" data-motion="reveal-up" data-motion-trigger="load">
+  <div class="tilt" data-motion="tilt">
+    <div class="flip" data-flip>
+      <section class="face front" data-face="front" aria-label={content.ui.cardAria}>
+        <div class="plate" aria-hidden="true">
+          {ridges.map((d, i) => (
+            <svg class={`range range${i}`} viewBox="0 0 1000 100" preserveAspectRatio="none">
+              <path class="mass" d={`M0 101 L${d} L1000 101 Z`} />
+              <path class="edge" d={`M${d}`} />
+            </svg>
+          ))}
+        </div>
+        <div class="top">
+          <img src="/logo.png" alt="" width="36" height="36" class="logo" />
+          <div class="sky" data-sky aria-hidden="true">
+            <svg class="links3" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {spots.slice(1).map((s, i) => (
+                <line x1={spots[i].x} y1={spots[i].y} x2={s.x} y2={s.y} />
+              ))}
+            </svg>
+            {spots.map((s) => (
+              <span class="star" style={`left:${s.x}%;top:${s.y}%`} />
+            ))}
+            <svg class="link4" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1={spots[2].x} y1={spots[2].y} x2={met.x} y2={met.y} />
+            </svg>
+            <span class="star new" style={`left:${met.x}%;top:${met.y}%`} />
+            <span class="met" style={`top:${met.y}%`} data-met-name />
+          </div>
+        </div>
+        <div class="who">
+          <h1 class="name">{card.name}</h1>
+          <p class="role">{card.role}</p>
+          <p class="org">{card.org}</p>
+        </div>
+        <div class="bottom">
+          <p class="tagline">{card.tagline}</p>
+          <p class="loc">{card.location}</p>
+        </div>
+      </section>
+      <div class="face back" data-face="back" aria-hidden="true" inert>
+        <section class="asks" aria-labelledby="ask-title">
+          <h2 id="ask-title">{card.askTitle}</h2>
+          <ul>
+            {card.asks.map((ask) => (
+              <li>{ask}</li>
+            ))}
+          </ul>
+        </section>
+        <section class="qr-side" aria-label={content.ui.qrAria}>
+          <div class="qr" set:html={qrSvg} role="img" aria-label={`QR code linking to ${cardUrl}`} />
+          <p class="qr-hint">{card.qrHint}</p>
+          <p class="qr-url">rarmas.cl/card</p>
+        </section>
+      </div>
+    </div>
+    <button class="turn" type="button" data-turn aria-label={card.turn} aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.700M20 4v4.700h-4.700M20 12a8 8 0 0 1-13.700 5.600L4 15.300M4 20v-4.700h4.700" />
+      </svg>
+    </button>
+  </div>
+</div>
+
+{/* Without the script the card does not turn, so what is on its back is written under it. */}
+<noscript>
+  <section class="asks-plain" aria-labelledby="ask-plain-title">
+    <h2 id="ask-plain-title">{card.askTitle}</h2>
+    <ul>
+      {card.asks.map((ask) => (
+        <li>{ask}</li>
+      ))}
+    </ul>
+  </section>
+</noscript>
+
+<style>
+  .stage {
+    position: relative;
+    width: min(100%, 440px);
+    perspective: 1200px;
+    container-type: inline-size;
+  }
+  .tilt {
+    position: relative;
+    transform-style: preserve-3d;
+  }
+  .flip {
+    position: relative;
+    aspect-ratio: 1.586;
+    transform-style: preserve-3d;
+    cursor: pointer;
+    transition:
+      transform 0.8s var(--ease-out),
+      scale 0.3s var(--ease-out);
+  }
+  .flip:active {
+    scale: 0.98;
+    transition-duration: 0.8s, 0.1s;
+  }
+  .flip[data-flipped] {
+    transform: rotateY(180deg);
+  }
+  .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+  }
+  .face,
+  .front > *,
+  .sky > * {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* --- front: layers at different depths, seen when it tilts --- */
+  .front {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: clamp(16px, 5.5cqi, 32px);
+    transform-style: preserve-3d;
+  }
+  .plate {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    border: 1px solid transparent;
+    background:
+      radial-gradient(
+          90% 110% at 92% 0%,
+          color-mix(in srgb, var(--accent-a) 26%, transparent),
+          transparent 70%
+        )
+        padding-box,
+      linear-gradient(150deg, rgb(34 34 50 / 0.9), rgb(13 13 21 / 0.92) 70%) padding-box,
+      linear-gradient(
+          140deg,
+          rgb(255 255 255 / 0.5),
+          rgb(255 255 255 / 0.1) 35%,
+          rgb(255 255 255 / 0.08) 65%,
+          color-mix(in srgb, var(--accent-b) 75%, transparent)
+        )
+        border-box;
+    box-shadow:
+      0 40px 90px -30px rgb(0 0 0 / 0.85),
+      0 12px 32px -16px rgb(0 0 0 / 0.7),
+      inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+  .range {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .range0 {
+    height: 36%;
+  }
+  .range1 {
+    height: 20%;
+  }
+  .range .mass {
+    fill: rgb(6 6 11 / 0.35);
+  }
+  .range .edge {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.1);
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .range1 .edge {
+    stroke: rgb(255 255 255 / 0.16);
+  }
+  .top {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: 6cqi;
+    transform-style: preserve-3d;
+  }
+  .logo {
+    box-sizing: border-box;
+    width: clamp(32px, 9cqi, 46px);
+    height: clamp(32px, 9cqi, 46px);
+    padding: 5px;
+    border-radius: 10px;
+    background: #fff;
+    backface-visibility: hidden;
+  }
+  .sky {
+    position: relative;
+    flex: 1;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .sky svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .sky line {
+    stroke: hsl(222 90% 84% / 0.45);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .star {
+    position: absolute;
+    width: clamp(14px, 4.6cqi, 24px);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(
+      circle closest-side,
+      #fff 0 24%,
+      color-mix(in srgb, var(--accent-a) 65%, transparent) 36%,
+      transparent
+    );
+  }
+  .met {
+    position: absolute;
+    right: 0;
+    margin-top: clamp(8px, 2.6cqi, 14px);
+    max-width: 48%;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-align: right;
+    font-size: clamp(0.6875rem, 2.8cqi, 0.9375rem);
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .sky:not([data-met]) :is(.link4, .new, .met) {
+    display: none;
+  }
+  /* Drawn on once the card is there: the line, then the star and its name. */
+  .sky .link4 {
+    animation: draw 0.7s var(--ease-out) 0.9s backwards;
+  }
+  .sky .new,
+  .met {
+    animation: appear 0.6s var(--ease-out) 1.35s backwards;
+  }
+  @keyframes draw {
+    from {
+      clip-path: inset(-8px 60% -8px 0);
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+    }
+    to {
+      clip-path: inset(-8px 0 -8px 0);
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  .who {
+    position: relative;
+  }
+  .name {
+    font-size: clamp(1.75rem, 9.4cqi, 3.25rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+  .role {
+    margin-top: clamp(6px, 2cqi, 12px);
+    font-weight: 700;
+    font-size: clamp(0.875rem, 4cqi, 1.3125rem);
+    line-height: 1.3;
+  }
+  .org {
+    color: var(--muted);
+    font-size: clamp(0.8125rem, 3.6cqi, 1.125rem);
+    line-height: 1.35;
+  }
+  .bottom {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    /* Clear of the turn button. */
+    padding-right: 30px;
+    margin-top: clamp(0px, 1.5cqi, 12px);
+  }
+  /* Flat and sharp at rest; the layers part while the card is tilted toward the pointer. */
+  .sky,
+  .who,
+  .bottom {
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tilt:hover .sky {
+      transform: translateZ(22px);
+    }
+    .tilt:hover .who {
+      transform: translateZ(12px);
+    }
+    .tilt:hover .bottom {
+      transform: translateZ(7px);
+    }
+  }
+  .tagline {
+    font-size: clamp(0.71875rem, 3.3cqi, 1rem);
+    font-weight: 600;
+    line-height: 1.35;
+    color: color-mix(in srgb, var(--accent-a) 55%, #fff);
+    text-wrap: balance;
+  }
+  .loc {
+    font-size: clamp(0.625rem, 2.5cqi, 0.75rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* --- back --- */
+  .back {
+    transform: rotateY(180deg);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background:
+      radial-gradient(
+        100% 120% at 0% 0%,
+        color-mix(in srgb, var(--accent-b) 24%, transparent),
+        transparent 65%
+      ),
+      #12121c;
+    box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.85);
+  }
+  .asks {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+    padding: clamp(14px, 6cqi, 36px);
+  }
+  .asks h2,
+  .asks-plain h2 {
+    font-size: clamp(0.6875rem, 2.8cqi, 0.8125rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--accent-a) 55%, #fff);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .asks ul {
+    margin-top: clamp(4px, 2cqi, 14px);
+  }
+  /* Clear of the turn button. */
+  .asks li:last-child {
+    padding-right: 36px;
+  }
+  li {
+    position: relative;
+    padding-left: 18px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  .asks li {
+    padding-block: clamp(5px, 1.9cqi, 14px);
+    font-size: clamp(0.8125rem, 3.8cqi, 1.1875rem);
+  }
+  .asks li + li {
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+  }
+  li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: calc(0.65em - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent-a) 70%, #fff);
+    box-shadow: 0 0 8px var(--accent-a);
+  }
+  .asks li::before {
+    top: calc(clamp(5px, 1.9cqi, 14px) + 0.65em - 4px);
+  }
+  .qr-side {
+    display: none;
+    grid-template-columns: 46% minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    column-gap: clamp(14px, 5cqi, 28px);
+    height: 100%;
+    padding: clamp(14px, 6cqi, 30px);
+  }
+  :global(.card-page[data-owner-mode]) .asks {
+    display: none;
+  }
+  :global(.card-page[data-owner-mode]) .qr-side {
+    display: grid;
+  }
+  :global(.card-page[data-owner-mode]) .back {
+    background: #fff;
+    color: #0a0a0b;
+  }
+  .qr {
+    grid-row: span 2;
+    align-self: center;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .qr-hint {
+    align-self: end;
+    font-weight: 700;
+    font-size: clamp(0.9375rem, 4.4cqi, 1.3125rem);
+    line-height: 1.2;
+  }
+  .qr-url {
+    align-self: start;
+    margin-top: 6px;
+    /* Clear of the turn button. */
+    padding-right: 40px;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    color: rgb(10 10 11 / 0.66);
+  }
+
+  .turn {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 50%;
+    background: #232334;
+    color: #f5f5f7;
+    cursor: pointer;
+    transform: translateZ(4px);
+    transition: scale 0.25s var(--ease-out);
+  }
+  .turn:active {
+    scale: 0.97;
+    transition-duration: 0.1s;
+  }
+  .turn svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .asks-plain {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    width: min(100%, 440px);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: rgb(14 14 22 / 0.86);
+  }
+  .asks-plain ul {
+    display: grid;
+    gap: var(--space-2);
+    font-size: 0.9375rem;
+  }
+
+  /* Narrow phones: a little taller, so the name of the place fits above mine. */
+  @media (max-width: 359px) {
+    .flip {
+      aspect-ratio: 1.36;
+    }
+  }
+  @media (min-width: 900px) {
+    /* As large as the height of the screen allows. */
+    .stage {
+      width: clamp(440px, (100svh - 480px) * 1.586, 560px);
+    }
+  }
+</style>

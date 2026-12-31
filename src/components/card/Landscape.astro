@@ -1,0 +1,180 @@
+---
+// The mountains, stars and rider behind the Card: a still picture in the light of the visitor's hour.
+import { SPAN, ridge } from '../../motion/visuals/backdrop';
+import '../../styles/lights.css';
+
+const STEPS = 130;
+const outline = (layer: 0 | 1 | 2) =>
+  Array.from({ length: STEPS + 1 }, (_, i) => {
+    const u = (i / STEPS) * SPAN;
+    return `${((i / STEPS) * 1000).toFixed(1)} ${(100 - ridge(layer, u) * 100).toFixed(1)}`;
+  }).join(' L');
+const layers = [0, 1, 2] as const;
+
+// A fixed sequence, so builds are the same.
+let seed = 11;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const stars = Array.from({ length: 80 }, () => ({
+  x: (rand() * 100).toFixed(2),
+  y: (rand() * 76).toFixed(2),
+  r: (0.5 + rand() ** 3 * 1.1).toFixed(2),
+  o: (0.25 + rand() * 0.6).toFixed(2),
+}));
+
+// Where the rider stands on the near ridge, as a share of its width.
+const RIDER = 0.085;
+const height = ridge(2, RIDER * SPAN);
+---
+
+<div class="landscape" data-landscape aria-hidden="true">
+  <div class="light" data-light="night"></div>
+  <script is:inline>
+    // Before the first paint, so the light never changes in front of the visitor.
+    (function (light) {
+      const h = new Date().getHours();
+      const at = h >= 6 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'cyan' : h >= 17 && h < 20 ? 'ember' : 'night';
+      light.dataset.light = at;
+      document.documentElement.dataset.hour = at;
+    })(document.currentScript.previousElementSibling);
+  </script>
+  <svg class="stars">
+    {stars.map((s) => (
+      <circle cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} opacity={s.o} />
+    ))}
+  </svg>
+  {layers.map((layer) => (
+    <svg class={`ridge r${layer}`} viewBox="0 0 1000 100" preserveAspectRatio="none">
+      <path class="mass" d={`M0 101 L${outline(layer)} L1000 101 Z`} />
+      <path class="edge" d={`M${outline(layer)}`} />
+    </svg>
+  ))}
+  <div class="near">
+    <svg
+      class="rider"
+      viewBox="0 0 48 34"
+      style={`left:${RIDER * 100}%;bottom:${(height * 100).toFixed(1)}%`}
+    >
+      <defs>
+        <linearGradient id="card-beam">
+          <stop offset="0" stop-color="#ffecc4" stop-opacity="0.5" />
+          <stop offset="1" stop-color="#ffecc4" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path class="beam" d="M39 15 L92 6 V32 Z" />
+      <circle class="wheel" cx="10" cy="26" r="6.5" />
+      <circle class="wheel" cx="37" cy="26" r="6.5" />
+      <path
+        class="body"
+        d="M10 26 L17 17 H30 L37 26 M30 17 L33 11 H37 M14 17 H7 V11 H14 Z M17 17 L24 25 L31 18"
+      />
+      <path class="body" d="M20 16 L22 7 L31 12" />
+      <circle class="head" cx="23" cy="4" r="3.6" />
+    </svg>
+  </div>
+</div>
+
+<style>
+  .landscape {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    z-index: -1;
+    overflow: hidden;
+    background: #07080f;
+    pointer-events: none;
+    contain: strict;
+  }
+  .light,
+  .stars {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+  .landscape .light {
+    visibility: visible;
+    opacity: 1;
+  }
+  .stars {
+    fill: #fff;
+  }
+  :global(html[data-hour='cyan']) .stars {
+    opacity: 0.4;
+  }
+  :global(html[data-hour='ember']) .stars {
+    opacity: 0.3;
+  }
+  :global(html[data-hour='dawn']) .stars {
+    opacity: 0.15;
+  }
+  .ridge,
+  .near {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: max(130%, 1150px);
+    max-width: none;
+  }
+  .r0 {
+    height: 34vh;
+    height: 34lvh;
+  }
+  .r1 {
+    height: 23vh;
+    height: 23lvh;
+  }
+  .r2,
+  .near {
+    height: 11vh;
+    height: 11lvh;
+  }
+  .mass {
+    fill: #08080d;
+  }
+  .r0 .mass {
+    opacity: 0.38;
+  }
+  .r1 .mass {
+    opacity: 0.62;
+  }
+  .edge {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.11);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .r2 .edge {
+    stroke: rgb(255 255 255 / 0.3);
+  }
+  .rider {
+    position: absolute;
+    width: 34px;
+    max-width: none;
+    overflow: visible;
+    /* Wheels on the ground, leaning with the slope. */
+    margin: 0 0 -3px -17px;
+    transform-origin: 50% 100%;
+    transform: rotate(-3deg);
+  }
+  .rider :is(.wheel, .body) {
+    fill: none;
+    stroke: #f5f5f7;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .head {
+    fill: #f5f5f7;
+  }
+  .beam {
+    fill: url(#card-beam);
+  }
+  /* Short screens: the links reach down to the ridge. */
+  @media (max-height: 640px) {
+    .rider {
+      opacity: 0.4;
+    }
+  }
+</style>
