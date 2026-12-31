@@ -59,6 +59,13 @@ export const ContentSchema = z.object({
     flipBack: Text,
     cv: Text,
     qrHint: Text,
+    // The side a visitor finds when turning the card over
+    askTitle: Text,
+    asks: z.array(Text).length(3),
+    turn: Text,
+    // After the contact file is handed over
+    saved: Text,
+    sayHi: Text,
   }),
   strategy: z.object({
     eyebrow: Text,

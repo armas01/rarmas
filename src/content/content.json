@@ -102,7 +102,16 @@
     "previewNone": "Your card, without a greeting",
     "ownerNote": "Owner view: only on this device.",
     "ownerExit": "See it as a visitor",
-    "cv": "CV"
+    "cv": "CV",
+    "askTitle": "Ask me about",
+    "asks": [
+      "The AI I helped build in 36 hours",
+      "Front desk at a lodge in Big Sur",
+      "Why Orion looks upside down from Chile"
+    ],
+    "turn": "Turn the card over",
+    "saved": "Contact ready",
+    "sayHi": "Say hi on LinkedIn"
   },
   "strategy": {
     "eyebrow": "Strategy",

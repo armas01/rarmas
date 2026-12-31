@@ -102,7 +102,16 @@
     "previewNone": "Tu tarjeta, sin saludo",
     "ownerNote": "Vista de dueño: solo en este dispositivo.",
     "ownerExit": "Verla como visitante",
-    "cv": "CV"
+    "cv": "CV",
+    "askTitle": "Pregúntame por",
+    "asks": [
+      "La IA que hicimos en 36 horas",
+      "La recepción de un lodge en Big Sur",
+      "Por qué Orión se ve al revés desde Chile"
+    ],
+    "turn": "Dar vuelta la tarjeta",
+    "saved": "Contacto listo",
+    "sayHi": "Salúdame en LinkedIn"
   },
   "strategy": {
     "eyebrow": "Estrategia",
