@@ -1,13 +1,366 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
+import {
+  STOPS,
+  STOP_ANGLE,
+  REST,
+  apertureToView,
+  bladePath,
+} from '../../motion/visuals/lens';
 import type { Content } from '../../content/schema';
 
 interface Props {
   chapter: Content['beyond']['chapters'][number];
 }
 const { chapter } = Astro.props;
+
+// The static state: f/2.8, lens at rest.
+const INDEX = 1;
+const { radius, blur } = apertureToView(STOPS[INDEX]);
+const x = REST.x * 100;
+const y = REST.y * 100;
+// circle() percentages are relative to the diagonal over √2 (707 units here).
+const clip = `circle(${((radius / 707.1) * 100).toFixed(2)}% at ${x}% ${y}%)`;
+const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
 ---
 
 <ChapterFrame chapter={chapter} hue={265}>
-  <div slot="visual" class="visual" data-motion="lens"></div>
+  <div slot="visual" class="visual" data-motion="lens">
+    <div class="scene" data-scene aria-hidden="true">
+      {[false, true].map((sharp) => (
+        <svg
+          class:list={['view', sharp ? 'sharp' : 'soft']}
+          data-sharp={sharp ? '' : undefined}
+          data-blur={sharp ? undefined : ''}
+          style={sharp ? `clip-path:${clip}` : `filter:blur(${(blur * 0.6).toFixed(1)}px)`}
+          viewBox="0 60 800 600"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <linearGradient id={`lens-sky-${Number(sharp)}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0d0c13" />
+              <stop offset="0.6" style="stop-color:hsl(265 45% 30%)" />
+            </linearGradient>
+            <radialGradient id={`lens-sun-${Number(sharp)}`}>
+              <stop offset="0" style="stop-color:hsl(265 95% 85%)" stop-opacity="0.75" />
+              <stop offset="1" style="stop-color:hsl(265 90% 65%)" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+
+          <rect x="-60" y="-60" width="920" height="720" fill={`url(#lens-sky-${Number(sharp)})`} />
+          <circle cx="536" cy="212" r="150" fill={`url(#lens-sun-${Number(sharp)})`} />
+          <circle class="sun" cx="536" cy="212" r="34" />
+
+          <path
+            class="ridge far"
+            d="M-60 285 L40 215 L80 232 L150 150 L185 182 L215 170 L290 250 L345 205 L400 135 L432 168 L455 160 L520 240 L570 200 L610 222 L680 140 L725 185 L760 176 L860 250 V430 H-60 Z"
+          />
+          <path
+            class="line dim"
+            d="M122 179 L138 172 L146 186 L156 175 L165 188 L176 176 M372 166 L388 160 L397 175 L407 160 L418 172 L429 165 M652 169 L667 164 L678 180 L688 165 L697 176 L713 174"
+          />
+          <path
+            class="ridge mid"
+            d="M-60 335 L50 268 L105 290 L190 232 L250 285 L300 300 L370 268 L430 316 L480 335 L560 300 L640 248 L700 280 L750 265 L860 318 V460 H-60 Z"
+          />
+          <path
+            class="line dim"
+            d="M190 232 C204 262 180 284 198 318 C206 334 196 350 204 364 M640 248 C626 276 652 294 634 326 C626 342 636 356 628 370 M370 268 C378 292 362 306 372 334"
+          />
+          <path
+            class="ridge near"
+            d="M-60 322 C30 326 90 370 170 388 C230 400 262 402 310 405 H-60 Z M860 312 C770 330 722 370 644 386 C592 396 546 401 494 405 H860 Z"
+          />
+
+          <rect class="lake" x="-60" y="404" width="920" height="260" />
+          <path
+            class="line reflect"
+            d="M150 412 L190 446 L215 428 L250 420 M350 410 L400 462 L432 436 L455 442 L500 414"
+          />
+          <path
+            class="line glint"
+            d="M508 414 H566 M520 424 H552 M500 434 H530 M544 434 H572 M516 446 H556 M526 462 H546 M506 478 H522"
+          />
+          <path
+            class="line dim"
+            d="M40 430 H130 M240 446 H330 M90 470 H150 M330 510 H420 M180 528 H236 M370 556 H470"
+          />
+
+          <path
+            class="shore"
+            d="M860 438 C760 434 700 452 620 456 C548 460 476 448 434 468 C404 486 450 500 520 505 C600 512 646 540 668 660 H860 Z"
+          />
+          <path class="shore" d="M-60 498 C58 484 132 520 212 560 C244 576 266 592 282 660 H-60 Z" />
+
+          <g transform="translate(-183 -160) scale(1.35)">
+          <g class="araucaria">
+            <path class="solid" d="M599 458 L603.5 338 H608.5 L613 458 Z" />
+            <path
+              class="solid"
+              d="M558 350 C560 330 580 318 606 316 C632 318 652 330 654 350 C647 343 638 343 633 350 C627 341 617 341 613 349 C608 343 603 343 599 349 C595 341 585 341 579 350 C574 343 565 343 558 350 Z"
+            />
+            <path
+              class="solid"
+              d="M604 368 C588 374 574 370 566 362 C558 362 554 352 560 346 C566 343 570 350 570 354 C578 362 592 362 604 358 Z M608 368 C624 374 638 370 646 362 C654 362 658 352 652 346 C646 343 642 350 642 354 C634 362 620 362 608 358 Z M604 394 C592 400 580 398 574 390 C566 390 563 381 569 376 C575 373 578 379 579 383 C586 388 596 388 604 384 Z M608 394 C620 400 632 398 638 390 C646 390 649 381 643 376 C637 373 634 379 633 383 C626 388 616 388 608 384 Z"
+            />
+          </g>
+
+          <g class="hut">
+            <path class="solid" d="M492 458 V428 L522 406 L552 428 V458 Z" />
+            <path class="line" d="M480 436 L522 402 L564 436 M538 414 V400 H547 V422" />
+            <rect class="window" x="501" y="434" width="15" height="13" />
+            <path class="line" d="M527 458 V437 H542 V458" />
+          </g>
+          </g>
+
+          {sharp && (
+            <g class="detail">
+              <path
+                class="stars"
+                d="M70 60h.1 M130 112h.1 M210 48h.1 M286 92h.1 M352 36h.1 M468 74h.1 M610 52h.1 M668 96h.1 M742 40h.1 M255 140h.1 M760 120h.1 M420 100h.1"
+              />
+              <path class="line" d="M300 118 q7 -7 13 0 q6 -7 13 0 M338 100 q5 -5 9 0 q4 -5 9 0" />
+              <path
+                class="line fine"
+                d="M150 150 L142 196 L150 214 M150 150 L170 206 L166 232 M400 135 L386 196 L396 224 M400 135 L424 200 L418 232 M680 140 L660 204 L668 226 M680 140 L704 198 L700 216 M345 205 L330 244 M570 200 L588 240 M40 215 L60 250"
+              />
+              <path
+                class="line fine"
+                d="M50 268 L64 300 L56 316 M190 232 L164 282 L172 300 M190 232 L222 292 M640 248 L606 306 M640 248 L674 302 L668 320 M750 265 L736 300 M370 268 L346 312 M105 290 L92 318"
+              />
+              <path
+                class="line fine pines"
+                d="M10 344 l5 -15 l5 15 M28 352 l6 -18 l6 18 M50 362 l5 -14 l5 14 M70 374 l6 -18 l6 18 M96 382 l4 -12 l4 12 M116 388 l5 -15 l5 15 M140 394 l4 -12 l4 12 M668 382 l5 -15 l5 15 M690 372 l6 -18 l6 18 M712 362 l5 -15 l5 15 M736 352 l6 -19 l6 19 M762 344 l5 -15 l5 15 M786 338 l6 -18 l6 18"
+              />
+              <g transform="translate(-183 -160) scale(1.35)">
+                <path
+                  class="line fine"
+                  d="M568 336 l4 -7 l4 7 M584 329 l4 -8 l4 8 M602 327 l4 -8 l4 8 M620 329 l4 -8 l4 8 M636 336 l4 -7 l4 7 M603 436 l6 -5 M603 418 l6 -5 M603 404 l6 -5"
+                />
+              <path
+                class="line fine"
+                d="M497 428 V458 M521 412 V430 M547 428 V458 M508.5 434 V447 M501 440.5 H516 M490 428 L522 410 L554 428 M538 448 h.5 M486 458 H558 M556 452 a3 3 0 1 0 .1 0 M563 452 a3 3 0 1 0 .1 0 M559.5 446 a3 3 0 1 0 .1 0"
+              />
+              <path class="line fine smoke" d="M543 394 c-8 -8 8 -14 0 -23 c-7 -8 6 -14 2 -22" />
+              <g class="hiker">
+                <circle class="solid" cx="466" cy="432" r="4.5" />
+                <path class="line" d="M466 437 L464 450 L459 462 M464 450 L470 461 M465 440 L474 446 L477 462" />
+                <path class="solid" d="M462 438 h-7 v11 h7 Z" />
+              </g>
+              </g>
+              <path class="line fine path" d="M476 466 C500 478 540 470 566 484 C596 500 640 494 700 520" />
+              <g class="canoe">
+                <path class="solid" d="M268 482 Q306 500 346 481 Q308 488 268 482 Z" />
+                <circle class="solid" cx="306" cy="464" r="4" />
+                <path class="line" d="M306 468 L305 484 M292 458 L324 492 M255 494 H286 M330 494 H362" />
+              </g>
+              <path
+                class="line fine"
+                d="M40 560 q-4 -26 -14 -38 M48 562 q2 -30 -2 -46 M58 564 q6 -24 18 -34 M150 586 q-3 -20 -12 -30 M160 588 q4 -22 14 -30 M700 556 q-4 -22 -13 -32 M712 558 q3 -24 12 -34 M470 488 h14 M560 494 q8 -6 16 0 M620 476 q10 -7 20 0"
+              />
+            </g>
+          )}
+        </svg>
+      ))}
+
+      <svg
+        class="ring"
+        data-ring
+        viewBox="-132 -132 264 264"
+        style={`left:${x}%;top:${y}%;width:${((radius * 2.64) / 8).toFixed(2)}%`}
+      >
+        <path class="blades" data-blades d={bladePath(STOPS[INDEX])} />
+        <circle class="band" r="113" />
+        <circle class="edge" r="101" />
+        <circle class="edge" r="126" />
+        {ticks.map((a) => (
+          <path class="tick" d="M0 -126 V-121.5" transform={`rotate(${a})`} />
+        ))}
+        <g class="marks" data-marks style={`transform:rotate(${-INDEX * STOP_ANGLE}deg)`}>
+          {STOPS.map((f, i) => (
+            <text transform={`rotate(${i * STOP_ANGLE})`} y="-106">{f}</text>
+          ))}
+        </g>
+        <path class="index" d="M-5 -135 H5 L0 -125 Z" />
+      </svg>
+    </div>
+
+    <div class="control" data-control>
+      <span aria-hidden="true">{chapter.labels.aperture}</span>
+      <input
+        type="range"
+        min="0"
+        max={STOPS.length - 1}
+        step="1"
+        value={INDEX}
+        aria-label={chapter.labels.aperture}
+        aria-valuetext={`f/${STOPS[INDEX]}`}
+      />
+      <output aria-hidden="true">f/{STOPS[INDEX]}</output>
+    </div>
+  </div>
 </ChapterFrame>
+
+<style>
+  .visual {
+    touch-action: pan-y;
+  }
+  .visual[data-ready] {
+    cursor: crosshair;
+  }
+  /* Larger than the frame so the blur never shows a faded border. */
+  .scene {
+    position: absolute;
+    inset: -20px;
+  }
+  .view {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .soft {
+    will-change: transform;
+  }
+  .view :is(path, circle, rect) {
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-width: 1.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .view .line {
+    fill: none;
+    stroke: hsl(265 45% 86% / 0.85);
+  }
+  .view .dim {
+    stroke: hsl(265 45% 82% / 0.4);
+  }
+  .view .fine {
+    stroke: hsl(265 55% 86% / 0.7);
+    stroke-width: 1;
+  }
+  .sun {
+    fill: hsl(265 90% 86%);
+    stroke: none;
+  }
+  /* Farther ridges are paler: the air between them and the camera. */
+  .ridge.far {
+    fill: hsl(262 32% 36%);
+    stroke: hsl(265 60% 84% / 0.75);
+  }
+  .ridge.mid {
+    fill: hsl(260 30% 22%);
+    stroke: hsl(265 55% 80% / 0.75);
+  }
+  .ridge.near {
+    fill: hsl(258 28% 12%);
+    stroke: hsl(265 50% 74% / 0.7);
+  }
+  .lake {
+    fill: hsl(258 34% 17%);
+    stroke: hsl(265 60% 80% / 0.55);
+  }
+  .view .reflect {
+    stroke: hsl(265 50% 75% / 0.3);
+  }
+  .view .glint {
+    stroke: hsl(265 95% 84% / 0.85);
+  }
+  .shore {
+    fill: #0d0c11;
+    stroke: hsl(265 45% 78% / 0.75);
+  }
+  .solid {
+    fill: #141218;
+    stroke: hsl(265 45% 88%);
+  }
+  .window {
+    fill: hsl(265 95% 80%);
+    stroke: hsl(265 95% 90%);
+  }
+  .view .stars {
+    stroke: #fff;
+    stroke-width: 2.2;
+  }
+
+  .ring {
+    position: absolute;
+    aspect-ratio: 1;
+    overflow: visible;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .ring :is(path, circle) {
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .blades {
+    fill: hsl(258 12% 19% / 0.96);
+    stroke: hsl(265 30% 82% / 0.65);
+    stroke-width: 1.25;
+  }
+  .band {
+    fill: none;
+    stroke: #121116;
+    stroke-width: 24;
+    /* the barrel scales with the lens, unlike the line art */
+    vector-effect: none !important;
+  }
+  .edge {
+    fill: none;
+    stroke: hsl(265 35% 88%);
+    stroke-width: 1.75;
+  }
+  .tick {
+    stroke: hsl(265 30% 82% / 0.65);
+    stroke-width: 1;
+  }
+  .marks {
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  text {
+    fill: hsl(265 40% 90%);
+    font-size: 12px;
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .index {
+    fill: hsl(265 90% 72%);
+  }
+
+  .control {
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+    display: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: rgb(10 10 11 / 0.82);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: auto;
+  }
+  .visual[data-ready] .control {
+    display: flex;
+  }
+  output {
+    min-width: 4.5ch;
+    color: hsl(265 90% 82%);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    accent-color: hsl(265 85% 72%);
+    cursor: pointer;
+  }
+</style>
