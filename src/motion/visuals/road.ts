@@ -1,232 +1,219 @@
 import type { MotionModule } from '../types';
 
 type Point = [number, number];
-/** A start point followed by cubic Bézier segments (two controls and an end), in an 800 × 600 view. */
-export const ROAD: { start: Point; curves: [Point, Point, Point][] } = {
-  start: [-40, 548],
-  curves: [
-    [
-      [150, 562],
-      [360, 548],
-      [530, 520],
-    ],
-    [
-      [630, 505],
-      [715, 480],
-      [710, 435],
-    ], // hairpin on the right
-    [
-      [705, 392],
-      [630, 390],
-      [550, 396],
-    ],
-    [
-      [450, 404],
-      [345, 408],
-      [250, 375],
-    ],
-    [
-      [175, 349],
-      [112, 335],
-      [115, 300],
-    ], // hairpin on the left
-    [
-      [119, 265],
-      [175, 262],
-      [250, 268],
-    ],
-    [
-      [330, 276],
-      [470, 278],
-      [560, 244],
-    ],
-    [
-      [620, 222],
-      [640, 196],
-      [590, 180],
-    ],
-    [
-      [545, 166],
-      [470, 168],
-      [455, 140],
-    ],
-    [
-      [448, 122],
-      [462, 112],
-      [482, 104],
-    ], // over the pass
-  ],
-};
-/** Where the bike stands in the static picture. */
-export const REST_T = 0.72;
-/** Radius of a wheel on the road, in view units, at a middling distance. */
-const WHEEL_RADIUS = 26;
+type Curve = [Point, Point, Point, Point];
 
-type PathLike = Pick<SVGPathElement, 'getTotalLength' | 'getPointAtLength'>;
+/** Height of a road segment in its own units. Each stop has one, stretched to the stop's height. */
+export const TALL = 1000;
+
+/**
+ * The road past one stop: it crosses the middle line at the top, swings out to `peak` half way down
+ * and crosses back at the bottom, so that segments on alternate sides join into one road. The `last`
+ * one comes back heading straight down.
+ */
+export function bend(mid: number, peak: number, last = false): [Curve, Curve] {
+  // Both sides of a join lie on one straight line, so the road has no corner there.
+  const lean = mid + (peak - mid) * 0.6;
+  return [
+    [
+      [mid, 0],
+      [lean, 110],
+      [peak, 160],
+      [peak, 330],
+    ],
+    [
+      [peak, 670],
+      [peak, 840],
+      [last ? mid : lean, 890],
+      [mid, TALL],
+    ],
+  ];
+}
+
+const xy = (p: Point) => p.map((v) => +v.toFixed(1)).join(' ');
+/** `k` of the way from `a` past `b`. */
+const beyond = (a: Point, b: Point, k: number): Point => [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k];
+
+/**
+ * The bend as path data. It runs a little past each join, so that a segment cut at its edge has no
+ * notch there.
+ */
+export function bendPath(mid: number, peak: number, last = false): string {
+  const [a, b] = bend(mid, peak, last);
+  const over = 0.3;
+  const end = last ? '' : ` L${xy(beyond(b[2], b[3], over))}`;
+  return `M${xy(beyond(a[1], a[0], over))} L${xy(a[0])} C${a.slice(1).map(xy).join(' ')} L${xy(b[0])} C${b
+    .slice(1)
+    .map(xy)
+    .join(' ')}${end}`;
+}
+
+const cubic = (c: Curve, axis: 0 | 1, t: number) => {
+  const u = 1 - t;
+  return (
+    u * u * u * c[0][axis] + 3 * u * u * t * c[1][axis] + 3 * u * t * t * c[2][axis] + t * t * t * c[3][axis]
+  );
+};
+
+/** Where the road is across, at `y` (0 to TALL) down the segment. */
+export function bendX(mid: number, peak: number, y: number, last = false): number {
+  const [a, b] = bend(mid, peak, last);
+  if (y > a[3][1] && y < b[0][1]) return peak;
+  const curve = y <= a[3][1] ? a : b;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const t = (lo + hi) / 2;
+    if (cubic(curve, 1, t) < y) lo = t;
+    else hi = t;
+  }
+  return cubic(curve, 0, lo);
+}
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
-const heading = (a: DOMPoint, b: DOMPoint) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-
-/** The road as points along its length, so it can be measured without a browser. */
-export function sampleRoad(road: typeof ROAD): PathLike {
-  const points: Point[] = [road.start];
-  const lengths = [0];
-  let from = road.start;
-  for (const [c1, c2, to] of road.curves) {
-    for (let i = 1; i <= 48; i++) {
-      const t = i / 48;
-      const u = 1 - t;
-      const at = (axis: 0 | 1) =>
-        u * u * u * from[axis] + 3 * u * u * t * c1[axis] + 3 * u * t * t * c2[axis] + t * t * t * to[axis];
-      const p: Point = [at(0), at(1)];
-      const last = points[points.length - 1];
-      lengths.push(lengths[lengths.length - 1] + Math.hypot(p[0] - last[0], p[1] - last[1]));
-      points.push(p);
-    }
-    from = to;
-  }
-  const total = lengths[lengths.length - 1];
-  return {
-    getTotalLength: () => total,
-    getPointAtLength: (s: number) => {
-      const d = clamp(s, 0, total);
-      let lo = 0;
-      let hi = lengths.length - 1;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (lengths[mid] > d) hi = mid;
-        else lo = mid;
-      }
-      const k = (d - lengths[lo]) / (lengths[hi] - lengths[lo] || 1);
-      return {
-        x: points[lo][0] + (points[hi][0] - points[lo][0]) * k,
-        y: points[lo][1] + (points[hi][1] - points[lo][1]) * k,
-      } as DOMPoint;
-    },
-  };
-}
 
 /**
- * Where the bike is at fraction t of the path: position, direction of travel in degrees, and lean
- * from how much the road turns around it (positive to the right), at most 35°.
+ * How the side view of the bike sits on a stretch that moves `slope` px across for each px down.
+ * It faces the way the road goes, keeping `was` where the road runs straight, and tilts gently.
  */
-export function bikePose(path: PathLike, t: number): { x: number; y: number; angle: number; lean: number } {
-  const length = path.getTotalLength();
-  const s = clamp(t, 0, 1) * length;
-  const reach = length * 0.02;
-  const mid = clamp(s, reach, length - reach);
-  const before = path.getPointAtLength(mid - reach);
-  const here = path.getPointAtLength(mid);
-  const after = path.getPointAtLength(mid + reach);
-  const { x, y } = path.getPointAtLength(s);
-  const turn = wrap(heading(here, after) - heading(before, here));
-  return { x, y, angle: heading(before, after), lean: clamp(turn * 0.6, -35, 35) };
+export function bikePose(slope: number, was: 1 | -1): { facing: 1 | -1; tilt: number } {
+  const facing = Math.abs(slope) < 0.04 ? was : slope > 0 ? 1 : -1;
+  return { facing, tilt: clamp((Math.atan(slope) * 180) / Math.PI / 3, -14, 14) };
 }
 
-/** 0 at the pass, 1 at the bottom of the picture. */
-const nearness = (y: number) => clamp((y - 100) / 460, 0, 1);
+/** Share of the screen height, from the top, where the bike rides. */
+const READING = 0.58;
+/** Where the road starts, in px below the top of the list. */
+const START = 24;
+/** Px the wheel rolls for one degree of turn. */
+const ROLL = 0.3;
 
-/**
- * How the side view of the bike is placed for a pose. It mirrors to face its direction of travel,
- * pitches only slightly (levelling out as the road turns toward or away from the viewer, so it is
- * never upside down), and leans its top toward the inside of the curve. `turn` runs from -1 to 1
- * while the bike is being turned round; left out, the bike already faces where it is going.
- */
-export function bikeFrame(pose: ReturnType<typeof bikePose>, turn?: number) {
-  const cos = Math.cos((pose.angle * Math.PI) / 180);
-  const facing = cos < 0 ? -1 : 1;
-  const level = clamp(Math.abs(cos) * 2, 0, 1);
-  const pitch = clamp(wrap(facing > 0 ? pose.angle : pose.angle - 180), -18, 18) * level;
-  const scale = 0.42 + 0.42 * nearness(pose.y);
-  const turned = turn ?? facing;
-  // Never quite flat in the middle of a turn.
-  const sx = (turned < 0 ? -1 : 1) * clamp(Math.abs(turned), 0.12, 1);
-  const sy = 1 - (1 - Math.cos((pose.lean * Math.PI) / 180)) / 2;
-  const f = (v: number) => v.toFixed(2);
-  return {
-    facing,
-    pitch,
-    scale,
-    sx,
-    sy,
-    transform: `translate(${f(pose.x)} ${f(pose.y)}) rotate(${f(pitch)}) skewX(${f(-pose.lean * 0.3)}) scale(${f(scale * sx)} ${f(scale * sy)})`,
-    /** The rider tucks in a little in curves. */
-    rider: `rotate(${f(Math.abs(pose.lean) * 0.25)} -30 -94)`,
-  };
-}
-
-/** Both edges of the road, wider near the viewer, as point lists. */
-export function roadEdges(path: PathLike, steps = 260): { left: Point[]; right: Point[] } {
-  const length = path.getTotalLength();
-  const left: Point[] = [];
-  const right: Point[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const s = (i / steps) * length;
-    const p = path.getPointAtLength(s);
-    const a = path.getPointAtLength(s - 3);
-    const b = path.getPointAtLength(s + 3);
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const half = 7 + 24 * nearness(p.y);
-    const nx = (-(b.y - a.y) / d) * half;
-    const ny = ((b.x - a.x) / d) * half;
-    right.push([p.x + nx, p.y + ny]);
-    left.push([p.x - nx, p.y - ny]);
-  }
-  return { left, right };
+interface Stretch {
+  li: HTMLElement;
+  lit: HTMLElement[];
+  top: number;
+  height: number;
+  /** Where the sign stands, from the top of the list. */
+  anchor: number;
+  mid: number;
+  peak: number;
+  /** Px for one unit of the segment across. */
+  scale: number;
 }
 
 const road: MotionModule = (el, { gsap }) => {
-  const bike = el.querySelector('[data-bike]');
-  const rider = el.querySelector('[data-rider]');
+  const list = el.querySelector<HTMLElement>('ol');
+  const bike = el.querySelector<HTMLElement>('[data-bike]');
+  const body = el.querySelector<HTMLElement>('[data-body]');
   const spokes = Array.from(el.querySelectorAll('[data-spin]'));
-  const edges = Array.from(el.querySelectorAll<SVGElement>('[data-edge]'));
-  const trail = el.querySelector<SVGElement>('[data-trail]');
-  if (!bike || !rider || !trail) return;
+  const items = Array.from(el.querySelectorAll<HTMLElement>('ol > li'));
+  if (!list || !bike || !body || !items.length) return;
 
-  const path = sampleRoad(ROAD);
-  const length = path.getTotalLength();
-  const state = { t: 0.07 };
-  // Which way the side view is showing, eased from one side to the other at the hairpins.
-  const turn = { v: 1, to: 1 };
+  let stretches: Stretch[] = [];
+  let listTop = 0;
+  const home = { x: 0, y: 0 };
+  const state = { y: START };
+  // Which way the side view shows, eased from one side to the other.
+  const turn = { v: 1, to: 1 as 1 | -1 };
+  let tilt = 0;
+
+  const xAt = (y: number) => {
+    const s = stretches.find((s) => y < s.top + s.height) ?? stretches[stretches.length - 1];
+    const down = (clamp(y - s.top, 0, s.height) / s.height) * TALL;
+    return bendX(s.mid, s.peak, down, s === stretches[stretches.length - 1]) * s.scale;
+  };
+
   const draw = () => {
-    const frame = bikeFrame(bikePose(path, state.t), turn.v);
-    bike.setAttribute('transform', frame.transform);
-    rider.setAttribute('transform', frame.rider);
+    body.style.transform = `rotate(${tilt.toFixed(1)}deg) scaleX(${turn.v.toFixed(2)})`;
   };
+
   const render = () => {
-    const { facing } = bikeFrame(bikePose(path, state.t));
-    if (facing !== turn.to) {
-      turn.to = facing;
-      gsap.to(turn, { v: facing, duration: 0.35, ease: 'power2.inOut', overwrite: true, onUpdate: draw });
+    const x = xAt(state.y);
+    const pose = bikePose((xAt(state.y + 12) - xAt(state.y - 12)) / 24, turn.to);
+    tilt = pose.tilt;
+    if (pose.facing !== turn.to) {
+      turn.to = pose.facing;
+      gsap.to(turn, {
+        v: pose.facing,
+        duration: 0.35,
+        ease: 'power2.inOut',
+        overwrite: true,
+        onUpdate: draw,
+      });
     }
+    bike.style.transform = `translate3d(${(x - home.x).toFixed(1)}px, ${(state.y - home.y).toFixed(1)}px, 0)`;
     draw();
-    // Degrees turned by a wheel rolling that far.
-    const turned = (((state.t * length) / WHEEL_RADIUS) * 180) / Math.PI;
-    for (const wheel of spokes) wheel.setAttribute('transform', `rotate(${(turned % 360).toFixed(1)})`);
-    const ahead = 1 - Math.min(1, state.t + 0.2);
-    for (const edge of edges) edge.style.strokeDashoffset = ahead.toFixed(4);
-    trail.style.strokeDashoffset = (1 - state.t).toFixed(4);
-    el.dataset.t = state.t.toFixed(3);
+    const rolled = (state.y / ROLL) % 360;
+    for (const wheel of spokes) wheel.setAttribute('transform', `rotate(${rolled.toFixed(1)})`);
+    for (const s of stretches) {
+      s.li.toggleAttribute('data-lit', state.y >= s.anchor - 2);
+      // The lit road is uncovered from the top: the window slides down, its contents stay put.
+      const hidden = (1 - clamp((state.y - s.top) / s.height, 0, 1)) * 100;
+      const [frame, inside] = s.lit;
+      // Its ends run past the stop, so it is put away until the bike gets there.
+      frame.style.visibility = hidden < 100 ? '' : 'hidden';
+      frame.style.transform = `translateY(${(-hidden).toFixed(2)}%)`;
+      inside.style.transform = `translateY(${hidden.toFixed(2)}%)`;
+    }
   };
-  const tween = gsap.fromTo(
-    state,
-    { t: 0.07 },
-    {
-      t: 0.97,
-      ease: 'none',
-      onUpdate: render,
-      scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 30%', scrub: 0.6 },
-    },
-  );
-  render();
+
+  const target = () => {
+    const last = stretches[stretches.length - 1];
+    return clamp(window.scrollY + window.innerHeight * READING - listTop, START, last.anchor);
+  };
+
+  const ride = () => {
+    const y = target();
+    if (y === state.y) return;
+    gsap.to(state, { y, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: render });
+  };
+
+  const measure = () => {
+    listTop = list.getBoundingClientRect().top + window.scrollY;
+    stretches = items.map((li) => {
+      const segment = Array.from(li.querySelectorAll<SVGSVGElement>('[data-road]')).find(
+        (svg) => getComputedStyle(svg).display !== 'none',
+      )!;
+      const { mid, peak, units } = segment.dataset;
+      const sign = li.querySelector<HTMLElement>('[data-sign]')!.getBoundingClientRect();
+      return {
+        li,
+        lit: Array.from(li.querySelectorAll<HTMLElement>(':scope > .lit, :scope > .lit > div')),
+        top: li.offsetTop,
+        height: li.offsetHeight,
+        anchor: li.offsetTop + sign.top - li.getBoundingClientRect().top + sign.height / 2,
+        mid: Number(mid),
+        peak: Number(peak),
+        scale: segment.clientWidth / Number(units),
+      };
+    });
+    const last = items[items.length - 1];
+    home.x = last.offsetLeft + bike.offsetLeft;
+    home.y = last.offsetTop + bike.offsetTop;
+    gsap.killTweensOf(state);
+    state.y = target();
+    render();
+  };
+
+  // Not a ScrollTrigger: created this late, its refresh would cut short a jump to a section.
+  window.addEventListener('scroll', ride, { passive: true });
+  window.addEventListener('resize', measure, { passive: true });
+  // Fonts and late scenes move the list without a window resize.
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(list);
+  sizes.observe(document.querySelector('main') ?? document.body);
+  measure();
   el.setAttribute('data-ready', '');
 
   return () => {
-    tween.scrollTrigger?.kill();
-    tween.kill();
-    gsap.killTweensOf(turn);
+    window.removeEventListener('scroll', ride);
+    window.removeEventListener('resize', measure);
+    sizes.disconnect();
+    gsap.killTweensOf([state, turn]);
     el.removeAttribute('data-ready');
+    for (const li of items) li.setAttribute('data-lit', '');
+    for (const part of [bike, body, ...stretches.flatMap((s) => s.lit)])
+      part.style.transform = part.style.visibility = '';
   };
 };
 export default road;
