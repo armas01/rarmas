@@ -10,24 +10,24 @@ const account = (page: Page) => page.locator('[data-account]:visible');
 
 for (const path of ['/', '/card/']) {
   test(`a visitor never requests the login code on ${path}`, async ({ page }) => {
-    const scripts: Promise<string>[] = [];
+    const scripts = new Set<string>();
     const database: string[] = [];
     page.on('request', (r) => r.url().startsWith(cfg.url) && database.push(r.url()));
-    page.on('response', (r) => {
-      // The click below leaves the page, which can cut off a body still being read.
-      if (r.url().endsWith('.js')) scripts.push(r.text().catch(() => ''));
-    });
+    page.on('request', (r) => r.url().endsWith('.js') && scripts.add(r.url()));
+    // Read apart from the page: the click below leaves it, which can cut off a body being read.
+    const read = async () =>
+      (await Promise.all([...scripts].map(async (u) => (await page.request.get(u)).text()))).join('\n');
     await mockSupabase(page);
     await page.goto(path, { waitUntil: 'networkidle' });
-    const code = (await Promise.all(scripts)).join('\n');
-    expect(code).not.toMatch(/soy_dueno|signInWithOAuth/);
+    expect(scripts.size).toBeGreaterThan(0);
+    expect(await read()).not.toMatch(/soy_dueno|signInWithOAuth/);
     expect(database).toEqual([]);
 
     // Positive control: a click does load it, the pattern finds it, and it heads for Google.
     const authorize = page.waitForRequest((r) => r.url().includes('/auth/v1/authorize'));
     await account(page).click();
     expect((await authorize).url()).toContain('provider=google');
-    const loaded = (await Promise.all(scripts)).join('\n');
+    const loaded = await read();
     expect(loaded).toContain('soy_dueno');
     expect(loaded).toContain('signInWithOAuth');
   });
