@@ -1,8 +1,8 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-async function open(page: Page, id: 'robotics' | 'adventure', path = '/') {
+async function open(page: Page, path = '/') {
   await page.goto(path);
-  const panel = page.locator(`#${id} .visual`);
+  const panel = page.locator('#robotics .visual');
   await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect(panel.getByRole('button').first()).toBeVisible();
   return panel;
@@ -22,7 +22,7 @@ async function wrist(panel: Locator) {
 }
 
 test('the gripper follows the pointer', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   // The wrist sits 30 units above the gripping point.
   for (const [x, y] of [
     [260, 120],
@@ -39,7 +39,7 @@ test('the gripper follows the pointer', async ({ page }) => {
 });
 
 test('Enter and a click on the panel toggle the gripper, arrows move the arm', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const button = panel.getByRole('button');
   await button.focus();
   const name = await button.textContent();
@@ -58,8 +58,8 @@ test('Enter and a click on the panel toggle the gripper, arrows move the arm', a
   await expect.poll(async () => before.x - (await wrist(panel)).x).toBeGreaterThan(30);
 });
 
-test('a closed gripper carries the printed part', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+test('a closed gripper carries the page with the star', async ({ page }) => {
+  const panel = await open(page);
   const button = panel.getByRole('button');
   const part = panel.locator('[data-part="piece"]');
   const spot = () => part.getAttribute('transform');
@@ -75,7 +75,7 @@ test('a closed gripper carries the printed part', async ({ page }) => {
 });
 
 test('a part carried to the top right stays in the gripper', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const button = panel.getByRole('button');
   const spot = async () => {
     const t = await panel.locator('[data-part="piece"]').getAttribute('transform');
@@ -95,7 +95,7 @@ test('a part carried to the top right stays in the gripper', async ({ page }) =>
 });
 
 test('the arm never acts while its button has focus', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const button = panel.getByRole('button');
   await button.focus();
   const name = await button.textContent();
@@ -111,7 +111,7 @@ test('the arm never acts while its button has focus', async ({ page }) => {
 
 for (const end of ['pointercancel', 'blur'])
   test(`a press that ends in ${end} does not decide a later click`, async ({ page }) => {
-    const panel = await open(page, 'robotics');
+    const panel = await open(page);
     const button = panel.getByRole('button');
     // A press that gets no click, then the jaws close by a tap on the drawing.
     await button.dispatchEvent('pointerdown');
@@ -123,13 +123,13 @@ for (const end of ['pointercancel', 'blur'])
   });
 
 test('the idle loop leaves the button name alone', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 8000 });
   expect(await panel.getByRole('button').textContent()).toBe('Close gripper');
 });
 
 test('releasing a drag does not toggle the gripper', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const box = (await panel.locator('svg').boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6);
   const name = await panel.getByRole('button').textContent();
@@ -139,84 +139,23 @@ test('releasing a drag does not toggle the gripper', async ({ page }) => {
   expect(await panel.getByRole('button').textContent()).toBe(name);
 });
 
-test('a finished skier stays put when another line is picked', async ({ page }) => {
-  const panel = await open(page, 'adventure');
-  const draw = panel.locator('[data-seg="ski"] .draw').first();
-  await expect
-    .poll(() => draw.evaluate((el) => (el as SVGPathElement).style.strokeDashoffset), {
-      timeout: 8000,
-    })
-    .toBe('0');
-  const skier = panel.locator('[data-seg="ski"] [data-traveller]');
-  const end = await skier.getAttribute('transform');
-  await panel.getByRole('button', { name: 'Tennis' }).click();
-  expect(await skier.getAttribute('transform')).toBe(end);
-});
-
 test('the arm moves on its own when nobody is pointing at it', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const first = await wrist(panel);
   await expect
     .poll(async () => Math.hypot((await wrist(panel)).x - first.x, (await wrist(panel)).y - first.y))
     .toBeGreaterThan(20);
 });
 
-test('each Adventure button presses itself and draws its own segment', async ({ page }) => {
-  const panel = await open(page, 'adventure');
-  for (const [name, seg] of [
-    ['Tennis', 'tennis'],
-    ['Hike', 'hike'],
-    ['Ski', 'ski'],
-  ]) {
-    await panel.getByRole('button', { name }).click();
-    for (const other of ['Ski', 'Tennis', 'Hike'])
-      await expect(panel.getByRole('button', { name: other })).toHaveAttribute(
-        'aria-pressed',
-        String(other === name),
-      );
-    await expect(panel).toHaveAttribute('data-active', seg);
-    const offset = () =>
-      panel
-        .locator(`[data-seg="${seg}"] .draw`)
-        .first()
-        .evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
-    await expect.poll(offset).toBeGreaterThan(20);
-    await expect.poll(offset, { timeout: 8000 }).toBe(0);
-  }
-});
-
-test('the first segment plays when the chapter comes into view', async ({ page }) => {
-  const panel = await open(page, 'adventure');
-  const offset = () =>
-    panel
-      .locator('[data-seg="ski"] .draw')
-      .first()
-      .evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
-  await expect.poll(offset, { intervals: [50] }).toBeGreaterThan(10);
-  await expect.poll(offset, { timeout: 8000 }).toBe(0);
-});
-
 test.describe('touch, 320 px', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true });
 
-  test('both visuals respond to taps and nothing overflows', async ({ page }) => {
-    const arm = await open(page, 'robotics', '/es/');
+  test('the arm responds to a tap and nothing overflows', async ({ page }) => {
+    const arm = await open(page, '/es/');
     const button = arm.getByRole('button');
     await arm.tap({ position: await at(arm, 250, 160) });
     await expect(button).toHaveText('Abrir pinza');
     expect(await arm.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
-
-    const trail = page.locator('#adventure .visual');
-    await trail.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const hike = trail.getByRole('button', { name: 'Trekking' });
-    await hike.tap();
-    await expect(hike).toHaveAttribute('aria-pressed', 'true');
-    for (const b of await trail.getByRole('button').all()) {
-      const box = (await b.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
-    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
@@ -225,7 +164,7 @@ test.describe('touch scroll and small screens', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
 
   test('a swipe that scrolls the page leaves the arm alone', async ({ page }) => {
-    const panel = await open(page, 'robotics');
+    const panel = await open(page);
     await panel.getByRole('button').focus(); // holds the idle loop still
     await page.waitForTimeout(900);
     const before = await wrist(panel);
@@ -247,36 +186,23 @@ test.describe('touch scroll and small screens', () => {
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
   });
 
-  test('the Spanish button stays clear of the arm and the picks clear of the court', async ({ page }) => {
-    const panel = await open(page, 'robotics', '/es/');
+  test('the Spanish button stays clear of the arm', async ({ page }) => {
+    const panel = await open(page, '/es/');
     await panel.hover({ position: await at(panel, 230, 1) });
     await page.waitForTimeout(1500);
     const button = (await panel.getByRole('button').boundingBox())!;
     const joint = (await panel.locator('[data-part="wrist"] circle').first().boundingBox())!;
     expect(joint.y).toBeGreaterThanOrEqual(button.y + button.height);
-
-    const trail = page.locator('#adventure .visual');
-    await trail.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const picks = (await trail.getByRole('group').boundingBox())!;
-    for (const part of ['.court', '.ground']) {
-      const drawn = (await trail.locator(part).boundingBox())!;
-      expect(picks.y - (drawn.y + drawn.height)).toBeGreaterThanOrEqual(6);
-    }
   });
 });
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
-  test('both drawings are complete and no dead buttons show', async ({ page }) => {
+  test('the drawing is complete and no dead button shows', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#robotics .visual [data-part="wrist"]')).toHaveAttribute(
-      'transform',
-      /translate/,
-    );
-    await expect(page.locator('#adventure .visual [data-seg]')).toHaveCount(3);
-    await expect(page.locator('#robotics .visual button, #adventure .visual button')).toHaveCount(4);
-    for (const b of await page.locator('#robotics .visual button, #adventure .visual button').all())
-      await expect(b).toBeHidden();
+    await expect(page.locator('#robotics [data-part="wrist"]')).toHaveAttribute('transform', /translate/);
+    await expect(page.locator('#robotics .visual button')).toBeHidden();
+    await expect(page.locator('#robotics .hint')).toBeHidden();
   });
 });
 
@@ -292,7 +218,7 @@ async function expectStillClosed(panel: Locator) {
 }
 
 test('a mouse click does what the button said', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   await loopHasClosed(panel);
   await panel.getByRole('button').click();
   await expectStillClosed(panel);
@@ -301,7 +227,7 @@ test('a mouse click does what the button said', async ({ page }) => {
 test.describe('tapping the gripper button', () => {
   test.use({ hasTouch: true });
   test('does what the button said', async ({ page }) => {
-    const panel = await open(page, 'robotics');
+    const panel = await open(page);
     await loopHasClosed(panel);
     await panel.getByRole('button').tap();
     await expectStillClosed(panel);
@@ -309,7 +235,7 @@ test.describe('tapping the gripper button', () => {
 });
 
 test('after a click the idle loop resumes, and Enter does what the button said', async ({ page }) => {
-  const panel = await open(page, 'robotics');
+  const panel = await open(page);
   const button = panel.getByRole('button');
   await button.click();
   await button.click();

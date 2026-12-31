@@ -1,193 +1,141 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-const panel = (page: Page) => page.locator('#astronomy .visual');
-const button = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
+const section = (page: Page) => page.locator('#agents');
+const sky = (page: Page) => page.locator('#agents .sky');
+const ask = (page: Page, i: number) => section(page).locator('[data-ask]').nth(i);
+const answer = (page: Page, i: number) => section(page).locator('.questions p').nth(i);
+const LINKS = [
+  [0, 2, 3],
+  [5, 2],
+  [4, 1, 2],
+];
 
 async function open(page: Page, path = '/') {
-  await page.goto(`${path}#astronomy`);
-  await expect(panel(page)).toHaveAttribute('data-live', '');
+  await page.goto(path);
+  await sky(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(sky(page).locator('[data-source][data-on]').first()).toBeAttached();
 }
 
-const opacity = (l: Locator) => l.evaluate((el) => Number(getComputedStyle(el).opacity));
-
-/** A constellation counts as drawn when every line is fully inked and its name is bright. */
-async function expectDrawn(page: Page, name: string) {
-  const el = button(page, name);
-  await expect(el).toHaveAttribute('aria-pressed', 'true');
-  await expect
-    .poll(() =>
-      el.locator('.lines line').evaluateAll((lines) =>
-        lines.every((l) => {
-          const s = getComputedStyle(l);
-          return s.opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(s.transform);
-        }),
-      ),
-    )
-    .toBe(true);
-  await expect(el.locator('.name')).toHaveCSS('opacity', '1');
-  await expect(panel(page).locator('button[aria-pressed="true"]')).toHaveCount(1);
-}
-
-test('the first constellation is drawn when the chapter comes into view', async ({ page }) => {
-  await open(page);
-  await expectDrawn(page, 'Southern Cross');
-});
-
-test('focusing Orion draws its lines and shows its name', async ({ page }) => {
-  await open(page);
-  await button(page, 'Orion').focus();
-  await expectDrawn(page, 'Orion');
-  await expect.poll(() => opacity(button(page, 'Southern Cross').locator('.name'))).toBeLessThan(0.8);
-});
-
-test('the keyboard moves between constellations', async ({ page }) => {
-  await open(page);
-  await button(page, 'Orion').focus();
-  await page.keyboard.press('Tab');
-  await expect(panel(page).locator('button:focus-visible')).toHaveCount(1);
-  await expect(panel(page).locator('button:focus')).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('the tab order follows the screen, left to right', async ({ page }) => {
-  await open(page);
-  const lefts = await panel(page)
-    .getByRole('button')
-    .evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect().left]));
-  expect(lefts.map(([name]) => name)).toEqual(['Orion', 'Southern Cross', 'Scorpius']);
-  expect([...lefts].sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual(lefts);
-});
-
-test('unselected constellations stay recognisable: faint lines and a dim name', async ({ page }) => {
-  await open(page);
-  await expectDrawn(page, 'Southern Cross');
-  for (const name of ['Orion', 'Scorpius']) {
-    const el = button(page, name);
-    await expect.poll(() => opacity(el.locator('.name'))).toBeGreaterThan(0.4);
-    expect(await opacity(el.locator('.name'))).toBeLessThan(0.8);
-    await expect(el.locator('.name')).toHaveAttribute('aria-hidden', 'true');
-    expect(await opacity(el.locator('.guide'))).toBeGreaterThan(0.1);
-    expect(await opacity(el.locator('.guide'))).toBeLessThan(0.45);
-  }
-});
-
-for (const [width, height] of [
-  [1360, 850],
-  [768, 1000],
-  [390, 844],
-  [320, 568],
-])
-  test(`figure lines are 1.75 to 2 px on screen at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await open(page);
-    const stroke = (selector: string) =>
-      panel(page)
-        .locator(selector)
-        .first()
-        .evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { width: parseFloat(s.strokeWidth), effect: s.getPropertyValue('vector-effect') };
-        });
-    const line = await stroke('.lines line');
-    expect(line.effect).toBe('non-scaling-stroke');
-    expect(line.width).toBeGreaterThanOrEqual(1.75);
-    expect(line.width).toBeLessThanOrEqual(2);
-    for (const scenery of ['.scene .rim', '.observatory .draw'])
-      expect(line.width).toBeGreaterThanOrEqual((await stroke(scenery)).width);
-  });
-
-for (const path of ['/', '/es/'])
-  test(`names keep apart at 320px on ${path}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await open(page, path);
-    await page.evaluate(() => document.fonts.ready);
-    const boxes = await panel(page)
-      .locator('.name')
-      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-    const outer = (await panel(page).boundingBox())!;
-    // Nor may a name crowd a star of a neighbouring figure
-    const crowded = await panel(page).evaluate((el) =>
-      [...el.querySelectorAll('.name')].flatMap((name) => {
-        const n = name.getBoundingClientRect();
-        return [...el.querySelectorAll('.core')]
-          .filter((c) => c.closest('button') !== name.closest('button'))
-          .filter((c) => {
-            const s = c.getBoundingClientRect();
-            return Math.max(s.left - n.right, n.left - s.right, s.top - n.bottom, n.top - s.bottom) < 6;
-          })
-          .map((c) => `${name.textContent}: ${c.parentElement!.getAttribute('data-star')}`);
+/** Which lines are fully drawn and which are gone: nothing in between. */
+const drawn = (page: Page) =>
+  sky(page)
+    .locator('[data-line]')
+    .evaluateAll((lines) =>
+      lines.map((l) => {
+        const s = getComputedStyle(l);
+        if (s.opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(s.transform)) return 'on';
+        return s.opacity === '0' ? 'off' : 'moving';
       }),
     );
-    expect(crowded).toEqual([]);
-    boxes.forEach((a, i) => {
-      expect(a.left).toBeGreaterThanOrEqual(outer.x + 4);
-      expect(a.right).toBeLessThanOrEqual(outer.x + outer.width - 4);
-      for (const b of boxes.slice(i + 1)) {
-        const apartX = Math.max(b.left - a.right, a.left - b.right);
-        const apartY = Math.max(b.top - a.bottom, a.top - b.bottom);
-        expect(Math.max(apartX, apartY)).toBeGreaterThanOrEqual(8);
-      }
+const only = (links: number[]) => Array.from({ length: 6 }, (_, i) => (links.includes(i) ? 'on' : 'off'));
+
+async function expectChosen(page: Page, i: number) {
+  for (const j of [0, 1, 2]) {
+    await expect(ask(page, j)).toHaveAttribute('aria-pressed', String(i === j));
+    await expect(answer(page, j)).toBeVisible({ visible: i === j });
+  }
+  await expect.poll(() => drawn(page)).toEqual(only(LINKS[i]));
+}
+
+test('the first question is drawn when the sky comes into view', async ({ page }) => {
+  await open(page);
+  await expectChosen(page, 0);
+});
+
+test('each question draws its own constellation, also when changed mid-way', async ({ page }) => {
+  await open(page);
+  for (const i of [1, 2, 0]) {
+    await ask(page, i).click();
+    await expectChosen(page, i);
+  }
+  await ask(page, 1).click();
+  await page.waitForTimeout(100);
+  await ask(page, 2).click();
+  await expectChosen(page, 2);
+});
+
+test('the keyboard reaches and chooses a question, with a visible ring', async ({ page }) => {
+  await open(page);
+  await ask(page, 0).focus();
+  await page.keyboard.press('Tab');
+  await expect(ask(page, 1)).toBeFocused();
+  await expect(ask(page, 1)).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expectChosen(page, 1);
+});
+
+test('the sky is named by the title and the old address lands on it', async ({ page }) => {
+  await page.goto('/#astronomy');
+  await expect(section(page)).toBeInViewport();
+  await expect(page.getByRole('group', { name: 'Drawing lines between the stars' })).toContainText(
+    'Knowledge MCP',
+  );
+});
+
+test('on a wide screen the sky takes about 60% of the width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  expect((await sky(page).boundingBox())!.width / 1440).toBeGreaterThan(0.53);
+});
+
+for (const path of ['/', '/es/'])
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [900, 700],
+    [1440, 900],
+  ])
+    test(`every star name stays apart and inside the sky at ${width}px on ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, path);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(900);
+      const crowded = await sky(page).evaluate((el) => {
+        const outer = el.getBoundingClientRect();
+        const gap = (a: DOMRect, b: DOMRect) =>
+          Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+        const parts = [...el.querySelectorAll('.star')].map((star) => ({
+          text: star.textContent!.trim(),
+          name: star.querySelector('.name')!.getBoundingClientRect(),
+          light: star.querySelector('.light')!.getBoundingClientRect(),
+        }));
+        const dome = el.querySelector('.observatory')!.getBoundingClientRect();
+        return parts.flatMap((a, i) => {
+          const found: string[] = [];
+          const n = a.name;
+          if (n.left < outer.left + 4 || n.right > outer.right - 4 || n.top < outer.top + 4)
+            found.push(`${a.text}: outside`);
+          if (gap(n, dome) < 4) found.push(`${a.text}: observatory`);
+          parts.forEach((b, j) => {
+            if (j === i) return;
+            if (j > i && gap(n, b.name) < 8) found.push(`${a.text}: ${b.text}`);
+            if (gap(n, b.light) < 6) found.push(`${a.text}: star of ${b.text}`);
+          });
+          return found;
+        });
+      });
+      expect(crowded).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
-  });
-
-test('loading the script does not fade the static figures out', async ({ page }) => {
-  await page.addInitScript(() => {
-    new MutationObserver((records, observer) => {
-      const el = records.find((r) => (r.target as Element).hasAttribute('data-live'))?.target as Element;
-      if (!el) return;
-      observer.disconnect();
-      const line = el.querySelector('.lines line')!;
-      (window as unknown as { atLoad: string }).atLoad = getComputedStyle(line).opacity;
-    }).observe(document, { subtree: true, attributeFilter: ['data-live'] });
-  });
-  await open(page);
-  expect(await page.evaluate(() => (window as unknown as { atLoad: string }).atLoad)).toBe('0');
-});
-
-test('hovering draws a constellation', async ({ page }) => {
-  await open(page);
-  await button(page, 'Scorpius').hover();
-  await expectDrawn(page, 'Scorpius');
-});
 
 test.describe('phone with touch', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('tapping Orion draws it', async ({ page }) => {
-    await open(page);
-    await button(page, 'Orion').tap();
-    await expectDrawn(page, 'Orion');
+  test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true });
+  test('a tap chooses a question, and the targets are large enough', async ({ page }) => {
+    await open(page, '/es/');
+    await ask(page, 2).tap();
+    await expectChosen(page, 2);
+    for (const card of await section(page).locator('.questions li').all())
+      expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
-
-  for (const width of [320, 390])
-    test(`the three targets fit at ${width}px without overlapping`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 700 });
-      await open(page);
-      const boxes = await panel(page)
-        .getByRole('button')
-        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-      expect(boxes).toHaveLength(3);
-      const outer = (await panel(page).boundingBox())!;
-      boxes.forEach((b, i) => {
-        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
-        expect(b.left).toBeGreaterThanOrEqual(outer.x);
-        expect(b.right).toBeLessThanOrEqual(outer.x + outer.width);
-        for (const o of boxes.slice(i + 1))
-          expect(b.right <= o.left || o.right <= b.left || b.bottom <= o.top || o.bottom <= b.top).toBe(true);
-      });
-    });
-});
-
-test('Spanish names come from the content', async ({ page }) => {
-  await open(page, '/es/');
-  await expect(button(page, 'Cruz del Sur')).toBeVisible();
 });
 
 test.describe('no javascript', () => {
   test.use({ javaScriptEnabled: false });
-  test('all three constellations are drawn and named', async ({ page }) => {
-    await page.goto('/#astronomy');
-    await expect(panel(page).locator('.name')).toHaveCount(3);
-    for (const name of await panel(page).locator('.name').all()) await expect(name).toHaveCSS('opacity', '1');
-    await expect(panel(page).locator('.lines line').first()).toHaveCSS('opacity', '1');
+  test('every line is drawn and every answer can be read', async ({ page }) => {
+    await page.goto('/');
+    expect(await drawn(page)).toEqual(only([0, 1, 2, 3, 4, 5]));
+    for (const i of [0, 1, 2]) await expect(answer(page, i)).toBeVisible();
+    await expect(section(page).locator('.hint')).toBeHidden();
   });
 });
 

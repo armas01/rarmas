@@ -1,21 +1,888 @@
 ---
 import Section from '../layout/Section.astro';
+import { L1, L2, SHOULDER, armFrame } from '../../motion/visuals/arm';
 import { getContent } from '../../content/schema';
 const { agents } = getContent(Astro.currentLocale);
+const { act } = agents;
+
+// The knowledge map, in percent of the sky: the hub, then one star per source, in the content's order.
+// Names of the upper stars sit above them, the rest below.
+const HUB = { x: 49, y: 40 };
+const places = [
+  { x: 27, y: 15, above: true },
+  { x: 68, y: 12, above: true },
+  { x: 82, y: 32 },
+  { x: 72, y: 61 },
+  { x: 27, y: 62 },
+  { x: 21, y: 32 },
+];
+// Each line stops short of both stars.
+const along = (to: { x: number; y: number }, t: number) => ({
+  x: +(HUB.x + (to.x - HUB.x) * t).toFixed(2),
+  y: +(HUB.y + (to.y - HUB.y) * t).toFixed(2),
+});
+const lines = places.map((p) => ({ from: along(p, 0.08), to: along(p, 0.91) }));
+
+// Field stars and the Milky Way: seeded, so every build draws the same sky.
+let seed = 7;
+const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+/** Zero-length strokes with round caps: hundreds of dots in one path. */
+const dots = (count: number, at: () => [number, number]) =>
+  Array.from({ length: count }, at)
+    .filter(([x, y]) => x > 0 && x < 400 && y > 0 && y < 262)
+    .map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`)
+    .join('');
+
+// The band arcs from the upper right, past the Cross, down to the western ridge.
+const band =
+  (spread: number, lane = 0) =>
+  (): [number, number] => {
+    const t = rand();
+    const x = (1 - t) ** 2 * 372 + 2 * (1 - t) * t * 190 + t ** 2 * 20;
+    const y = (1 - t) ** 2 * -20 + 2 * (1 - t) * t * 118 + t ** 2 * 246;
+    let off = gauss() * spread * (1.25 - t * 0.5);
+    // Leave the dark dust lane that splits the band
+    if (lane && Math.abs(off - 5) < lane * (0.5 + rand())) off += lane * 2.4;
+    return [x + off * 0.66, y + off * 0.75];
+  };
+const field = (): [number, number] => [rand() * 400, rand() * 250];
+
+const milkyWay = [
+  { d: dots(620, band(22, 5)), w: 0.55, o: 0.34 },
+  { d: dots(260, band(13, 6)), w: 0.7, o: 0.55 },
+  { d: dots(70, band(9)), w: 1.1, o: 0.7 },
+  { d: dots(130, field), w: 0.8, o: 0.34 },
+  { d: dots(34, field), w: 1.3, o: 0.55 },
+];
+// The still pose: hovering over the printed part, about to pick it up.
+const still = armFrame({ x: 256, y: 186 });
+
+/** A tapered link along +x, from a joint of radius r1 to one of radius r2. */
+function link(length: number, r1: number, r2: number) {
+  const s = (r1 - r2) / length;
+  const c = Math.sqrt(1 - s * s);
+  return `M ${r1 * s} ${-r1 * c} L ${length + r2 * s} ${-r2 * c} A ${r2} ${r2} 0 0 1 ${length + r2 * s} ${r2 * c} L ${r1 * s} ${r1 * c} A ${r1} ${r1} 0 1 1 ${r1 * s} ${-r1 * c} Z`;
+}
+const upperCut = 'M 24 -5.5 L 42 -4.8 L 34 4.6 L 24 5 Z M 48 -4.6 L 68 -3.8 L 68 3.4 L 40 4.4 Z';
+const foreCut = 'M 22 -4 L 40 -3.4 L 33 3.4 L 22 3.6 Z M 46 -3.2 L 62 -2.7 L 62 2.4 L 39 3 Z';
+const bolts = [45, 135, 225, 315].map((a) => ({
+  x: 11.5 * Math.cos((a * Math.PI) / 180),
+  y: 11.5 * Math.sin((a * Math.PI) / 180),
+}));
+const pegs = Array.from({ length: 70 }, (_, i) => ({
+  x: 28 + (i % 14) * 26.5,
+  y: 34 + Math.floor(i / 14) * 30,
+}));
+const { x: sx, y: sy } = SHOULDER;
 ---
 
 <Section id="agents" scene="deep" aliases={['astronomy']} labelledby="agents-title">
-  <div class="shell">
-    <p class="eyebrow">{agents.eyebrow}</p>
-    <h2 id="agents-title" class="h2">
-      {agents.title}
-    </h2>
+  <div class="shell map" data-motion="constellations">
+    <div class="intro" data-motion="reveal-up">
+      <p class="eyebrow">{agents.eyebrow}</p>
+      <h2 id="agents-title">{agents.title}</h2>
+      <p class="body">{agents.body}</p>
+    </div>
+
+    <div class="visual sky" role="group" aria-labelledby="agents-title">
+      <svg class="space" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id="sky-haze">
+            <stop offset="0" stop-color="#a9b8ff" stop-opacity="0.17"></stop>
+            <stop offset="0.55" stop-color="#8d9cf5" stop-opacity="0.07"></stop>
+            <stop offset="1" stop-color="#8d9cf5" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="sky-glow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="hsl(232 80% 62%)" stop-opacity="0"></stop>
+            <stop offset="1" stop-color="hsl(245 80% 68%)" stop-opacity="0.34"></stop>
+          </linearGradient>
+        </defs>
+        <ellipse
+          cx="205"
+          cy="105"
+          rx="250"
+          ry="52"
+          transform="rotate(-38 205 105)"
+          fill="url(#sky-haze)"
+        ></ellipse>
+        <ellipse
+          cx="268"
+          cy="62"
+          rx="88"
+          ry="30"
+          transform="rotate(-42 268 62)"
+          fill="url(#sky-haze)"
+        ></ellipse>
+        <g class="milky">
+          {milkyWay.map((m) => (
+            <path d={m.d} stroke-width={m.w} opacity={m.o} />
+          ))}
+        </g>
+      </svg>
+
+      <svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {lines.map((l) => (
+          <line
+            data-line
+            x1={l.from.x}
+            y1={l.from.y}
+            x2={l.to.x}
+            y2={l.to.y}
+            style={`transform-origin:${HUB.x}px ${HUB.y}px`}
+          />
+        ))}
+      </svg>
+
+      <svg class="ground" viewBox="0 212 400 88" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="far-ridge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1b1d33"></stop>
+            <stop offset="1" stop-color="#121322"></stop>
+          </linearGradient>
+        </defs>
+        <rect y="212" width="400" height="88" fill="url(#sky-glow)"></rect>
+        {/* Three ranges, each nearer and darker; snow stays on the far summits. */}
+        <g transform="translate(0 300) scale(1 0.7) translate(0 -300)">
+          <path
+            fill="url(#far-ridge)"
+            d="M0 229 L14 222 L23 224 L41 209 L47 212 L61 196 L68 203 L74 201 L90 217 L101 214 L118 228 L139 224 L152 231 L170 221 L181 224 L196 215 L214 226 L233 222 L248 229 L262 214 L268 216 L287 193 L294 201 L303 198 L318 213 L327 210 L343 225 L358 214 L366 217 L379 205 L400 219 V300 H0 Z"
+          ></path>
+          <path
+            class="rim"
+            d="M0 229 L14 222 L23 224 L41 209 L47 212 L61 196 L68 203 L74 201 L90 217 L101 214 L118 228 L139 224 L152 231 L170 221 L181 224 L196 215 L214 226 L233 222 L248 229 L262 214 L268 216 L287 193 L294 201 L303 198 L318 213 L327 210 L343 225 L358 214 L366 217 L379 205 L400 219"
+          ></path>
+          <path
+            class="snow"
+            d="M41 209 L47 212 L61 196 L68 203 L74 201 L83 210 L77 209 L74 214 L70 207 L66 211 L62 204 L56 212 L53 208 Z M262 214 L268 216 L287 193 L294 201 L303 198 L312 207 L306 206 L304 212 L298 205 L293 210 L288 202 L281 211 L277 208 L271 214 Z"
+          ></path>
+          <path
+            class="couloir"
+            d="M61 196 L60 208 L52 219 M68 203 L75 217 L73 224 M287 193 L285 207 L275 222 M303 198 L305 214 L315 225"
+          ></path>
+          <path
+            fill="#101120"
+            d="M0 247 L19 240 L31 243 L52 231 L66 236 L84 229 L103 243 L121 240 L140 250 L163 242 L188 247 L214 241 L239 251 L257 243 L276 246 L297 233 L311 239 L329 235 L352 247 L371 240 L386 243 L400 237 V300 H0 Z"
+          ></path>
+          <path
+            class="rim faint"
+            d="M0 247 L19 240 L31 243 L52 231 L66 236 L84 229 L103 243 L121 240 L140 250 L163 242 L188 247 L214 241 L239 251 L257 243 L276 246 L297 233 L311 239 L329 235 L352 247 L371 240 L386 243 L400 237"
+          ></path>
+          <path
+            fill="#0a0a11"
+            d="M0 266 L17 263 L29 265 L44 257 L58 259 L69 255 L84 259 L98 268 L119 270 L134 264 L147 265 L162 254 L170 252 L178 244 L184 243 L222 243 L229 249 L236 248 L247 258 L263 261 L279 271 L301 269 L318 260 L332 262 L347 253 L361 257 L375 254 L388 261 L400 258 V300 H0 Z"
+          ></path>
+          <path
+            class="rim"
+            d="M0 266 L17 263 L29 265 L44 257 L58 259 L69 255 L84 259 L98 268 L119 270 L134 264 L147 265 L162 254 L170 252 L178 244 L184 243 L222 243 L229 249 L236 248 L247 258 L263 261 L279 271 L301 269 L318 260 L332 262 L347 253 L361 257 L375 254 L388 261 L400 258"
+          ></path>
+          <path
+            class="couloir"
+            d="M178 244 L170 263 L156 275 M222 243 L231 262 L229 272 L241 284 M69 255 L77 271 L72 281 M347 253 L339 268 L345 279"
+          ></path>
+        </g>
+
+        {/* The observatory on the summit, and someone at a small telescope. */}
+        <g class="observatory" transform="translate(201 260) scale(1.1) translate(-200 -234)">
+          <path class="shell-fill" d="M186 234 V221 H214 V234 Z M214 234 V227 H229 V234 Z"></path>
+          <path
+            class="shell-fill"
+            d="M184.5 221 C184.5 210 191.5 204 200 204 C208.5 204 215.5 210 215.5 221 Z"
+          ></path>
+          <path class="slit" d="M197.5 221 L199.3 204 C202 204 204.6 204.6 206.4 205.6 L205 221 Z"></path>
+          <path class="lamp" d="M219 229.5 H223 V231.5 H219 Z"></path>
+          <path
+            class="draw"
+            d="M186 234 V221 M214 221 V234 M183.5 221 H216.5 M184.5 221 C184.5 210 191.5 204 200 204 C208.5 204 215.5 210 215.5 221 M197.5 221 L199.3 204 M205 221 L206.4 205.6 M214 227 H229 V234 M184 234 H231"
+          ></path>
+          <path
+            class="draw faint"
+            d="M189 220 C189.5 212 192.5 207.5 196 205.5 M211.5 220 C211.5 214 210 209.5 208 207 M192 221 V234 M208 221 V234"
+          ></path>
+        </g>
+
+        <g class="observer" transform="translate(59 271) scale(1.2)">
+          <path class="draw" d="M0 -14 L-6 0 M0 -14 L7 -0.5 M0 -14 L1.5 -1"></path>
+          <path class="tube" d="M-7.5 -11.5 L8 -25.5 L11 -22 L-4.8 -8.6 Z"></path>
+          <circle class="shell-fill draw" cx="-10.5" cy="-16.5" r="2.9"></circle>
+          <path
+            class="shell-fill draw"
+            d="M-11.5 -13.5 C-15.5 -12.5 -17 -9 -16.5 -5.5 L-19 1 H-16.5 L-13.8 -4 L-12.5 1 H-10 L-11.5 -6.5 L-9.5 -9.5 L-7 -10 L-7.2 -11.6 L-10 -11.8 Z"
+          ></path>
+        </g>
+      </svg>
+
+      <ul class="stars">
+        <li class="star hub" style={`left:${HUB.x}%;top:${HUB.y}%`}>
+          <span class="light" aria-hidden="true"></span>
+          <span class="name">{agents.hub}</span>
+        </li>
+        {agents.sources.map((source, i) => (
+          <li
+            class:list={['star', { above: places[i].above }]}
+            data-source
+            style={`left:${places[i].x}%;top:${places[i].y}%`}
+          >
+            <span class="light" aria-hidden="true"></span>
+            <span class="name">{source}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="ask" data-motion="reveal-up">
+      <ol class="questions">
+        {agents.questions.map((q, i) => (
+          <li>
+            <h3>
+              <button
+                type="button"
+                data-ask
+                data-links={q.links.join(' ')}
+                aria-pressed={i === 0 ? 'true' : 'false'}
+              >
+                {q.ask}
+              </button>
+            </h3>
+            <p>
+              {q.answer}
+              <span class="visually-hidden">({q.links.map((l) => agents.sources[l]).join(', ')})</span>
+            </p>
+          </li>
+        ))}
+      </ol>
+      <p class="hint">{agents.hint}</p>
+    </div>
   </div>
 </Section>
+
 <Section id="robotics" scene="cyan" labelledby="robotics-title">
-  <div class="shell">
-    <h2 id="robotics-title" class="h2">
-      {agents.act.title}
-    </h2>
+  <div class="shell work">
+    <div class="copy" data-motion="reveal-up">
+      <p class="eyebrow">{act.eyebrow}</p>
+      <h2 id="robotics-title">{act.title}</h2>
+      <p class="body">{act.body}</p>
+      <p class="hint">{act.hint}</p>
+    </div>
+
+    <div class="visual arm" data-motion="arm" data-label-grip={act.grip} data-label-release={act.release}>
+      <svg viewBox="0 0 400 300" aria-hidden="true" focusable="false">
+        <g class="wall">
+          {pegs.map((p) => (
+            <circle cx={p.x} cy={p.y} r="1.1" />
+          ))}
+          {/* Tools hanging on the pegboard: a wrench, a set square and a filament spool. */}
+          <path d="M 29 52 a 8 8 0 1 0 12 0 l -2.5 0 l 0 6 l -7 0 l 0 -6 Z M 32 66 L 32 108 a 3.5 3.5 0 0 0 7 0 L 39 66" />
+          <path d="M 330 100 L 330 144 L 376 144 Z M 338 119 L 338 137 L 357 137 Z" />
+          <circle cx="62" cy="62" r="17" />
+          <circle cx="62" cy="62" r="11" class="glow" />
+          <circle cx="62" cy="62" r="4" />
+          <path d="M 62 34 L 62 45" />
+        </g>
+
+        {/* Bench: top seen slightly from above, then its front edge and frame. */}
+        <path class="bench-top" d="M 34 222 L 372 222 L 392 246 L 12 246 Z" />
+        <path class="solid" d="M 12 246 L 392 246 L 392 256 L 12 256 Z" />
+        <path
+          class="faint"
+          d="M 34 256 L 34 300 M 46 256 L 46 300 M 356 256 L 356 300 M 368 256 L 368 300 M 46 284 L 356 284"
+        />
+        <ellipse class="shade" cx={sx + 2} cy="234" rx="44" ry="7" />
+        <g data-part="shadow" transform="translate(256 0)">
+          <ellipse class="shade" cx="0" cy="232" rx="15" ry="3.5" />
+        </g>
+
+        {/* A second print: a small gear standing by on the bench. */}
+        <g transform="translate(342 224)">
+          <path
+            class="printed"
+            d="M -3 -13 L 3 -13 L 4 -9 L 8 -11 L 12 -7 L 10 -3 L 14 -2 L 14 4 L 10 5 L 11 9 L 6 12 L 3 9 L 2 13 L -4 13 L -4 9 L -8 11 L -12 6 L -9 3 L -13 2 L -13 -4 L -9 -5 L -11 -9 L -6 -12 L -3 -9 Z"
+          />
+          <circle class="solid" r="4" />
+        </g>
+
+        {/* Bolted base and turret. */}
+        <path class="solid" d={`M ${sx - 34} 228 a 34 6 0 0 0 68 0 L ${sx + 34} 234 a 34 6 0 0 1 -68 0 Z`} />
+        <ellipse class="solid" cx={sx} cy="228" rx="34" ry="6" />
+        {[-27, -13, 13, 27].map((dx) => (
+          <path class="bolt" d={`M ${sx + dx - 2.5} 229 l 0 -3 l 5 0 l 0 3 Z`} />
+        ))}
+        <path
+          class="solid"
+          d={`M ${sx - 22} 228 L ${sx - 17} 194 Q ${sx} 189 ${sx + 17} 194 L ${sx + 22} 228 Q ${sx} 233 ${sx - 22} 228 Z`}
+        />
+        <path
+          class="faint"
+          d={`M ${sx - 19.5} 208 Q ${sx} 213 ${sx + 19.5} 208 M ${sx - 10} 217 h 4 m 4 0 h 4 m 4 0 h 4`}
+        />
+        <path class="solid" d={`M ${sx - 13} 193 L ${sx - 13} ${sy} L ${sx + 13} ${sy} L ${sx + 13} 193`} />
+
+        {/* Upper arm: a far plate, then the near one with its cut-outs. */}
+        <g transform="translate(5 -4)">
+          <g data-part="upper" transform={still.upper}>
+            <path class="far" d={link(L1, 14, 11)} />
+          </g>
+        </g>
+        <g data-part="upper" transform={still.upper}>
+          <path class="plate" d={link(L1, 14, 11)} />
+          <path class="cut" d={upperCut} />
+        </g>
+
+        {/* Shoulder servo. */}
+        <g transform={`translate(${sx} ${sy})`}>
+          <circle class="solid" r="18" />
+          <circle class="ring" r="7.5" />
+          {bolts.map((b) => (
+            <circle class="bolt" cx={b.x} cy={b.y} r="1.7" />
+          ))}
+          <circle class="hub" r="2.6" />
+        </g>
+
+        <g transform="translate(4 -3)">
+          <g data-part="fore" transform={still.fore}>
+            <path class="far" d={link(L2, 11, 8)} />
+          </g>
+        </g>
+        <g data-part="fore" transform={still.fore}>
+          <rect class="solid" x="-21" y="-9" width="22" height="18" rx="3" />
+          <path class="faint" d="M -16 -9 L -16 9 M -11 -9 L -11 9" />
+          <path class="plate" d={link(L2, 11, 8)} />
+          <path class="cut" d={foreCut} />
+        </g>
+        <g data-part="elbow" transform={still.elbow}>
+          <circle class="solid" r="13" />
+          <circle class="ring" r="6" />
+          <circle class="hub" r="2.4" />
+        </g>
+
+        <path class="cable" data-part="cable" d={still.cable} />
+
+        {/* Joint angles. */}
+        <g class="angles">
+          <path d={`M ${sx + 20} ${sy} L ${sx + 46} ${sy}`} />
+          <path data-part="shoulder-arc" d={still.shoulderArc} />
+          <path data-part="elbow-arc" d={still.elbowArc} />
+          <path data-part="reference" d={still.reference} />
+          <text data-part="shoulder-label" x={still.shoulderLabel.x} y={still.shoulderLabel.y}>
+            {still.shoulderLabel.text}
+          </text>
+          <text data-part="elbow-label" x={still.elbowLabel.x} y={still.elbowLabel.y}>
+            {still.elbowLabel.text}
+          </text>
+        </g>
+
+        {/* What the agents found: a page with a star on it. */}
+        <g data-part="piece" transform="translate(262 220)">
+          <path class="page" d="M -8 -9 L 3 -9 L 8 -4 L 8 8 L -8 8 Z" />
+          <path class="fold" d="M 3 -9 L 3 -4 L 8 -4" />
+          <path
+            class="star-mark"
+            d="M 0 -5.5 L 1.3 -1.8 L 5 -0.5 L 1.3 0.8 L 0 4.5 L -1.3 0.8 L -5 -0.5 L -1.3 -1.8 Z"
+          />
+          <path class="layers" d="M -5 6 H 5" />
+        </g>
+
+        {/* Level gripper: wrist servo, rail and two fingers around the gripping point. */}
+        <g data-part="wrist" transform={still.wrist}>
+          <rect class="solid" x="-8" y="3" width="16" height="12" rx="2.5" />
+          <circle class="solid" r="8" />
+          <circle class="hub" r="2.4" />
+          <rect class="solid" x="-20" y="15" width="40" height="6" rx="2" />
+          <g data-part="finger-left" transform="translate(-15 0)">
+            <path class="finger" d="M -2 20 L -5 27 L -2 38 L 2 38 L 1 33 L -1 27 L 2 20 Z" />
+          </g>
+          <g data-part="finger-right" transform="translate(15 0)">
+            <path class="finger" d="M 2 20 L 5 27 L 2 38 L -2 38 L -1 33 L 1 27 L -2 20 Z" />
+          </g>
+        </g>
+      </svg>
+      {/* There before the script is, so that Tab does not jump past the arm while it loads. */}
+      <button type="button" class="grip">
+        {act.grip}
+      </button>
+    </div>
   </div>
 </Section>
+
+<style>
+  .map,
+  .work {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  @media (min-width: 900px) {
+    .map {
+      grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+      grid-template-areas:
+        'intro sky'
+        'ask sky';
+      column-gap: clamp(32px, 4vw, 64px);
+    }
+    .work {
+      grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+      grid-template-areas: 'arm copy';
+      column-gap: clamp(32px, 5vw, 80px);
+      align-items: center;
+    }
+    .intro {
+      grid-area: intro;
+      align-self: end;
+    }
+    .ask {
+      grid-area: ask;
+      align-self: start;
+    }
+    .sky {
+      grid-area: sky;
+      align-self: center;
+    }
+    .copy {
+      grid-area: copy;
+    }
+    .arm {
+      grid-area: arm;
+    }
+  }
+
+  h2 {
+    margin-top: var(--space-4);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .body {
+    margin-top: var(--space-5);
+    max-width: 48ch;
+    color: var(--muted);
+  }
+  .hint {
+    margin-top: var(--space-4);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(232 100% 84%);
+  }
+  .copy .hint {
+    color: hsl(190 85% 75%);
+  }
+
+  .visual {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-3);
+    border: 1px solid var(--line);
+    box-shadow: var(--edge);
+  }
+
+  /* The sky */
+  .sky {
+    aspect-ratio: 4 / 5;
+    background: hsl(232 48% 7% / 0.55);
+  }
+  @media (min-width: 560px) {
+    .sky {
+      aspect-ratio: 5 / 4;
+    }
+  }
+  .space,
+  .links {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ground {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 400 / 88;
+    min-height: 72px;
+  }
+  .milky path {
+    fill: none;
+    stroke: #dfe4ff;
+    stroke-linecap: round;
+  }
+  .rim,
+  .draw {
+    fill: none;
+    stroke: hsl(232 70% 80% / 0.55);
+    stroke-width: 1.75px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .rim {
+    stroke: hsl(232 70% 76% / 0.3);
+  }
+  .rim.faint,
+  .draw.faint {
+    stroke: hsl(232 70% 80% / 0.25);
+  }
+  .snow {
+    fill: hsl(228 60% 88% / 0.34);
+  }
+  .couloir {
+    fill: none;
+    stroke: hsl(232 70% 80% / 0.16);
+    stroke-width: 1px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .lamp {
+    fill: #ffd9a8;
+  }
+  .tube {
+    fill: hsl(232 60% 76% / 0.85);
+  }
+  .shell-fill {
+    fill: #14162a;
+  }
+  .slit {
+    fill: hsl(232 90% 74% / 0.75);
+  }
+
+  .links line {
+    stroke: hsl(232 95% 78%);
+    stroke-width: 1.9px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    transition:
+      transform var(--dur-2) var(--ease-out),
+      opacity var(--dur-1) var(--ease-out);
+  }
+
+  .stars {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .star {
+    position: absolute;
+  }
+  .light {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px;
+    border-radius: 50%;
+    background: #f4f4fb;
+    box-shadow: 0 0 8px 1px hsl(232 100% 82% / 0.8);
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  /* The glow of a star that the question reaches. */
+  .light::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, hsl(232 100% 76% / 0.55), transparent);
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  .name {
+    position: absolute;
+    top: 14px;
+    left: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: hsl(232 100% 93%);
+    text-shadow:
+      0 0 6px #070912,
+      0 0 12px #070912;
+    transition: color var(--dur-1) var(--ease-out);
+  }
+  .above .name {
+    top: auto;
+    bottom: 14px;
+  }
+  /* The brightest star, with the cross a telescope gives it. */
+  .hub .light {
+    width: 14px;
+    height: 14px;
+    margin: -7px;
+    background: #fff;
+    box-shadow:
+      0 0 14px 4px hsl(232 100% 80% / 0.85),
+      0 0 40px 14px hsl(250 95% 70% / 0.35);
+  }
+  .hub .light::before,
+  .hub .light::after {
+    content: '';
+    position: absolute;
+    inset: auto;
+    top: 6.5px;
+    left: -27px;
+    width: 68px;
+    height: 1px;
+    border-radius: 0;
+    background: linear-gradient(to right, transparent, hsl(232 100% 92% / 0.9), transparent);
+  }
+  .hub .light::before {
+    transform: rotate(90deg);
+  }
+  .hub .name {
+    top: 30px;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid hsl(232 80% 80% / 0.35);
+    border-radius: var(--radius-pill);
+    background: hsl(232 45% 10% / 0.92);
+    color: #fff;
+  }
+
+  /* Without the script every line is drawn and every answer is there. With it, one question at a time. */
+  @media (scripting: enabled) {
+    .map:not([data-motion-state='done']) .links line:not([data-on]) {
+      opacity: 0;
+      transform: scale(0);
+    }
+    .map:not([data-motion-state='done']) [data-source]:not([data-on]) .light {
+      transform: scale(0.65);
+    }
+    .map:not([data-motion-state='done']) [data-source]:not([data-on]) .light::after {
+      opacity: 0;
+    }
+    .map:not([data-motion-state='done']) [data-source]:not([data-on]) .name {
+      color: rgb(245 245 247 / 0.66);
+    }
+    /* A star lights as its line gets there. */
+    [data-source][data-on] :is(.light, .light::after, .name) {
+      transition-delay: 0.25s;
+    }
+    .map:not([data-motion-state='done']) .questions li:not(:has([aria-pressed='true'])) p {
+      display: none;
+    }
+    .map:not([data-motion-state='done']) .questions li:has([aria-pressed='true']) {
+      border-color: hsl(232 80% 78% / 0.42);
+      background: hsl(232 70% 58% / 0.18);
+    }
+    .questions button {
+      cursor: pointer;
+    }
+    /* Room for the longest answer, so choosing does not move what follows. */
+    .questions p {
+      min-height: 3lh;
+      animation: answer var(--dur-1) var(--ease-out);
+    }
+  }
+  @media (min-width: 1200px) {
+    .questions p {
+      min-height: 2lh;
+    }
+  }
+  @keyframes answer {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @media (scripting: none) {
+    .hint {
+      display: none;
+    }
+  }
+
+  .questions {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .questions li {
+    position: relative;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-1);
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out);
+  }
+  .questions button {
+    width: 100%;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    text-align: left;
+  }
+  /* The whole card is the button. */
+  .questions button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-1);
+  }
+  .questions button:focus-visible {
+    outline: 2px solid hsl(232 100% 84%);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  .questions li:has(button:active) {
+    transform: scale(0.97);
+    transition-duration: 0.1s;
+  }
+  .questions p {
+    margin-top: var(--space-1);
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* The arm */
+  .arm {
+    aspect-ratio: 4 / 3;
+    background:
+      radial-gradient(90% 90% at 75% 10%, hsl(190 80% 55% / 0.22), transparent 70%),
+      radial-gradient(70% 80% at 10% 100%, hsl(235 75% 55% / 0.16), transparent 70%), var(--surface);
+    touch-action: pan-y;
+    cursor: crosshair;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .arm svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: rgb(245 245 247 / 0.82);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .arm svg * {
+    vector-effect: non-scaling-stroke;
+  }
+  .wall {
+    stroke: rgb(245 245 247 / 0.2);
+  }
+  .wall .glow {
+    stroke: hsl(190 80% 60% / 0.55);
+    stroke-width: 4;
+  }
+  .wall circle[r='1.1'] {
+    fill: rgb(245 245 247 / 0.1);
+    stroke: none;
+  }
+  .bench-top {
+    fill: hsl(190 45% 55% / 0.12);
+    stroke: rgb(245 245 247 / 0.45);
+  }
+  .solid {
+    fill: var(--surface-2);
+  }
+  .plate {
+    fill: #25282d;
+  }
+  .far {
+    fill: #131518;
+    stroke: rgb(245 245 247 / 0.32);
+  }
+  .cut {
+    fill: #101113;
+    stroke: rgb(245 245 247 / 0.45);
+  }
+  .faint {
+    stroke: rgb(245 245 247 / 0.3);
+  }
+  .shade {
+    fill: rgb(0 0 0 / 0.45);
+    stroke: none;
+  }
+  .bolt {
+    fill: rgb(245 245 247 / 0.55);
+    stroke: none;
+  }
+  .hub {
+    fill: hsl(190 90% 68%);
+    stroke: none;
+  }
+  .ring {
+    stroke: hsl(190 85% 65%);
+  }
+  .cable {
+    stroke: hsl(190 75% 60%);
+  }
+  .printed,
+  .page {
+    fill: hsl(190 70% 28%);
+    stroke: hsl(190 90% 72%);
+  }
+  .fold {
+    stroke: hsl(190 90% 72%);
+  }
+  .star-mark {
+    fill: #fff1d2;
+    stroke: none;
+  }
+  .layers {
+    stroke: hsl(190 90% 72% / 0.45);
+    stroke-width: 1;
+  }
+  .finger {
+    fill: #3a3e45;
+  }
+  .angles path {
+    stroke: hsl(190 85% 70% / 0.5);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+  }
+  .angles text {
+    fill: hsl(190 85% 78% / 0.75);
+    stroke: none;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+  }
+  .grip {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 1px solid hsl(190 70% 65% / 0.45);
+    border-radius: var(--radius-pill);
+    background: rgb(10 10 11 / 0.7);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  /* Narrow panels: a smaller pill, clear of the arm's highest reach. */
+  @media (max-width: 599px) {
+    .grip {
+      top: var(--space-2);
+      right: var(--space-2);
+      padding: 0 var(--space-3);
+      font-size: 0.8125rem;
+    }
+  }
+  .grip[hidden],
+  .arm[data-motion-state='done'] .grip {
+    display: none;
+  }
+  @media (scripting: none) {
+    .grip {
+      display: none;
+    }
+  }
+  .grip:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+</style>
