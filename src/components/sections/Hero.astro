@@ -10,6 +10,7 @@ const { hero } = content;
   <div class="hero-frame" data-hero-frame>
     <div class="orb orb-a" aria-hidden="true"></div>
     <div class="orb orb-b" aria-hidden="true"></div>
+    <canvas class="sky" data-motion="night-sky" aria-hidden="true"></canvas>
     <div class="grid" aria-hidden="true"></div>
     <div class="glow" data-glow aria-hidden="true"></div>
     <div class="dim" data-hero-dim aria-hidden="true"></div>
@@ -125,6 +126,14 @@ const { hero } = content;
     to {
       transform: translate3d(12%, -8%, 0) scale(0.95);
     }
+  }
+  /* Stars behind the text; the script sizes the bitmap */
+  .sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
   .grid {
     position: absolute;
