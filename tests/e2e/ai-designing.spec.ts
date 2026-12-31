@@ -382,6 +382,9 @@ test.describe('owner checklist', () => {
       added: [] as Project[],
       requests: 0,
       gate: undefined as undefined | ((write: Check, n: number) => Promise<number | void>),
+      /** Holds or fails the answer to a read, which is taken from the data as it was when asked. */
+      readGate: undefined as undefined | ((project: string) => Promise<number | void> | void),
+      addGate: undefined as undefined | (() => Promise<number | void>),
       failReads: false,
     };
     await asOwner(page);
@@ -389,6 +392,8 @@ test.describe('owner checklist', () => {
       db.requests++;
       if (route.request().method() === 'POST') {
         const row = route.request().postDataJSON() as Project;
+        const status = await db.addGate?.();
+        if (status) return reply(route, { message: 'fault' }, status);
         db.added.push(row);
         db.projects.push(row);
         return reply(route, [], 201);
@@ -408,10 +413,9 @@ test.describe('owner checklist', () => {
         return reply(route, [], 201);
       }
       const project = new URL(request.url()).searchParams.get('proyecto')!.slice(3);
-      return reply(
-        route,
-        db.checks.filter((c) => c.proyecto === project),
-      );
+      const answer = db.checks.filter((c) => c.proyecto === project);
+      const status = await db.readGate?.(project);
+      return status ? reply(route, { message: 'fault' }, status) : reply(route, answer);
     });
     return db;
   }
@@ -431,6 +435,236 @@ test.describe('owner checklist', () => {
     return { held, release };
   };
 
+  const picker = (page: Page) => page.getByLabel('Project', { exact: true });
+  const noteBox = (page: Page, id: string) => entry(page, id).getByRole('textbox', { name: 'Note' });
+  const writeNote = async (page: Page, id: string, text: string) => {
+    await entry(page, id).locator('.ck button', { hasText: /note/i }).first().click();
+    await noteBox(page, id).fill(text);
+    await entry(page, id).getByRole('button', { name: 'Save note' }).click();
+  };
+
+  for (const [when, leave] of [
+    ['the project is switched', async (page: Page) => void (await picker(page).selectOption('alfa'))],
+    ['the editor is closed', async (page: Page) => noteBox(page, 'ci-cd').press('Escape')],
+    [
+      'Save is pressed again',
+      async (page: Page) => entry(page, 'ci-cd').getByRole('button', { name: 'Save note' }).click(),
+    ],
+  ] as const)
+    test(`a note that fails to save survives when ${when}`, async ({ page }) => {
+      const db = await database(page);
+      const { held, release } = hold();
+      db.gate = () => held;
+      await ready(page);
+      await writeNote(page, 'ci-cd', 'do not lose me');
+      await leave(page);
+      release(500);
+      await expect(say(page)).toHaveText('Not saved: CI/CD (rarmas.cl). Your text is still here.');
+      await picker(page).selectOption('rarmas');
+      await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+      await expect(noteBox(page, 'ci-cd')).toBeVisible();
+      await expect(noteBox(page, 'ci-cd')).toHaveValue('do not lose me');
+    });
+
+  test('text not yet saved stays through a project change, until Cancel', async ({ page }) => {
+    await database(page);
+    await ready(page);
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Add note' }).click();
+    await noteBox(page, 'ci-cd').fill('half written');
+    await picker(page).selectOption('alfa');
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    await expect(noteBox(page, 'ci-cd')).toBeHidden();
+    await picker(page).selectOption('rarmas');
+    await expect(noteBox(page, 'ci-cd')).toHaveValue('half written');
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Cancel' }).click();
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Add note' }).click();
+    await expect(noteBox(page, 'ci-cd')).toHaveValue('');
+  });
+
+  for (const [outcome, status] of [
+    ['fails', 500],
+    ['succeeds', undefined],
+  ] as const)
+    test(`a status change while a note saves does not swallow the result when it ${outcome}`, async ({
+      page,
+    }) => {
+      const db = await database(page);
+      const { held, release } = hold();
+      db.gate = async (_, n) => (n === 1 ? held : status);
+      await ready(page);
+      await writeNote(page, 'ci-cd', 'both');
+      await radio(page, 'ci-cd', 'Done').check();
+      release(status);
+      if (status) {
+        await expect(say(page)).toContainText('Your text is still here.');
+        await expect(noteBox(page, 'ci-cd')).toHaveValue('both');
+        await expect(radio(page, 'ci-cd', 'To do')).toBeChecked();
+      } else {
+        await expect(say(page)).toHaveText('Saved');
+        await expect(noteBox(page, 'ci-cd')).toBeHidden();
+        await expect(entry(page, 'ci-cd').locator('.ck-note')).toHaveText('both');
+      }
+    });
+
+  test('a failed status change names the entry and project', async ({ page }) => {
+    const db = await database(page);
+    db.gate = async () => 500;
+    await ready(page);
+    await radio(page, 'ci-cd', 'Done').check();
+    await expect(say(page)).toHaveText('Not saved: CI/CD (rarmas.cl). The change was undone.');
+  });
+
+  test('switching project keeps focus on the picker while it loads', async ({ page }) => {
+    const db = await database(page);
+    await ready(page);
+    const { held, release } = hold();
+    db.readGate = () => held;
+    await picker(page).focus();
+    await picker(page).selectOption('alfa');
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(picker(page)).toBeEnabled();
+    await expect(picker(page)).toBeFocused();
+    release();
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    await expect(picker(page)).toBeFocused();
+  });
+
+  test('adding by keyboard never drops focus', async ({ page }) => {
+    const db = await database(page);
+    await ready(page);
+    const insert = hold();
+    const read = hold();
+    db.addGate = () => insert.held;
+    db.readGate = () => read.held;
+    const add = page.getByRole('button', { name: 'Add project' });
+    await add.press('Enter');
+    await page.keyboard.type('New thing');
+    const submit = page.locator('.ck-form button[type="submit"]');
+    await submit.press('Enter');
+    await expect(submit).toHaveText('Adding…');
+    await expect(submit).toBeFocused();
+    await submit.press('Enter');
+    insert.release();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(add).toBeFocused();
+    read.release();
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    await expect(add).toBeFocused();
+    expect(db.added).toHaveLength(1);
+  });
+
+  for (const which of ['projects', 'checks'] as const)
+    test(`Retry by keyboard keeps focus when the ${which} failed`, async ({ page }) => {
+      const db = await database(page);
+      if (which === 'projects') db.failReads = true;
+      else db.readGate = async () => 500;
+      await page.goto('/ai-designing/');
+      const retry = page.getByRole('button', { name: 'Retry' });
+      await expect(retry).toBeVisible();
+      const { held, release } = hold();
+      db.failReads = false;
+      db.readGate = () => held;
+      await retry.press('Enter');
+      await expect(panel(page)).toHaveAttribute('aria-busy', 'true');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('[data-ck-panel]'))).toBe(true);
+      release();
+      await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+      await expect(picker(page)).toBeFocused();
+    });
+
+  test('a read that started before a write finished does not undo it', async ({ page }) => {
+    const db = await database(page);
+    await ready(page);
+    const write = hold();
+    db.gate = () => write.held;
+    await radio(page, 'ci-cd', 'Done').check();
+    await picker(page).selectOption('alfa');
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    const read = hold();
+    let asked = false;
+    db.readGate = () => {
+      asked = true; // the mock has taken its answer, without the write
+      return read.held;
+    };
+    await picker(page).selectOption('rarmas');
+    await expect.poll(() => asked).toBe(true);
+    write.release();
+    await expect(say(page)).toHaveText('Saved');
+    read.release();
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    await expect(radio(page, 'ci-cd', 'Done')).toBeChecked();
+  });
+
+  test('a project that cannot load releases "Only pending" and does not trap the picker', async ({
+    page,
+  }) => {
+    const db = await database(page);
+    await ready(page);
+    await page.getByRole('button', { name: 'Only pending' }).click();
+    db.readGate = async (project) => (project === 'alfa' ? 500 : undefined);
+    await picker(page).selectOption('alfa');
+    await expect(panel(page)).toHaveAttribute('data-state', 'error');
+    await expect(page.locator('[data-item]:visible')).toHaveCount(102);
+    await expect(page.locator('.ck-pending')).toHaveAttribute('aria-pressed', 'false');
+    await expect(picker(page)).toBeEnabled();
+    await picker(page).selectOption('rarmas');
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+  });
+
+  test('"Only pending" brings back an entry whose change was undone', async ({ page }) => {
+    const db = await database(page);
+    await ready(page);
+    const { held, release } = hold();
+    db.gate = () => held;
+    await page.getByRole('button', { name: 'Only pending' }).click();
+    await radio(page, 'ci-cd', 'Done').check();
+    await page.getByRole('searchbox').fill('CI/CD');
+    await expect(entry(page, 'ci-cd')).toBeHidden();
+    release(500);
+    await expect(entry(page, 'ci-cd')).toBeVisible();
+  });
+
+  test('gives a different id to a different name that reads the same', async ({ page }) => {
+    const db = await database(page, { projects: [{ id: 'c', nombre: 'C', url: null }] });
+    await ready(page);
+    await page.getByRole('button', { name: 'Add project' }).click();
+    await page.getByRole('textbox', { name: 'Name' }).fill('C++');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(picker(page)).toHaveValue('c-2');
+    expect(db.added).toMatchObject([{ id: 'c-2', nombre: 'C++' }]);
+  });
+
+  for (const [outcome, status] of [
+    ['succeeds', undefined],
+    ['fails', 500],
+  ] as const)
+    test(`Cancel while adding leaves the project as it was when the insert ${outcome}`, async ({ page }) => {
+      const db = await database(page);
+      await ready(page);
+      const { held, release } = hold();
+      db.addGate = () => held;
+      await page.getByRole('button', { name: 'Add project' }).click();
+      await page.getByRole('textbox', { name: 'Name' }).fill('Later');
+      await page.locator('.ck-form button[type="submit"]').click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      release(status);
+      await expect(say(page)).toHaveText(status ? "Couldn't add Later. Try again." : 'Project added');
+      await expect(picker(page)).toHaveValue('rarmas');
+      await expect(picker(page).locator('option', { hasText: 'Later' })).toHaveCount(status ? 0 : 1);
+    });
+
+  test('says so when the checklist code cannot be downloaded', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await database(page);
+    await page.route('**/_astro/checklist*.js', (route) => route.abort());
+    await page.goto('/ai-designing/');
+    await expect(page.locator('[data-checklist]')).toHaveText(
+      "Couldn't load your checklist. Reload the page.",
+    );
+    expect(errors).toEqual([]);
+  });
+
   test('a visitor requests neither the code nor the data', async ({ page }) => {
     const scripts: Promise<string>[] = [];
     const database: string[] = [];
@@ -447,7 +681,11 @@ test.describe('owner checklist', () => {
   test('shows the projects, rarmas first, and progress that ignores not applicable', async ({ page }) => {
     await database(page);
     await ready(page, '/es/ai-designing/');
-    await expect(page.getByLabel('Project', { exact: true }).locator('option')).toHaveText(['rarmas.cl', 'Alfa', 'Zeta']);
+    await expect(page.getByLabel('Project', { exact: true }).locator('option')).toHaveText([
+      'rarmas.cl',
+      'Alfa',
+      'Zeta',
+    ]);
     await expect(done(page)).toHaveText('1 of 65 done');
     await expect(page.locator('[data-ck-group="hacks"]')).toContainText('0 of 13');
     await expect(page.locator('[data-ck-group="must"]')).toContainText('1 of 40');

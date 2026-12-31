@@ -46,6 +46,7 @@
 .ck-pending:hover {
   border-color: var(--muted);
 }
+.ck-button[aria-disabled='true'],
 .ck-button:disabled,
 .ck-pending:disabled {
   opacity: 0.5;

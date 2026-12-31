@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { items, filterItems, progress, ui, GROUPS } from '../../src/content/ai-designing';
-import { projectId, projectUrlOk, createSaver } from '../../src/scripts/ai-designing/checklist';
+import { projectId, freeId, projectUrlOk, createSaver } from '../../src/scripts/ai-designing/checklist';
 
 const demos = items.filter((i) => i.demo);
 
@@ -86,6 +86,15 @@ describe('project fields', () => {
     expect(projectId('  --  ')).toBe('');
     expect(projectId('a'.repeat(39) + ' b')).toBe('a'.repeat(39));
   });
+  it('spells out letters that have no accent to strip', () => {
+    expect(projectId('Straße Øl Æon Łódź')).toBe('strasse-ol-aeon-lodz');
+  });
+  it('numbers an id that is taken, within 40 characters', () => {
+    expect(freeId('c', [])).toBe('c');
+    expect(freeId('c', ['c', 'c-2'])).toBe('c-3');
+    const long = 'a'.repeat(40);
+    expect(freeId(long, [long])).toBe(`${'a'.repeat(38)}-2`);
+  });
   it('accepts only https links or paths on this site', () => {
     for (const ok of ['https://rarmas.cl', '/', '/ai-designing/']) expect(projectUrlOk(ok), ok).toBe(true);
     for (const bad of ['http://x.cl', 'javascript:alert(1)', '//evil.cl', '/a b', 'https://a b', '/A'])
@@ -123,6 +132,15 @@ describe('createSaver', () => {
     await tick();
     expect(saver.value).toBe('a');
     expect(results).toEqual(['failed']);
+  });
+  it('moves its version on when written and again when the write ends', async () => {
+    const saver = createSaver('a', () => Promise.resolve(true));
+    const before = saver.version;
+    saver.set('b', () => {});
+    const during = saver.version;
+    await tick();
+    expect(during).toBeGreaterThan(before);
+    expect(saver.version).toBeGreaterThan(during);
   });
   it('treats a thrown request as a failure', async () => {
     const saver = createSaver('a', () => Promise.reject(new Error('offline')));

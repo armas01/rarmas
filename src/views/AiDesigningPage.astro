@@ -104,15 +104,26 @@ const all = t.countAll.replace('{total}', String(items.length));
     // The checklist's code arrives only for the owner, and leaves with them.
     let denied = false;
     let unmount: (() => void) | undefined;
+    const slot = root.querySelector<HTMLElement>('[data-checklist]')!;
     onVerdict((verdict) => {
       denied = verdict === 'denied';
       if (!denied) return;
       unmount?.();
       unmount = undefined;
+      slot.replaceChildren();
     });
     onOwner(async (sb) => {
-      const { mountChecklist } = await import('../scripts/ai-designing/checklist');
-      if (!denied) unmount ??= mountChecklist(root, sb, library);
+      try {
+        const { mountChecklist } = await import('../scripts/ai-designing/checklist');
+        if (!denied) unmount ??= mountChecklist(root, sb, library);
+      } catch {
+        if (denied) return;
+        const message = document.createElement('p');
+        message.lang = 'en';
+        message.setAttribute('role', 'alert');
+        message.textContent = "Couldn't load your checklist. Reload the page.";
+        slot.replaceChildren(message);
+      }
     });
   }
 </script>

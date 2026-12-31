@@ -28,16 +28,39 @@ interface Row {
   nota: string;
 }
 
+/** Letters that are not an accented form of a plain one. */
+const SPELLED: Record<string, string> = {
+  ß: 'ss',
+  æ: 'ae',
+  œ: 'oe',
+  ø: 'o',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  ħ: 'h',
+  ı: 'i',
+};
+
 /** The same shape the database accepts: a-z, 0-9 and dashes, at most 40. */
 export const projectId = (name: string): string =>
   name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
+    .replace(/[ßæœøłđðþħı]/g, (letter) => SPELLED[letter])
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+/, '')
     .slice(0, 40)
     .replace(/-+$/, '');
+
+/** The id itself, or with "-2", "-3"… when another project has it, still within 40 characters. */
+export function freeId(id: string, taken: readonly string[]): string {
+  let free = id;
+  for (let n = 2; taken.includes(free); n++)
+    free = `${id.slice(0, 40 - `-${n}`.length).replace(/-+$/, '')}-${n}`;
+  return free;
+}
 
 export const projectUrlOk = (url: string): boolean =>
   url.length <= 300 && /^(https:\/\/\S+|\/(?!\/)[a-z0-9/_-]*)$/.test(url);
@@ -50,6 +73,7 @@ export function createSaver<T>(initial: T, write: (value: T) => PromiseLike<bool
   let confirmed = initial;
   let value = initial;
   let busy = false;
+  let version = 0;
   let report: (result: 'saved' | 'failed') => void = () => {};
 
   const run = async () => {
@@ -70,6 +94,7 @@ export function createSaver<T>(initial: T, write: (value: T) => PromiseLike<bool
       }
     }
     busy = false;
+    version++;
     report(result);
   };
 
@@ -80,8 +105,13 @@ export function createSaver<T>(initial: T, write: (value: T) => PromiseLike<bool
     get busy() {
       return busy;
     },
+    /** Moves on with every write and its end: an older read must not overwrite the value. */
+    get version() {
+      return version;
+    },
     set(next: T, done: typeof report) {
       value = next;
+      version++;
       report = done;
       if (!busy) void run();
     },
@@ -212,6 +242,9 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
   let project = '';
   let projects: Project[] = [];
   const savers = new Map<string, ReturnType<typeof createSaver<Row>>>();
+  // Note text the database has not confirmed, and the notes being written, both by project/entry.
+  const drafts = new Map<string, string>();
+  const sending = new Set<string>();
 
   const saverFor = (pid: string, item: string) => {
     const key = `${pid}/${item}`;
@@ -274,7 +307,7 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
       const node = room(inner, 'ck');
       node.lang = 'en';
       li.append(node);
-      return { id, group, node, radios, noteButton, note, box, save, cancel, editor };
+      return { id, title, group, node, radios, noteButton, note, box, save, cancel, editor };
     }),
   );
   type Entry = (typeof entries)[number];
@@ -303,29 +336,57 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     entry.radios.forEach(({ input }) => (input.checked = input.value === estado));
     entry.note.textContent = nota;
     entry.note.hidden = !nota;
-    entry.noteButton.textContent = nota ? 'Edit note' : 'Add note';
+    labelNote(entry);
+  };
+
+  const keyOf = (entry: Entry) => `${project}/${entry.id}`;
+  const labelNote = (entry: Entry) => {
+    const unsaved = entry.editor.hidden && drafts.has(keyOf(entry));
+    entry.noteButton.textContent = unsaved
+      ? 'Unsaved note'
+      : saverFor(project, entry.id).value.nota
+        ? 'Edit note'
+        : 'Add note';
   };
 
   const closeEditor = (entry: Entry, focus = false) => {
     entry.editor.hidden = true;
     entry.noteButton.setAttribute('aria-expanded', 'false');
+    labelNote(entry);
     if (focus) entry.noteButton.focus();
   };
 
-  const change = (entry: Entry, patch: Partial<Row>, isNote = false) => {
+  const openEditor = (entry: Entry) => {
+    entry.box.value = drafts.get(keyOf(entry)) ?? saverFor(project, entry.id).value.nota;
+    entry.editor.hidden = false;
+    entry.noteButton.setAttribute('aria-expanded', 'true');
+    labelNote(entry);
+  };
+
+  const change = (entry: Entry, patch: Partial<Row>) => {
     const pid = project;
+    const key = keyOf(entry);
+    const name = projects.find((p) => p.id === pid)?.nombre ?? pid;
     const saver = saverFor(pid, entry.id);
+    // The last change reports for all of them, so what was pending is read here, not remembered.
     saver.set({ ...saver.value, ...patch }, (result) => {
       if (gone) return;
+      const draft = drafts.get(key)?.trim();
+      const wrote = sending.delete(key);
+      const lost = wrote && draft !== undefined && draft !== saver.value.nota;
+      if (wrote && draft === saver.value.nota) drafts.delete(key);
       if (result === 'saved') announce('Saved');
-      else
-        announce(isNote ? 'Not saved. Your text is still here.' : 'Not saved. The change was undone.', true);
+      else {
+        const rest = lost ? 'Your text is still here.' : 'The change was undone.';
+        announce(`Not saved: ${entry.title} (${name}). ${rest}`, true);
+      }
       if (project !== pid) return;
       paint(entry);
       summarise();
-      // Only close on the text that was saved: anything typed since stays open.
-      if (result === 'saved' && isNote && entry.box.value === saver.value.nota)
-        closeEditor(entry, entry.editor.contains(document.activeElement));
+      if (result === 'failed') {
+        if (lost) openEditor(entry);
+        applyFilter();
+      } else if (wrote && !drafts.has(key)) closeEditor(entry, entry.editor.contains(document.activeElement));
     });
     paint(entry);
     summarise();
@@ -337,18 +398,33 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     );
     entry.noteButton.addEventListener('click', () => {
       if (!entry.editor.hidden) return closeEditor(entry);
-      entry.box.value = saverFor(project, entry.id).value.nota;
-      entry.editor.hidden = false;
-      entry.noteButton.setAttribute('aria-expanded', 'true');
+      openEditor(entry);
       entry.box.focus();
+    });
+    entry.box.addEventListener('input', () => {
+      const saver = saverFor(project, entry.id);
+      // Typed back to what is saved: there is nothing left to keep.
+      if (!saver.busy && entry.box.value === saver.value.nota) drafts.delete(keyOf(entry));
+      else drafts.set(keyOf(entry), entry.box.value);
     });
     entry.save.addEventListener('click', () => {
       const nota = entry.box.value.trim();
       entry.box.value = nota;
-      if (nota === saverFor(project, entry.id).value.nota) return closeEditor(entry, true);
-      change(entry, { nota }, true);
+      const saver = saverFor(project, entry.id);
+      if (nota === saver.value.nota) {
+        // Already on its way, the draft stays until the database has it.
+        if (!saver.busy) drafts.delete(keyOf(entry));
+        return closeEditor(entry, true);
+      }
+      drafts.set(keyOf(entry), nota);
+      sending.add(keyOf(entry));
+      change(entry, { nota });
     });
-    entry.cancel.addEventListener('click', () => closeEditor(entry, true));
+    entry.cancel.addEventListener('click', () => {
+      drafts.delete(keyOf(entry));
+      closeEditor(entry, true);
+    });
+    // Escape only puts the editor away: the text is still there on the next open.
     entry.editor.addEventListener('keydown', (e) => e.key === 'Escape' && closeEditor(entry, true));
   }
 
@@ -364,13 +440,18 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     applyFilter();
   };
 
+  // Whether the project list has arrived: from then on the picker is never taken away, so focus
+  // stays put and a project that fails to load can be left.
+  let listed = false;
   const setState = (next: 'loading' | 'ready' | 'error' | 'empty') => {
     panel.dataset.state = root.dataset.ck = next;
     if (next === 'loading') panel.setAttribute('aria-busy', 'true');
     else panel.removeAttribute('aria-busy');
     const usable = next === 'ready';
-    picker.disabled = !usable;
-    addOpen.disabled = next === 'loading' || next === 'error';
+    picker.disabled = !listed || !projects.length;
+    addOpen.disabled = !listed;
+    // With nothing loaded there is nothing to filter by: let every entry back.
+    if (next === 'error' || next === 'empty') setPending(false);
     onlyPending.disabled = !usable;
     for (const entry of entries) {
       entry.radios.forEach(({ input }) => (input.disabled = !usable));
@@ -381,16 +462,18 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
   let latest = 0;
   const loadChecks = async (pid: string) => {
     const mine = ++latest;
+    // Editors close without losing their drafts, which are filed under the project being left.
+    entries.forEach((e) => closeEditor(e));
     project = pid;
     picker.value = pid;
     setState('loading');
     total.textContent = 'Loading…';
     entries.forEach((e) => {
-      closeEditor(e);
       e.radios.forEach(({ input }) => (input.checked = false));
       e.note.hidden = true;
       delete e.node.dataset.estado;
     });
+    const before = new Map(entries.map((e) => [e.id, saverFor(pid, e.id).version]));
     const { data, error } = await sb
       .from('sitio_checks')
       .select('item,estado,nota')
@@ -402,9 +485,11 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     for (const entry of entries) {
       const saver = saverFor(pid, entry.id);
       const row = rows.get(entry.id);
-      // A write still on its way knows better than this answer.
-      if (!saver.busy) saver.reset({ estado: row?.estado ?? 'todo', nota: row?.nota ?? '' });
+      // A write still on its way, or finished since this read began, knows better than it.
+      if (!saver.busy && saver.version === before.get(entry.id))
+        saver.reset({ estado: row?.estado ?? 'todo', nota: row?.nota ?? '' });
       paint(entry);
+      if (drafts.has(keyOf(entry))) openEditor(entry);
     }
     setState('ready');
     summarise();
@@ -443,6 +528,7 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     if (gone) return;
     if (error) return setState('error');
     projects = data as Project[];
+    listed = true;
     listProjects();
     if (!projects.length) {
       setState('empty');
@@ -458,7 +544,14 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     remember(picker.value);
     void loadChecks(picker.value);
   });
-  retry.addEventListener('click', () => void load());
+  panel.tabIndex = -1;
+  retry.addEventListener('click', async () => {
+    // Retry hides while it works: hold the focus nearby, then hand it on.
+    (listed ? picker : panel).focus();
+    await (listed && project ? loadChecks(project) : load());
+    if (gone || ![panel, picker, document.body].includes(document.activeElement as HTMLElement)) return;
+    (panel.dataset.state === 'error' ? retry : picker.disabled ? addOpen : picker).focus();
+  });
 
   const fieldError = (input: HTMLInputElement | null, text: string) => {
     formError.textContent = text;
@@ -470,12 +563,23 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     input?.setAttribute('aria-describedby', formError.id);
     input?.focus();
   };
+  // Moves on whenever the form is put away, so an insert still in flight knows it was dismissed.
+  let formRound = 0;
+  let adding = false;
+  const setAdding = (on: boolean) => {
+    adding = on;
+    // Not `disabled`: that would drop the focus of whoever pressed it.
+    addSubmit.setAttribute('aria-disabled', String(on));
+    addSubmit.textContent = on ? 'Adding…' : 'Add';
+  };
   const showForm = (show: boolean) => {
     form.hidden = !show;
     addOpen.setAttribute('aria-expanded', String(show));
     fieldError(null, '');
-    if (show) nameInput.focus();
-    else form.reset();
+    if (show) return nameInput.focus();
+    formRound++;
+    setAdding(false);
+    form.reset();
   };
   addOpen.addEventListener('click', () => showForm(!!form.hidden));
   addCancel.addEventListener('click', () => {
@@ -483,35 +587,50 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     addOpen.focus();
   });
   const duplicate = 'A project with that name already exists.';
+  const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (adding) return;
     const nombre = nameInput.value.trim();
     const url = linkInput.value.trim();
-    const id = projectId(nombre);
+    const base = projectId(nombre);
     if (!nombre) return fieldError(nameInput, 'Give the project a name.');
-    if (!id) return fieldError(nameInput, 'Use at least one letter or number in the name.');
-    if (projects.some((p) => p.id === id)) return fieldError(nameInput, duplicate);
+    if (!base) return fieldError(nameInput, 'Use at least one letter or number in the name.');
+    if (projects.some((p) => sameName(p.nombre, nombre))) return fieldError(nameInput, duplicate);
     if (url && !projectUrlOk(url))
       return fieldError(linkInput, 'Use a link that starts with https://, or a path like /demo/.');
     fieldError(null, '');
-    addSubmit.disabled = true;
-    addSubmit.textContent = 'Adding…';
+    const id = freeId(
+      base,
+      projects.map((p) => p.id),
+    );
+    const round = formRound;
+    setAdding(true);
     const { error } = await sb
       .from('sitio_proyectos')
       .insert({ id, nombre, url: url || null })
       .abortSignal(AbortSignal.timeout(TIMEOUT));
     if (gone) return;
-    addSubmit.disabled = false;
-    addSubmit.textContent = 'Add';
-    if (error)
-      return error.code === '23505'
+    const dismissed = round !== formRound;
+    if (!dismissed) setAdding(false);
+    if (error) {
+      const taken = error.code === '23505';
+      if (dismissed) return announce(`Couldn't add ${nombre}. Try again.`, true);
+      return taken
         ? fieldError(nameInput, duplicate)
         : fieldError(null, "Couldn't add the project. Try again.");
+    }
     projects.push({ id, nombre });
     listProjects();
-    showForm(false);
-    addOpen.focus();
     announce('Project added');
+    // Cancelled while in flight: it exists, but the reader stays where they were.
+    if (dismissed) {
+      picker.value = project;
+      return;
+    }
+    const inForm = form.contains(document.activeElement) || document.activeElement === document.body;
+    showForm(false);
+    if (inForm) addOpen.focus();
     remember(id);
     await loadChecks(id);
   });
@@ -529,6 +648,7 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     clear.removeEventListener('click', onClear);
     library.only(null);
     savers.clear();
+    drafts.clear();
     projects = [];
     slot.replaceChildren();
     onlyPending.remove();
