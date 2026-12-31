@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -72,6 +72,20 @@ test('preview images exist for each space, and none for the old Personal page', 
       expect((await request.get(`/og/${name}${suffix}.png`)).ok(), `${name}${suffix}`).toBe(true);
   for (const suffix of ['', '-es'])
     expect(existsSync(`public/og/life${suffix}.png`), `life${suffix}`).toBe(false);
+});
+
+test('the public CV data states the current role and only allowed figures', () => {
+  const cv = readFileSync('scripts/cv/cv.json', 'utf8');
+  expect(cv).toContain('Strategy & Planning Analyst');
+  expect(cv).not.toContain('Coordinator');
+  // phone shapes: a country code, or a long run of digits
+  expect(cv).not.toMatch(/\+\s?\d{1,3}[\s().-]*\d/);
+  expect(cv).not.toMatch(/\d(?:[\s().-]?\d){7,}/);
+  // percentages, multipliers and amounts
+  expect((cv.match(/\d+(?:[.,]\d+)?\s?%/g) ?? []).filter((m) => m !== '1%')).toEqual([]);
+  expect(cv).not.toMatch(/\d\s?[x×](?![a-z])/i);
+  const amounts = cv.match(/\$\s?\d+(?:[.,]\d+)*(?:\s?[KMB]\b)?/g) ?? [];
+  expect(amounts.filter((m) => m !== '$100')).toEqual([]);
 });
 
 // ---------------------------------------------------------------- smoke test

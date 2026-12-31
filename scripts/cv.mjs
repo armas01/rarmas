@@ -1,6 +1,7 @@
 // Renders scripts/cv/cv.json to public/cv/Rodo-Armas-CV.pdf (A4, one page). Run: npm run cv
 import { chromium } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 const cv = JSON.parse(await readFile(new URL('./cv/cv.json', import.meta.url), 'utf8'));
 const font = await readFile(
@@ -49,7 +50,7 @@ const browser = await chromium.launch(
 const page = await browser.newPage();
 await page.setContent(html);
 await page.evaluate(() => document.fonts.ready);
-const out = new URL('../public/cv/Rodo-Armas-CV.pdf', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../public/cv/Rodo-Armas-CV.pdf', import.meta.url));
 await page.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true });
 const pages = await page.evaluate(() => Math.ceil(document.body.scrollHeight / (297 * 3.78 - 28 * 3.78)));
 console.log(`cv → public/cv/Rodo-Armas-CV.pdf (~${pages} page)`);
