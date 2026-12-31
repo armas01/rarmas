@@ -62,13 +62,19 @@ const { projects } = content;
 </Section>
 
 <script>
-  import { onOwner } from '../../scripts/owner/session';
+  import { onOwner, onVerdict } from '../../scripts/owner/session';
+  const note = () => document.querySelector('[data-projects-note]')!;
+  let denied = false;
+  onVerdict((verdict) => {
+    denied = verdict === 'denied';
+    if (denied) note().textContent = '';
+  });
   onOwner(
     (sb) =>
       void import('../../scripts/projects-owner')
         .then((m) => m.showPrivate(sb))
         .catch(() => {
-          document.querySelector('[data-projects-note]')!.textContent = "Couldn't load private projects";
+          if (!denied) note().textContent = "Couldn't load private projects";
         }),
   );
 </script>

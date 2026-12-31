@@ -109,6 +109,19 @@ test('the arm never acts while its button has focus', async ({ page }) => {
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
 });
 
+for (const end of ['pointercancel', 'blur'])
+  test(`a press that ends in ${end} does not decide a later click`, async ({ page }) => {
+    const panel = await open(page, 'robotics');
+    const button = panel.getByRole('button');
+    // A press that gets no click, then the jaws close by a tap on the drawing.
+    await button.dispatchEvent('pointerdown');
+    await button.dispatchEvent(end);
+    await panel.locator('svg').dispatchEvent('click');
+    await expect(button).toHaveText('Open gripper');
+    await button.dispatchEvent('click');
+    await expect(button).toHaveText('Close gripper');
+  });
+
 test('the idle loop leaves the button name alone', async ({ page }) => {
   const panel = await open(page, 'robotics');
   await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 8000 });

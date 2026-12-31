@@ -653,6 +653,79 @@ test.describe('owner checklist', () => {
       await expect(picker(page).locator('option', { hasText: 'Later' })).toHaveCount(status ? 0 : 1);
     });
 
+  test('a first project whose form was cancelled in flight is shown when it arrives', async ({ page }) => {
+    const db = await database(page, { projects: [], checks: [] });
+    await page.goto('/ai-designing/');
+    await expect(panel(page)).toHaveAttribute('data-state', 'empty');
+    const { held, release } = hold();
+    db.addGate = () => held;
+    await page.getByRole('button', { name: 'Add project' }).click();
+    await page.getByRole('textbox', { name: 'Name' }).fill('First');
+    await page.locator('.ck-form button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    release();
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+    await expect(picker(page)).toHaveValue('first');
+    await expect(picker(page)).toBeEnabled();
+  });
+
+  test('text equal to the saved note is not called unsaved', async ({ page }) => {
+    const db = await database(page, {
+      checks: [{ proyecto: 'rarmas', item: 'ci-cd', estado: 'todo', nota: 'kept' }],
+    });
+    const { held, release } = hold();
+    db.gate = () => held;
+    await ready(page);
+    await radio(page, 'ci-cd', 'Done').check();
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Edit note' }).click();
+    await noteBox(page, 'ci-cd').fill('kept');
+    await noteBox(page, 'ci-cd').press('Escape');
+    await expect(entry(page, 'ci-cd').getByRole('button', { name: 'Edit note' })).toBeVisible();
+    release();
+  });
+
+  test('a saved note closes its editor even if the status behind it fails', async ({ page }) => {
+    const db = await database(page);
+    const { held, release } = hold();
+    db.gate = async (_, n) => (n === 1 ? held : 500);
+    await ready(page);
+    await writeNote(page, 'ci-cd', 'saved anyway');
+    await radio(page, 'ci-cd', 'Done').check();
+    release();
+    await expect(say(page)).toContainText('The change was undone.');
+    await expect(noteBox(page, 'ci-cd')).toBeHidden();
+    await expect(entry(page, 'ci-cd').locator('.ck-note')).toHaveText('saved anyway');
+  });
+
+  for (const [path, width, owner] of [
+    ['/ai-designing/', 320, false],
+    ['/es/ai-designing/', 320, false],
+    ['/ai-designing/', 390, true],
+    ['/ai-designing/', 320, true],
+  ] as const)
+    test(`the toolbar of ${path} stays slim at ${width} px, owner ${owner}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      if (owner) {
+        await database(page);
+        await ready(page, path);
+      } else await page.goto(path);
+      const toolbar = page.locator('[data-toolbar]');
+      expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(115);
+      // Read in one go: the owner's panel above is still opening and moves the toolbar.
+      const [input, count] = await toolbar.evaluate((el) =>
+        ['input', '[data-count]'].map((part) => el.querySelector(part)!.getBoundingClientRect().toJSON()),
+      );
+      expect(input.height).toBeGreaterThanOrEqual(44);
+      expect(input.width).toBeGreaterThanOrEqual(140);
+      // The count shares the search box's line.
+      expect(count.y).toBeGreaterThanOrEqual(input.y);
+      expect(count.y + count.height).toBeLessThanOrEqual(input.y + input.height);
+      expect(count.x + count.width).toBeLessThanOrEqual(width);
+      if (!owner) return;
+      await toolbar.locator('.filters').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(toolbar.getByRole('button', { name: 'Only pending' })).toBeInViewport();
+    });
+
   test('says so when the checklist code cannot be downloaded', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

@@ -53,13 +53,10 @@
   cursor: default;
 }
 .ck-pending {
-  margin-left: auto;
+  flex: none;
 }
-/* Narrow screens: search on its own line, then the count and this side by side. */
-@media (max-width: 599px) {
-  [data-toolbar] .search input {
-    flex-basis: 100%;
-  }
+.ck-pending:focus-visible {
+  outline-offset: -4px;
 }
 .ck-pending[aria-pressed='true'] {
   background: var(--text);

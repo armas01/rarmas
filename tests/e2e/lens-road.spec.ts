@@ -45,6 +45,55 @@ test('the arrow keys move the lens and Home brings it back', async ({ page }) =>
   await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
 });
 
+test('arrows with a modifier are left to the browser', async ({ page }) => {
+  await openLens(page);
+  const taken = await lens(page)
+    .locator('[data-steer]')
+    .evaluate((el) =>
+      (['altKey', 'ctrlKey', 'metaKey'] as const).map((modifier) => {
+        const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', [modifier]: true, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      }),
+    );
+  expect(taken).toEqual([false, false, false]);
+});
+
+for (const [width, height] of [
+  [1360, 850],
+  [1024, 768],
+])
+  test(`the ring stays above the aperture control at f/16, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openLens(page);
+    await lens(page).locator('input').fill('6');
+    const panel = (await lens(page).boundingBox())!;
+    // Also with the pointer pushing it down.
+    await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height * 0.8, { steps: 3 });
+    await page.waitForTimeout(1200);
+    const control = (await lens(page).locator('[data-control]').boundingBox())!;
+    const ring = (await lens(page).locator('[data-ring]').boundingBox())!;
+    expect(ring.y + ring.height).toBeLessThanOrEqual(control.y + 1);
+  });
+
+test('the ring is never drawn inside out while the lens starts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const el = target as Element;
+        if (el.matches?.('[data-ring]')) seen.push(el.getAttribute('style') ?? '');
+      }
+    }).observe(document, { subtree: true, attributeFilter: ['style'] });
+  });
+  await openLens(page);
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((style) => style.includes('scale(-'))).toEqual([]);
+});
+
 test('a vertical swipe leaves the lens alone, a sideways drag moves it', async ({ page }) => {
   await openLens(page);
   const rest = await ringCentre(page);

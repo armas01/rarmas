@@ -18,7 +18,7 @@ html[data-is-owner] .card-page {
   inset: auto 0 0 0;
   z-index: 90; /* under the navbar, so the phone menu covers it */
   display: flex;
-  justify-content: safe center;
+  justify-content: flex-start;
   overflow-x: auto; /* large text scrolls sideways, so the reserved height stays right */
   gap: var(--space-1);
   padding: var(--space-1) max(var(--space-2), env(safe-area-inset-right))
@@ -44,6 +44,12 @@ html[data-is-owner] .card-page {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+/* Centred where `safe` is known: plain centring would cut off large text on older Safari. */
+@supports (justify-content: safe center) {
+  .owner-bar {
+    justify-content: safe center;
+  }
 }
 /* Narrow phones: tighten so all four fit without scrolling. */
 @media (max-width: 400px) {

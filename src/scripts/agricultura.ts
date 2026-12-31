@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import cfg from '../data/privado.json';
-import { OWNER_KEY, write } from './card-shared';
-import { getClient, refreshFailed, verifyOwner } from './owner/client';
+import { forgetDevice } from './card-shared';
+import { getClient, refreshRefused, verifyOwner } from './owner/client';
 import { RETURN_KEY, safeReturnPath } from './owner/session';
 
 declare global {
@@ -29,11 +29,14 @@ function pedirEntrada(texto: string) {
 async function iniciar() {
   const fallo = new URLSearchParams(location.search).has('error') || location.hash.includes('error=');
   const sb = getClient();
-  // The panel has its own way out: signing out there also forgets the device.
+  // A deliberate way out, the panel's own button included, forgets the device whatever happens.
+  const salir = sb.auth.signOut.bind(sb.auth);
+  sb.auth.signOut = (options) => {
+    forgetDevice(window);
+    return salir(options);
+  };
   // auth-js also signs out after a rate limit or server fault, which must not forget the device.
-  sb.auth.onAuthStateChange(
-    (event) => event === 'SIGNED_OUT' && !refreshFailed() && write(window, OWNER_KEY, ''),
-  );
+  sb.auth.onAuthStateChange((event) => event === 'SIGNED_OUT' && refreshRefused() && forgetDevice(window));
   const aqui = `${location.origin}/agricultura/`;
   entrar.addEventListener('click', async () => {
     entrar.disabled = true;

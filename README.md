@@ -4,18 +4,18 @@ Static Astro site for `https://rarmas.cl`, deployed with GitHub Pages from `arma
 
 ## Local use
 
-Use Node 22.12 or later, then `npm ci`, `npm run sync` and `npm run dev`. `npm run build` works offline: it reads the checked-in fallbacks when there are no generated snapshots.
+Use Node 22.23.4 or later, then `npm ci`, `npm run sync` and `npm run dev`. `npm run build` works offline: it reads the checked-in fallbacks when there are no generated snapshots.
 
 ## How it is put together
 
-| Page | What it is |
-| --- | --- |
-| `/`, `/es/` | Professional: work, interest chapters (`#beyond`), side projects (`#projects`) |
-| `/card/`, `/es/card/` | Business card, works offline through a service worker |
-| `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks |
-| `/privacy/`, `/es/privacy/` | What is counted and how to opt out |
-| `/agricultura/` | Private panel, also where sign-in returns |
-| `/life/` | Old Personal page; redirects into the Professional page |
+| Page                                  | What it is                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `/`, `/es/`                           | Professional: work, interest chapters (`#beyond`), side projects (`#projects`) |
+| `/card/`, `/es/card/`                 | Business card, works offline through a service worker                          |
+| `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks                               |
+| `/privacy/`, `/es/privacy/`           | What is counted and how to opt out                                             |
+| `/agricultura/`                       | Private panel, also where sign-in returns                                      |
+| `/life/`                              | Old Personal page; redirects into the Professional page                        |
 
 - Pages are built ahead of time and hold only public content. Anything private is fetched after sign-in, never built into a page or committed here.
 - All public text is in `src/content/content.json` and `content.es.json`, validated by `src/content/schema.ts`. Change both together. Owner-only screens are in English.
@@ -27,17 +27,21 @@ There is one Google login for the whole site, through the `agricultura` Supabase
 
 Ownership is decided by the database (`soy_dueno()`) on each load, never by what the browser has stored. Other accounts are refused by the database. Visitors who never sign in download no login code.
 
-For the owner a slim bar appears with AI Designing checklists, Card stats, agricultura and Sign out. The Card remembers that the device is yours, so sharing and the QR keep working without signal; statistics need a live session. Signing out removes the tools.
+For the owner a slim bar appears with links to AI Designing, Card stats and agricultura, and a Sign out button. Owner mode also adds an Open link on private project cards and shows the projects that exist only in the database. The Card remembers that the device is yours, so sharing and the QR keep working without signal; statistics need a live session. "See it as a visitor" on the Card hides the tools and the bar for that page view, without signing out.
+
+Signing out (from the bar, the account button or the agricultura panel) removes the tools and forgets, on this device, that it is yours, the last shared event and the last checklist project. A session the server refuses does the same. A refresh that fails for lack of signal or because of a rate limit removes nothing.
+
+The checklist is on AI Designing, above the library: choose a project, mark each entry To do, Done or N/A, and add notes. "Only pending" filters the library to what is left.
 
 ## Database
 
 Everything is in the same `agricultura` project. `supabase/migrations/` holds what this site added, in order:
 
-| Object | Access |
-| --- | --- |
-| `sitio_proyectos`, `sitio_checks` | Projects and their checklists. Owner only (row-level security) |
-| `card_events` | Anonymous counts. Visitors can insert, never read; at most 120 per minute |
-| `soy_dueno()`, `card_stats(days)` | Signed-in calls; `card_stats` refuses anyone but the owner |
+| Object                            | Access                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `sitio_proyectos`, `sitio_checks` | Projects and their checklists. Owner only (row-level security)            |
+| `card_events`                     | Anonymous counts. Visitors can insert, never read; at most 120 per minute |
+| `soy_dueno()`, `card_stats(days)` | Signed-in calls; `card_stats` refuses anyone but the owner                |
 
 `soy_dueno()` and `private.es_dueno()` already existed in that project.
 
@@ -49,7 +53,7 @@ To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL edi
 
 **A public project.** Add an entry to `projects.items` in both content files: `id`, `name`, `summary`, `status`, `href` (public link or `null`), `ownerHref` (link only the owner gets, or `null`) and `image`.
 
-**A project that is not public yet.** Add it while signed in, from AI Designing. It is stored only in the database; do not write its name in this repository.
+**A project that is not public yet.** While signed in, press Add project in the checklist on AI Designing and give it a name and, if it has one, a link (`https://…`, or a path on this site). It is stored only in the database; do not write its name in this repository. Its card on the Professional page is marked Private; a summary and status show only if set on its row in `sitio_proyectos`.
 
 **CV.** To update it, replace `public/cv/Rodo-Armas-CV.pdf` with the new PDF, keeping the file name so existing links work. It is served exactly as supplied.
 
@@ -69,17 +73,17 @@ The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION`
 
 ## Checks
 
-| Script | What it does |
-| --- | --- |
-| `npm run check` | Type check (`astro check`) |
-| `npm test` | Node and Vitest unit tests |
-| `npm run lint` | ESLint |
-| `npm run build` | Static build into `dist/` |
-| `npm run budget` | Fails if a page is over the JavaScript budget |
-| `npm run test:e2e` | Playwright and axe tests (build first; `PORT` picks the port) |
-| `node scripts/smoke.mjs <url>` | Every main page and file answers with the right content |
-| `npm run preview:ci` | Static server for `dist/` |
-| `npm run format` | Prettier |
+| Script                         | What it does                                                  |
+| ------------------------------ | ------------------------------------------------------------- |
+| `npm run check`                | Type check (`astro check`)                                    |
+| `npm test`                     | Node and Vitest unit tests                                    |
+| `npm run lint`                 | ESLint                                                        |
+| `npm run build`                | Static build into `dist/`                                     |
+| `npm run budget`               | Fails if a page is over the JavaScript budget                 |
+| `npm run test:e2e`             | Playwright and axe tests (build first; `PORT` picks the port) |
+| `node scripts/smoke.mjs <url>` | Every main page and file answers with the right content       |
+| `npm run preview:ci`           | Static server for `dist/`                                     |
+| `npm run format`               | Prettier                                                      |
 
 Run `check`, `test` and `lint` before every commit.
 

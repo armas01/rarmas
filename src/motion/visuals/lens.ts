@@ -85,8 +85,10 @@ const lens: MotionModule = (el, { gsap }) => {
   // Scene radius to pixels on screen.
   let pixels = (radius: number) => radius;
   let unit = 1;
-  // On narrow frames the whole ring has to fit between the top edge and the aperture control.
-  let room: { top: number; bottom: number } | null = null;
+  // The aperture control's top edge, which the whole ring stays above. On narrow frames it also
+  // has to stay below the top edge.
+  let bottom = 0;
+  let room: { top: number } | null = null;
   let drawn = '';
 
   const span = (v: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(v, min, max));
@@ -96,8 +98,8 @@ const lens: MotionModule = (el, { gsap }) => {
     return {
       x: span(at.x * width, edge, width - edge),
       y: room
-        ? span(at.y * height, room.top + edge, room.bottom - edge)
-        : span(at.y * height, edge, height - edge),
+        ? span(at.y * height, room.top + edge, bottom - edge)
+        : Math.min(span(at.y * height, edge, height - edge), bottom - r * RING),
     };
   };
 
@@ -128,10 +130,10 @@ const lens: MotionModule = (el, { gsap }) => {
     unit = Math.max(width / 800, 0.6);
     pixels = (radius) => radius * unit;
     room = null;
+    bottom = control.offsetTop - scene.offsetTop - 2;
     if (compact) {
       const top = -scene.offsetTop;
-      const bottom = control.offsetTop - scene.offsetTop - 2;
-      room = { top, bottom };
+      room = { top };
       // Narrow frames: from about the scene's own scale at f/1.8 to all the room there is at f/16.
       unit = Math.max(width / 800, height / 600);
       const wide = apertureToView(1.8).radius;
@@ -186,6 +188,8 @@ const lens: MotionModule = (el, { gsap }) => {
     touch = null;
   };
   const key = (e: KeyboardEvent) => {
+    // Alt+Left is the browser's Back, and so on: not ours.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const step = ARROWS[e.key];
     if (!step && e.key !== 'Home') return;
     e.preventDefault();
@@ -221,11 +225,12 @@ const lens: MotionModule = (el, { gsap }) => {
   steer.addEventListener('keydown', key);
   el.addEventListener('pointerleave', leave);
   input.addEventListener('input', change);
+  // First: it shows the control, whose place the measuring needs.
+  el.setAttribute('data-ready', '');
   const resize = new ResizeObserver(measure);
   resize.observe(scene);
   measure();
   change();
-  el.setAttribute('data-ready', '');
 
   return () => {
     el.removeEventListener('pointerdown', down);

@@ -161,8 +161,8 @@ const all = t.countAll.replace('{total}', String(items.length));
     z-index: 20;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-    padding-block: var(--space-3);
+    gap: var(--space-1);
+    padding-block: var(--space-2);
     background: var(--bg);
     border-bottom: 1px solid var(--line);
     transition: top var(--dur-3) var(--ease-out);
@@ -179,17 +179,17 @@ const all = t.countAll.replace('{total}', String(items.length));
   :global(header[data-nav][data-hidden] ~ main) .toolbar {
     top: 0;
   }
+  /* One line each: the toolbar stays on screen, so it keeps to about 110 px. */
   .search {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1) var(--space-4);
+    gap: var(--space-3);
   }
   input {
-    flex: 1 1 200px;
+    flex: 1;
     min-width: 0;
-    min-height: 48px;
-    padding: 0 var(--space-5);
+    min-height: 44px;
+    padding: 0 var(--space-4);
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
     background: var(--surface);
@@ -198,7 +198,8 @@ const all = t.countAll.replace('{total}', String(items.length));
     color: var(--muted);
   }
   .count {
-    font-size: 0.875rem;
+    flex: none;
+    font-size: 0.8125rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -206,8 +207,11 @@ const all = t.countAll.replace('{total}', String(items.length));
     display: flex;
     gap: var(--space-2);
     overflow-x: auto;
-    padding: var(--space-1);
     scrollbar-width: none;
+  }
+  /* Inside the pill: the scrolling row would clip an outer ring. */
+  .filters button:focus-visible {
+    outline-offset: -4px;
   }
   button {
     flex: none;

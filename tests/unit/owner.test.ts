@@ -5,7 +5,11 @@ import { AUTH_KEY, RETURN_KEY, hasStoredSession, safeReturnPath } from '../../sr
 
 type Rpc = { data: unknown; error: unknown; status: number };
 const rpcOk = (data: unknown): Rpc => ({ data, error: null, status: 200 });
-const rpcFail = (status: number, code?: string): Rpc => ({ data: null, error: { code, message: 'x' }, status });
+const rpcFail = (status: number, code?: string): Rpc => ({
+  data: null,
+  error: { code, message: 'x' },
+  status,
+});
 
 function fakeSb(opts: { session?: object | null; sessionError?: unknown; rpc?: Rpc | Promise<Rpc> }) {
   const signOut = vi.fn(async () => ({ error: null }));
@@ -176,10 +180,12 @@ describe('verifyOwner', () => {
 describe('startOwnerMode', () => {
   const start = async (verdict: 'owner' | 'denied' | 'offline') => {
     vi.doMock('../../src/scripts/owner/client', () => ({
-      getClient: () => ({}),
+      getClient: () => ({ auth: { onAuthStateChange: () => {} } }),
       verifyOwner: async () => verdict,
       signIn: vi.fn(),
       signOut: vi.fn(),
+      refreshFailed: () => false,
+      refreshRefused: () => false,
     }));
     const { startOwnerMode } = await import('../../src/scripts/owner/mode');
     const { onVerdict } = await import('../../src/scripts/owner/session');
@@ -188,7 +194,8 @@ describe('startOwnerMode', () => {
     expect(await startOwnerMode(document, window)).toBe(verdict);
     expect(seen).toHaveBeenCalledWith(verdict);
   };
-  const labels = () => [...document.querySelectorAll('[data-account]')].map((b) => b.getAttribute('aria-label'));
+  const labels = () =>
+    [...document.querySelectorAll('[data-account]')].map((b) => b.getAttribute('aria-label'));
 
   it('marks the page and shows the bar for the owner', async () => {
     signedIn();
@@ -225,6 +232,103 @@ describe('startOwnerMode', () => {
   });
 });
 
+describe('a session auth-js drops in this tab', () => {
+  type Listener = (event: string) => void;
+  const open = async (refresh?: 'failed' | 'refused', verdict: 'owner' | 'offline' = 'owner') => {
+    let emit: Listener = () => {};
+    const sb = { auth: { onAuthStateChange: (cb: Listener) => void (emit = cb) } };
+    vi.doMock('../../src/scripts/owner/client', () => ({
+      getClient: () => sb,
+      verifyOwner: async () => verdict,
+      signIn: vi.fn(),
+      signOut: vi.fn(async () => localStorage.removeItem(AUTH_KEY)),
+      refreshFailed: () => refresh === 'failed',
+      refreshRefused: () => refresh === 'refused',
+    }));
+    const win = {
+      localStorage,
+      sessionStorage,
+      navigator: { onLine: true },
+      location: { reload: vi.fn() },
+      addEventListener: () => {},
+    };
+    signedIn();
+    localStorage.setItem('card:lastEvent', 'BCG');
+    localStorage.setItem('ai-designing:project', 'secret');
+    const mode = await import('../../src/scripts/owner/mode');
+    const { onVerdict } = await import('../../src/scripts/owner/session');
+    const seen = vi.fn();
+    onVerdict(seen);
+    await mode.startOwnerMode(document, win as unknown as Window);
+    return { emit: (e: string) => emit(e), win, mode, seen };
+  };
+  const shown = () => !!document.querySelector('[data-owner-bar]');
+  const kept = () =>
+    ['card:owner:2', 'card:lastEvent', 'ai-designing:project'].map((k) => localStorage.getItem(k));
+
+  it('takes the owner state off without a reload and forgets the device', async () => {
+    const { emit, win, seen } = await open('refused');
+    localStorage.removeItem(AUTH_KEY);
+    emit('SIGNED_OUT');
+    expect(shown()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-is-owner')).toBe(false);
+    expect(seen).toHaveBeenLastCalledWith('denied');
+    expect(kept()).toEqual([null, null, null]);
+    expect(win.location.reload).not.toHaveBeenCalled();
+  });
+  it('removes nothing after an offline or rate limited refresh', async () => {
+    const { emit, seen } = await open('failed');
+    emit('SIGNED_OUT');
+    expect(shown()).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(kept()).toEqual(['1', 'BCG', 'secret']);
+  });
+  it('keeps the device memory when the sign-out was heard from another tab', async () => {
+    // The tab that signed out forgets for itself; its failed refresh must not be taken for one.
+    const { emit } = await open();
+    emit('SIGNED_OUT');
+    expect(shown()).toBe(false);
+    expect(kept()).toEqual(['1', 'BCG', 'secret']);
+  });
+  it('ignores other auth events', async () => {
+    const { emit } = await open('refused');
+    for (const e of ['INITIAL_SESSION', 'TOKEN_REFRESHED', 'SIGNED_IN']) emit(e);
+    expect(shown()).toBe(true);
+  });
+  it('also listens when the first check got no answer', async () => {
+    const { emit } = await open('refused', 'offline');
+    emit('SIGNED_OUT');
+    expect(localStorage.getItem('card:owner:2')).toBeNull();
+    expect([...document.querySelectorAll('[data-account]')].map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['Account', 'Account'],
+    );
+  });
+  it('puts focus on the account button after signing out offline from the bar', async () => {
+    const { win } = await open();
+    win.navigator.onLine = false;
+    document.querySelector<HTMLButtonElement>('[data-owner-bar] button')!.click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-account]')));
+  });
+  it('marks its English words as English and gives the buttons their language back', async () => {
+    const [first, second] = document.querySelectorAll('[data-account]');
+    second.setAttribute('lang', 'es-CL');
+    const { emit } = await open();
+    expect(document.querySelector('[data-owner-bar]')!.getAttribute('lang')).toBe('en');
+    expect([first, second].map((b) => b.getAttribute('lang'))).toEqual(['en', 'en']);
+    emit('SIGNED_OUT');
+    expect([first, second].map((b) => b.getAttribute('lang'))).toEqual([null, 'es-CL']);
+  });
+  it('does not say Sign out while the Card is seen as a visitor', async () => {
+    const html = document.documentElement;
+    const label = () => document.querySelector('[data-account]')!.getAttribute('aria-label');
+    await open();
+    html.setAttribute('data-card-visitor', '');
+    await vi.waitFor(() => expect(label()).toBe('Account'));
+    html.removeAttribute('data-card-visitor');
+    await vi.waitFor(() => expect(label()).toBe('Sign out'));
+  });
+});
+
 // The real client, so the shapes are the ones auth-js actually produces.
 describe('an expired session being refreshed', () => {
   const answer = (status: number, body: string) => async () =>
@@ -258,6 +362,7 @@ describe('an expired session being refreshed', () => {
     ['a 500', answer(500, '{"code":500,"error_code":"unexpected_failure"}')],
     ['a 502 page', answer(502, '<html>bad gateway</html>')],
     ['a 599', answer(599, '{"code":599}')],
+    ['a 409 while another refresh is under way', answer(409, '{"code":409,"error_code":"conflict"}')],
     ['a 403 page', answer(403, '<html>blocked</html>')],
     ['a portal page', answer(200, '<html>log in to the wifi</html>')],
     ['no signal', () => Promise.reject(new TypeError('Failed to fetch'))],
@@ -265,12 +370,32 @@ describe('an expired session being refreshed', () => {
     expect(await run(fetcher)).toBe('offline');
     expect(localStorage.getItem('card:owner:2')).toBe('1');
   });
+
+  it('forgets an earlier failure once a later request succeeds with the session still there', async () => {
+    await run(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const client = await import('../../src/scripts/owner/client');
+    expect(client.refreshFailed()).toBe(true);
+    // The signal is back, and a token that is still good.
+    vi.stubGlobal('fetch', vi.fn(answer(200, '[]')));
+    const good = { access_token: 'a', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600, user: {} };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(good));
+    const read = client
+      .getClient()
+      .from('sitio_proyectos')
+      .select('id')
+      .then((r) => r);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await read).error).toBeNull();
+    expect(client.refreshFailed()).toBe(false);
+  });
 });
 
 describe('a session that disappears under an open page', () => {
   const open = async () => {
     vi.doMock('../../src/scripts/owner/client', () => ({
-      getClient: () => ({}),
+      getClient: () => ({ auth: { onAuthStateChange: () => {} } }),
       verifyOwner: async () => 'owner',
       signIn: vi.fn(),
       signOut: vi.fn(async () => localStorage.removeItem(AUTH_KEY)),
@@ -344,7 +469,10 @@ describe('sign in and out', () => {
       addEventListener: () => {},
     }) as unknown as Window;
   const load = async (sb: SupabaseClient) => {
-    vi.doMock('@supabase/supabase-js', async (orig) => ({ ...(await orig<object>()), createClient: () => sb }));
+    vi.doMock('@supabase/supabase-js', async (orig) => ({
+      ...(await orig<object>()),
+      createClient: () => sb,
+    }));
     return import('../../src/scripts/owner/client');
   };
   afterEach(() => vi.doUnmock('@supabase/supabase-js'));
@@ -374,10 +502,40 @@ describe('sign in and out', () => {
     const { signOut: out } = await load(sb);
     signedIn();
     sessionStorage.setItem(RETURN_KEY, '/es/');
+    localStorage.setItem('card:lastEvent', 'BCG');
+    localStorage.setItem('ai-designing:project', 'secret');
     await out(window);
+    expect(localStorage.getItem('card:lastEvent')).toBeNull();
+    expect(localStorage.getItem('ai-designing:project')).toBeNull();
     expect(localStorage.getItem(AUTH_KEY)).toBeNull();
     expect(localStorage.getItem('card:owner:2')).toBeNull();
     expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
+  });
+});
+
+describe('the agricultura panel', () => {
+  it('forgets the device on a deliberate sign-out, also after a refresh that failed', async () => {
+    const signOut = vi.fn(async () => ({ error: null }));
+    const auth = {
+      signOut,
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({ data: { session: null } }),
+    };
+    vi.doMock('../../src/scripts/owner/client', () => ({
+      getClient: () => ({ auth }),
+      verifyOwner: vi.fn(),
+      refreshFailed: () => true,
+      refreshRefused: () => false,
+    }));
+    document.body.innerHTML = '<div data-raiz></div><p data-estado></p><button data-entrar></button>';
+    signedIn();
+    localStorage.setItem('card:lastEvent', 'BCG');
+    localStorage.setItem('ai-designing:project', 'secret');
+    await import('../../src/scripts/agricultura');
+    await auth.signOut();
+    expect(signOut).toHaveBeenCalled();
+    for (const key of ['card:owner:2', 'card:lastEvent', 'ai-designing:project'])
+      expect(localStorage.getItem(key)).toBeNull();
   });
 });
 

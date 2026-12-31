@@ -256,9 +256,12 @@ test.describe('card view', () => {
     const bar = page.locator('[data-owner-bar]');
     await expect(bar).toBeVisible();
     await page.locator('[data-flip-toggle]').click();
+    const account = page.locator('[data-account]:visible');
+    await expect(account).toHaveAccessibleName('Sign out');
     await page.locator('[data-owner-exit]').click();
     await expectTools(page, false);
     await expect(bar).toBeHidden();
+    await expect(account).not.toHaveAccessibleName('Sign out');
     await expect(page.locator('body')).toHaveCSS('padding-bottom', '0px');
     const flip = page.locator('[data-flip]');
     await expect(flip).not.toHaveAttribute('data-flipped', '');
