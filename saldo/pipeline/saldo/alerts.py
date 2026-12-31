@@ -116,6 +116,8 @@ def sent(r):
     if not a or not value or currency != 'CLP':
         return
     b = b or {'bank': None, 'type': '', 'last4': '', 'name': '', 'own': False}
+    if b['bank'] == 'fintual' or 'fintual' in clean(b['name']):
+        return r.add(r.m.bank, a['type'], a['last4'], 'invest', -value, shop='Fintual', other='fintual')
     to_card = b['type'] == 'card' or 'tarjeta de credito' in clean(b['name'])
     kind = 'payment' if to_card else 'transfer'
     r.add(r.m.bank, a['type'], a['last4'], kind, -value, shop=tidy(b['name']))
@@ -145,6 +147,18 @@ def bice_notice(r):
         r.add('bice', '', where[2][-4:], 'credit', value, shop=name)
     else:
         r.add('bice', '', where[2][-4:], 'transfer', -value, shop=name)
+
+
+def bice_deposit(r):
+    value, currency = r.money(r'invertiste')
+    if value and currency == 'CLP':
+        r.add('bice', 'investment', '', 'invest', value, other='bice')
+
+
+def bice_withdrawal(r):
+    value, currency = r.money(r'rescataste|monto(?: del)? rescate|rescate por')
+    if value and currency == 'CLP':
+        r.add('bice', 'investment', '', 'divest', -value, other='bice')
 
 
 def mercado_sent(r):
@@ -205,6 +219,8 @@ KINDS = (
     ('chile', r'^pago de tarjeta de credito', chile_card_payment),
     ('santander', r'^comprobante transferencia|^transferencia entre productos', sent),
     ('santander', r'^pago deuda', santander_card_payment),
+    ('bice', r'^confirmacion de aporte', bice_deposit),
+    ('bice', r'^confirmacion de rescate', bice_withdrawal),
     ('bice', r'^recibiste una transferencia', received),
     ('bice', r'^hicimos la transferencia', sent),
     ('bice', r'^confirmacion del pago de tarjeta', bice_card_payment),

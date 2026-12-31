@@ -25,6 +25,7 @@ const TYPES = {
   account: 'Account',
   card: 'Credit card',
   line: 'Credit line',
+  investment: 'Investments',
 };
 export const typeName = (type) => TYPES[type] ?? 'Account';
 
@@ -37,5 +38,7 @@ const KINDS = {
   fee: 'Fee',
   interest: 'Interest',
   limit: 'New limit',
+  invest: 'Invested',
+  divest: 'Withdrawn from investments',
 };
 export const kindName = (kind) => KINDS[kind] ?? 'Movement';

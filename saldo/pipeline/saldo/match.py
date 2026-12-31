@@ -62,13 +62,15 @@ class Accounts:
 
 def shape(m, account):
     return {'key': m.key, 'keys': [m.key], 'account': account, 'bank': m.bank, 'day': m.day, 'kind': m.kind, 'amount': m.amount, 'currency': m.currency,
-            'shop': m.shop, 'source': m.source, 'via': [m.via], 'total': m.total or abs(m.amount), 'own': False}
+            'shop': m.shop, 'source': m.source, 'via': [m.via], 'total': m.total or abs(m.amount), 'own': False, 'other': m.other}
 
 
 def absorb(kept, other):
     kept['keys'] += other['keys']
     kept['via'] += other['via']
     kept['shop'] = kept['shop'] or other['shop']
+    if other['other'] and not kept['other']:
+        kept['other'], kept['kind'] = other['other'], other['kind']
     if kept['kind'] == 'credit' and other['kind'] in ('transfer', 'payment'):
         kept['kind'] = other['kind']
 
@@ -136,10 +138,34 @@ def join_rows(mails, rows):
     return [m for m in mails if m['key'] not in used] + rows, len(used)
 
 
+def mark_invested(items, closed):
+    """The payment for a fund, however the bank words it: same amount as a confirmed deposit, up to three days away.
+
+    `closed` gives, for each checking account, the last day its statements cover. After it, a deposit nobody else
+    mentions is taken out of the only account it can have come from, or that money would be counted twice.
+    """
+    extra, taken = [], set()
+    for fund in [m for m in items if m['account'].endswith(':investment:') and m['kind'] == 'invest']:
+        bank = fund['account'].split(':')[0]
+        paid = sorted(((abs(m['day'] - fund['day']), m['key'], m) for m in items
+                       if m['amount'] == -fund['amount'] and m['currency'] == fund['currency'] and not m['account'].endswith(':investment:')
+                       and m['account'].startswith(bank + ':') and m['kind'] in ('purchase', 'transfer', 'invest') and m['key'] not in taken
+                       and m['other'] != 'fintual' and abs(m['day'] - fund['day']) <= RECEIPT_DAYS), key=lambda x: x[:2])
+        if paid:
+            paid[0][2].update(kind='invest', other=fund['other'])
+            taken.add(paid[0][1])
+            continue
+        mine = [k for k in closed if k.startswith(bank + ':')]
+        if len(mine) == 1 and fund['day'] > closed[mine[0]]:
+            key = fund['key'] + ':paid'
+            extra.append({**fund, 'key': key, 'keys': [key], 'account': mine[0], 'amount': -fund['amount'], 'shop': 'Deposit in the fund', 'via': list(fund['via'])})
+    return extra
+
+
 def mark_own(items):
     """Money that left one of your accounts and reached another."""
     review, taken = [], set()
-    movable = ('transfer', 'payment', 'credit')
+    movable = ('transfer', 'payment', 'credit', 'invest', 'divest')
     for m in items:
         if m['amount'] >= 0 or m['kind'] not in movable or not m['account']:
             continue

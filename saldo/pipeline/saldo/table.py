@@ -17,8 +17,20 @@ def numbers(line, value=pesos):
     return [(a, b, value(t)) for a, b, t in phrases(line) if NUMBER.fullmatch(t) and value(t) is not None]
 
 
+def place_of(text):
+    """Where money was invested, when the description says so."""
+    s = clean(text)
+    if 'fintual' in s:
+        return 'fintual'
+    if re.search(r'\bfondos? mutuos?\b|\baporte\b.{0,20}\bfondo|\brescate\b', s):
+        return 'bice'
+    return ''
+
+
 def kind_of(text, amount):
     s = clean(text)
+    if place_of(text):
+        return 'invest' if amount < 0 else 'divest'
     if re.search(r'pago.{0,12}(?:tarjeta|\btc\b)|(?:tarjeta|\btc\b).{0,12}pago', s):
         return 'payment'
     if re.search(r'transf|traspaso|\btef\b|\bgiro\b|cajero', s):
@@ -49,7 +61,7 @@ def columns(lines):
     return None
 
 
-def read_table(lines, end, make, head=None, value=pesos):
+def read_table(lines, end, make, head=None, value=pesos, wrapped=False):
     """Rows, opening and closing balances as printed. `make(day, amount, text)` builds a movement."""
     head = head or columns(lines)
     if not head:
@@ -57,7 +69,7 @@ def read_table(lines, end, make, head=None, value=pesos):
     at, out, into, balance = head
     ends = {'out': out, 'in': into, **({'balance': balance} if balance else {})}
     rows, opening, closing = [], None, None
-    for line in lines[at + 1:]:
+    for i, line in enumerate(lines[at + 1:], at + 1):
         m = ROW.match(line)
         if not m:
             continue
@@ -77,6 +89,11 @@ def read_table(lines, end, make, head=None, value=pesos):
         elif re.match(r'saldo final', label):
             closing = found.get('balance', next(iter(found.values()), None))
         elif 'out' in found or 'in' in found:
+            if wrapped:  # the description continues on the lines below
+                for below in lines[i + 1:i + 6]:
+                    if ROW.match(below) or below.startswith('==='):
+                        break
+                    text += ' ' + below.strip()
             rows.append(make(day, found.get('in', 0) - found.get('out', 0), text))
     return rows, opening, closing
 
@@ -85,13 +102,19 @@ def total(rows):
     return sum(r.amount for r in rows)
 
 
+def name_in(text):
+    """Who is on the other side, in the long sentences BICE writes."""
+    m = re.search(r'\bdesde banco \S+ a (.+?) rut\b|\btransferencia de (.+?) rut\b.*\bdesde\b(?!.* a )', clean(text))
+    return text[m.start(m.lastindex):m.end(m.lastindex)] if m else text
+
+
 def maker(bank, type, last4, currency='CLP'):
     def make(day, amount, text):
         # Santander prints the branch and a document number first, then everything else is the description.
         document = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
         text = text[document.end():] if document else re.split(r'\s{3,}', text)[0]
         return Movement(key='', bank=bank, type=type, last4=last4, day=day, kind=kind_of(text, amount), amount=amount,
-                        shop=tidy(text), source='statement', total=abs(amount), currency=currency)
+                        other=place_of(text), shop=tidy(name_in(text)), source='statement', total=abs(amount), currency=currency)
     return make
 
 

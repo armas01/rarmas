@@ -1273,3 +1273,15 @@ nav {
 .banner .assets {
   margin-top: 16px;
 }
+
+.worth {
+  margin: 16px 0;
+}
+.worth label {
+  margin: 0 0 4px;
+}
+.worth input {
+  flex: 1 1 160px;
+  width: auto;
+  margin: 0;
+}

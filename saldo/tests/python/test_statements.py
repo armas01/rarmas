@@ -39,6 +39,10 @@ class Accounts(unittest.TestCase):
         old[6] = '  N° CHEQUE    FECHA           MONTO                  SUCURSAL                DESCRIPCION               FECHA            SALDO'
         self.assertEqual(read('mensajeria@santander.cl', '\n'.join(old)).closing, 125075)
 
+    def test_a_name_with_an_x_does_not_hide_the_number(self):
+        for layout, last4 in ((layouts.SANTANDER_FOREIGN, '8877'), (layouts.SANTANDER_ACCOUNT, '3344')):
+            self.assertEqual(read('mensajeria@santander.cl', layout.replace('ANA SOTO', 'ALEXA XU')).last4, last4)
+
     def test_a_foreign_account_with_movements(self):
         row = layouts.at((-1, '05/11'), (-12, 'O.Gerencia'), (-24, '0123456789 ABONO EXTERIOR'), (137, '50,25'), (155, '1.301,00'))
         text = layouts.SANTANDER_FOREIGN.replace('** CARTOLA SIN MOVIMIENTOS **', '').replace('    INFORMACION DE CUENTA CORRIENTE', row + '\n    INFORMACION DE CUENTA CORRIENTE')
@@ -52,8 +56,10 @@ class Accounts(unittest.TestCase):
 
     def test_bice_prints_no_account_number_or_year(self):
         s = read('reply@info.bice.cl', layouts.BICE_ACCOUNT, when=D(10, 12))
-        self.check(s, ('bice', 'checking', ''), (D(1, 11), D(30, 11)), 100000, 50000,
-                   [(D(2, 11), 'fee', -1500), (D(5, 11), 'transfer', 200000), (D(5, 11), 'transfer', -98000), (D(27, 11), 'payment', -150500)])
+        self.check(s, ('bice', 'checking', ''), (D(1, 11), D(30, 11)), 100000, 35000,
+                   [(D(2, 11), 'fee', -1500), (D(5, 11), 'transfer', 200000), (D(5, 11), 'transfer', -98000), (D(27, 11), 'payment', -150500), (D(28, 11), 'invest', -10000), (D(28, 11), 'invest', -5000)])
+        self.assertEqual([r.other for r in s.rows], ['', '', '', '', 'bice', 'fintual'])
+        self.assertEqual((s.rows[2].shop, s.rows[5].shop), ('Comercio', 'Fintual'))
         self.assertNotIn('11.111.111', s.rows[1].shop)
 
     def test_bice_in_january_knows_the_year(self):
@@ -91,6 +97,23 @@ class Accounts(unittest.TestCase):
     def test_no_movements(self):
         s = read('no-reply@prexcard.cl', '\n'.join(l for l in layouts.PREX_ACCOUNT.splitlines() if '/11/2026  ' not in l or 'Desde' in l).replace('4.000', '90'))
         self.assertEqual((s.rows, s.closing, s.adds_up), ([], 90, True))
+
+
+class Investments(unittest.TestCase):
+    def test_bice(self):
+        s = read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS, when=D(11, 12), subject='Cartola Mensual BICE Inversiones')
+        self.assertEqual((s.bank, s.type, s.last4, s.start, s.end), ('bice', 'investment', '', D(1, 11), D(30, 11)))
+        self.assertEqual((s.opening, s.closing, s.added, s.adds_up), (4400000, 5390000, 1000000, True))
+
+    def test_the_older_page(self):
+        s = read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS_OLD, when=D(7, 7))
+        self.assertEqual((s.start, s.end, s.opening, s.closing, s.added, s.adds_up), (D(1, 6), D(30, 6), 2000000, 3030000, 1000000, True))
+
+    def test_figures_that_do_not_add_up_say_so(self):
+        self.assertIs(read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS.replace('$-10.000', '$-90.000')).adds_up, False)
+
+    def test_the_checking_account_is_still_told_apart(self):
+        self.assertEqual(read('reply@info.bice.cl', layouts.BICE_ACCOUNT, when=D(10, 12)).type, 'checking')
 
 
 class Cards(unittest.TestCase):

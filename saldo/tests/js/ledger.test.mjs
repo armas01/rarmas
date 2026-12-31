@@ -218,3 +218,22 @@ test('dollars stay out of the plan in pesos, and it says so', () => {
   });
   assert.deepEqual([s.accounts.length, s.foreign, s.unknown], [1, 1, 0]);
 });
+
+test('investments count in net worth and never as cash', () => {
+  const fund = account('bice:investment:', { balance: 5000, put_in: 4500, gain: 500 });
+  const known = withLedger({
+    accounts: [],
+    start: 0,
+    ledger: { accounts: [fund, account('fintual:investment:', { balance: 700 })] },
+  });
+  assert.deepEqual([known.accounts.length, known.start, known.unknown], [0, 5700, 0]);
+  const half = [fund, account('fintual:investment:', { put_in: 300 })];
+  assert.deepEqual(
+    [
+      withLedger({ accounts: [], start: 9000, ledger: { accounts: half } }).start,
+      withLedger({ accounts: [], start: 0, ledger: { accounts: half } }).start,
+    ],
+    [9000, 5000],
+  );
+  assert.equal(withLedger({ accounts: [], start: 0, ledger: { accounts: half } }).unknown, 1);
+});

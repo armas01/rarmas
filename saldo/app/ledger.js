@@ -87,7 +87,14 @@ export function withLedger(state) {
   const accounts = state.accounts.filter((a) => !keys.has(a.same));
   let unknown = 0;
   let foreign = 0;
+  let worth = 0;
+  let unvalued = 0;
   for (const a of found) {
+    if (a.type === 'investment') {
+      if (a.balance === null) unvalued++;
+      else worth += a.balance;
+      continue;
+    }
     if ((a.currency ?? 'CLP') !== 'CLP') {
       foreign += a.balance !== 0;
       continue;
@@ -107,5 +114,7 @@ export function withLedger(state) {
     } else if (a.balance === null) unknown++;
     else accounts.push({ kind: 'bank', name, balance: a.balance, found: a.key });
   }
-  return { ...state, accounts, unknown, foreign };
+  // While one of them has no value, what you typed as your portfolio stands: it may include it.
+  const start = worth && !(unvalued && state.start) ? worth : (state.start ?? 0);
+  return { ...state, accounts, start, unknown: unknown + unvalued, foreign };
 }

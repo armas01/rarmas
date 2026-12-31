@@ -27,10 +27,10 @@ class Movement:
     """One effect on one account. A positive amount is money in, or credit freed on a card."""
     key: str
     bank: str
-    type: str  # checking, sight, savings, prepaid, card, line, or '' when the email does not say
+    type: str  # checking, sight, savings, prepaid, card, line, investment, or '' when the email does not say
     last4: str
     day: int
-    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, limit
+    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, limit, invest, divest
     amount: int
     currency: str = 'CLP'
     shop: str = ''
@@ -38,6 +38,7 @@ class Movement:
     via: str = ''  # the kind of email, so that two different notices of one event can be joined
     total: int | None = None  # whole purchase, when `amount` is one instalment of it
     product: str = ''
+    other: str = ''  # where invested money went or came from: 'bice' or 'fintual'
     sure: bool = True  # False when the account may belong to someone else
 
 
@@ -60,6 +61,7 @@ class Statement:
     also: list = field(default_factory=list)  # other endings of the same card, such as the digital one
     ref: str = ''
     received: int = 0
+    added: int | None = None  # investments: money put in less money taken out in the period
     currency: str = 'CLP'  # with any other, amounts are cents
 
 

@@ -71,17 +71,19 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await fakeGmail(context);
   await open(page);
   await fullRun(page);
-  await expect(page.locator('.steps')).toContainText('20 found, 1 rejected as not genuine');
-  await expect(page.locator('.steps')).toContainText('10 of 12 opened');
-  await expect(page.locator('.notes')).toContainText('2 statements need a look');
+  await expect(page.locator('.steps')).toContainText('22 found, 1 rejected as not genuine');
+  await expect(page.locator('.steps')).toContainText('11 of 12 opened');
+  await expect(page.locator('.notes')).toContainText('One statement needs a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:card:0000')).toContainText('$792.500 left');
   await expect(tile(page, 'santander:card:0000')).toContainText('Estimated, 23 Dec · Due 5 Jan');
   await expect(tile(page, 'santander:checking:3344')).toContainText('$40.000');
-  await expect(tile(page, 'bice:checking:4567')).toContainText('$40.000');
+  await expect(tile(page, 'bice:checking:4567')).toContainText('$10.000');
   await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
   await expect(tile(page, 'bice:card:7070')).toContainText('No balance yet');
   await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
+  await expect(tile(page, 'bice:investment:')).toContainText('$5.400.000');
+  await expect(tile(page, 'fintual:investment:')).toContainText('No value yet');
   for (const left of ['copec', 'prex', 'mercado'])
     await expect(page.locator(`[data-account^="${left}"]`)).toHaveCount(0);
   const art = tile(page, 'santander:card:0000').locator('img');
@@ -116,7 +118,7 @@ test('a password typed in opens a statement that stayed locked', async ({ page, 
   await expect(form).toContainText('did not open it');
   await form.getByRole('textbox').fill('otra-clave');
   await form.getByRole('button').click();
-  await expect(page.locator('.notes')).toContainText('One statement needs a look');
+  await expect(page.locator('.notes li')).toHaveCount(0);
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'tenpo:prepaid:4321')).toContainText('$7.100');
 });
@@ -352,4 +354,18 @@ test('Gmail’s limit is waited out without asking you anything', async ({ page,
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(refusals).toBe(5);
+});
+
+test('you type what Fintual is worth, and later deposits are added', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await tile(page, 'fintual:investment:').click();
+  await page.getByLabel('What it is worth today').fill('$ 1.250.000');
+  await page.getByRole('button', { name: 'Save value' }).click();
+  await expect(tile(page, 'fintual:investment:')).toContainText('$1.250.000');
+  await expect(tile(page, 'fintual:investment:')).toContainText('Your entry, 28 Dec');
+  await page.click('nav a[href="#home"]');
+  await expect(page.locator('main')).toContainText('$6.650.000');
 });

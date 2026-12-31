@@ -3,7 +3,7 @@ import re
 from .card import read_card
 from .model import Statement
 from .table import after, maker, numbers, phrases, read_table, total
-from .text import cents, clean, find_day, near_day, pesos, to_date, to_day
+from .text import cents, clean, find_day, find_days, near_day, pesos, to_date, to_day
 
 
 def _number(lines, label):
@@ -21,6 +21,11 @@ def _finish(s, rows, opening, closing):
     return s if closing is not None else None
 
 
+def _santander_number(lines):
+    found = re.search(r'(?<!\d)\d-\d{3}-\d\d-\d{5}-\d(?!\d)', ' '.join(lines))
+    return re.sub(r'\D', '', found[0])[-4:] if found else ''
+
+
 def santander(lines, m):
     where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte\b', clean(l))), None)
     period = next((d for l in lines[:20] if len(d := re.findall(r'\d\d/\d\d/\d{4}', l)) == 2), None)
@@ -29,7 +34,7 @@ def santander(lines, m):
         return santander_foreign(lines, foreign, *map(find_day, period))
     if where is None or not period:
         return None
-    last4 = _number(lines[where + 1:where + 3], r'^\s*')
+    last4 = _santander_number(lines[where:where + 3])
     start, end = map(find_day, period)
     table = read_table(lines, end, maker('santander', 'checking', last4))
     summary = next((numbers(lines[i + 1]) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), None)
@@ -40,7 +45,7 @@ def santander(lines, m):
 
 def santander_foreign(lines, where, start, end):
     """The checking account in dollars: the same page, with cents."""
-    last4 = _number(lines[where + 1:where + 3], r'^')
+    last4 = _santander_number(lines[where:where + 3])
     summary = next((numbers(lines[i + 1], cents) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), None)
     if not last4 or not summary or len(summary) < 2:
         return None
@@ -72,7 +77,45 @@ def chile(lines, m):
     return table and _finish(Statement('chile', 'checking', last4, end, start), *table)
 
 
+def _amount(line, label):
+    """The first figure after a label on the same line."""
+    p = re.search(label, clean(line))
+    found = [v for a, _, v in numbers(line) if p and a >= p.end()]
+    return found[0] if found else None
+
+
+def bice_funds(lines):
+    """BICE Inversiones: what it is worth, what it was worth a month ago, and what went in, out and was gained."""
+    days = next((d for l in lines if re.search(r'periodo', clean(l)) and len(d := find_days(l)) >= 2), None)
+    if not days:
+        return None
+    s = Statement('bice', 'investment', '', days[1], days[0], product='BICE Inversiones')
+    for i, line in enumerate(lines[:-1]):
+        if re.search(r'^\s*patrimonio\b.*patrimonio al.*\babonos de\b.*\brentado en\b', clean(line)):
+            printed = [v for _, _, v in numbers(lines[i + 1])]
+            if len(printed) < 5:
+                return None
+            s.closing, s.opening, put, taken, gained = printed[:5]
+            s.added = put - abs(taken)
+            break
+    else:
+        def first(label):
+            return next((v for l in lines if (v := _amount(l, label)) is not None), None)
+        s.opening, s.closing = first(r'valor inicial al [\d/-]+\s*(?:\(\w\))?'), first(r'valor final al [\d/-]+\s*(?:\(\w\))?')
+        s.added, gained = first(r'^\s*abonos/\w+\s*(?:\(\w\))?'), first(r'^\s*ganancia/\w+\s*(?:\(\w\))?')
+    if None in (s.opening, s.closing, s.added, gained):
+        return None
+    s.adds_up = abs(s.opening + s.added + gained - s.closing) <= 5  # each figure is rounded
+    return s
+
+
 def bice(lines, m):
+    if any(re.search(r'\binversiones\b', clean(l)) for l in lines[:25]) and any('patrimonio' in clean(l) for l in lines):
+        return bice_funds(lines)
+    return bice_checking(lines, m)
+
+
+def bice_checking(lines, m):
     """No header text, no year and no account number: the first line gives the balance column."""
     first = next((l for l in lines if re.match(r'\s*\d\d/\d\d\s+saldo inicial', clean(l))), None)
     if not first or not numbers(first):
@@ -85,7 +128,7 @@ def bice(lines, m):
     d = to_date(last)
     month_end = to_day(d.year + d.month // 12, d.month % 12 + 1, 1) - 1
     end = min(month_end, m.day)
-    table = read_table(lines, end, maker('bice', 'checking', ''), (lines.index(first) - 1, edge - 37, edge - 19, edge))
+    table = read_table(lines, end, maker('bice', 'checking', ''), (lines.index(first) - 1, edge - 37, edge - 19, edge), wrapped=True)
     rows, opening, _ = table
     closing = opening
     for line in lines:

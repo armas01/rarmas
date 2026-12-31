@@ -85,6 +85,11 @@ BICE_ACCOUNT = '\n'.join([
     '=== page 2',
     at((-0, '27/11 12345680'), (-16, 'Cargo por abono/pago de tarjeta de crédito'), (79, '150.500,00'), (116, '50.000,00')),
     at((-16, 'terminada en 0000, a través del canal')),
+    at((-0, '28/11 12345681'), (-16, 'Toma de Fondos Mutuos Reg. Nro.12345678 por'), (79, '10.000,00')),
+    at((-16, 'Internet el 28-11-2026 a las 10:00 hrs,')),
+    at((-0, '28/11 12345682'), (-16, 'Transferencia de Ana Soto Prueba Rut'), (79, '5.000,00'), (116, '35.000,00')),
+    at((-16, '12.345.678-5 desde Banco BICE a Fintual Rut')),
+    at((-16, '76.000.000-0 a Cuenta Vista de Fintual, el')),
 ])
 
 PREX_ACCOUNT = '\n'.join([
@@ -215,4 +220,37 @@ TENPO_CARD = '\n'.join([
     at((-0, 'Total de compras Nacionales'), (-100, '$112.500')),
     '  III. Información de Pago',
     at((-2, 'Monto Total Facturado (o a Pagar) (A+B+C+D)'), (-80, '$112.500')),
+])
+
+BICE_FUNDS = '\n'.join([
+    at((-60, 'BICE'), (-80, 'INVERSIONES')),
+    at((-60, 'Nombre:'), (-90, 'Ana Soto Prueba')),
+    at((-60, 'Fecha del Informe:'), (-90, 'Período desde el 01/11/2026 al 30/11/2026')),
+    at((-60, 'Moneda del Informe:'), (-90, 'CLP')),
+    at((-60, 'Tipo de Cambio Cierre:'), (-90, '1.234,5 (CLP/USD)')),
+    'BICE INVERSIONES',
+    '=== page 2',
+    at((-0, 'Resumen de tus inversiones'), (-120, 'BICE        INVERSIONES')),
+    '       30 de noviembre de 2026',
+    at((-0, 'Patrimonio'), (-20, 'Patrimonio al cierre octubre'), (-52, 'Abonos de noviembre'), (-80, 'Retiros de noviembre'), (-108, 'Rentado en noviembre'), (-140, 'Activos Consolidados')),
+    at((-0, '$5.390.000'), (-20, '$4.400.000'), (-52, '$1.000.000'), (-80, '$0'), (-108, '$-10.000'), (-140, 'Inversiones Consolidadas'), (-170, '$ 0')),
+    at((-140, 'Inversiones No Consolidadas'), (-170, '$ 5.390.000')),
+    '=== page 5',
+    at((-4, 'BICE DIGITAL BALANCEADO DIGITAL'), (-50, '1'), (-60, '3.400,1234'), (-80, '$ 1.500,0000'), (-100, '$ 1.584,1301'), (-120, '$ 5.390.000'), (-140, '1,23%'), (-155, '100,00%')),
+])
+
+BICE_FUNDS_OLD = '\n'.join([
+    at((-0, 'Cliente:'), (-20, 'Ana Soto P.'), (-60, 'Rut:'), (-80, '12.345.678-5')),
+    at((-0, 'Período:'), (-20, '01-06-2026 al 30-06-2026'), (-60, 'Fecha Emisión:'), (-90, '06-07-2026')),
+    'Resumen de sus inversiones',
+    at((-3, 'Fondos Mutuos'), (-40, '3.030.000'), (-60, '0,00'), (-80, '0')),
+    at((-0, 'Patrimonio'), (-40, '3.030.000'), (-60, '900,50'), (-80, '0')),
+    'DETALLE DE INVERSIONES EN $',
+    at((-0, 'Resumen Cartera en $'), (-60, 'Resumen de Movimientos Caja en $')),
+    at((-0, 'Valor inicial al 31-05-2026   (A)'), (-45, '2.000.000'), (-70, 'Monto $'), (-90, 'Saldo $')),
+    at((-0, 'Abonos/Retiros    (B)'), (-45, '1.000.000     Inicial'), (-90, '0')),
+    at((-0, 'Ganancia/Perdida(1)'), (-45, '30.000'), (-60, 'Compras/Aportes(C)'), (-90, '1.000.000')),
+    at((-0, 'Valor Final al 30-06-2026(D)'), (-45, '3.030.000'), (-60, 'Ventas/Rescates      (D)'), (-90, '0')),
+    'DETALLE DE INVERSIONES EN US$',
+    at((-0, 'Valor inicial al 31-05-2026   (A)'), (-45, '900,50')),
 ])

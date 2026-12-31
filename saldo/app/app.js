@@ -1,4 +1,4 @@
-import { accountsPage, detail } from './accounts.js';
+import { accountsPage, detail, newValue } from './accounts.js';
 import { bankName, BANKS } from './banks.js';
 import {
   backUp,
@@ -233,8 +233,8 @@ function dateLabel(offset) {
 function overview() {
   const p = snapshot(withLedger(state), recurring, transactions);
   const spent = period(30);
-  const { unknown: missing, foreign } = withLedger(state);
-  const pending = !p.banks.length && !p.cards.length && !state.other && !state.start;
+  const { unknown: missing, foreign, start } = withLedger(state);
+  const pending = !p.banks.length && !p.cards.length && !state.other && !start;
   const usage = p.limit ? (p.used / p.limit) * 100 : 0;
   const waves = Array.from(
     { length: 48 },
@@ -246,7 +246,7 @@ function overview() {
     .sort((a, b) => a.next - b.next);
   return `<div class="hero"><svg class="waves" viewBox="0 0 1300 320" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor">${waves}</svg>
  <div class="wrap banner"><div><h1>${pending ? 'Counted purchases · 30 days' : 'Net worth'}</h1><div class="big">${money(pending ? spent : p.worth)}</div>
- ${pending ? '<a href="#accounts" style="color:inherit">Find your accounts to see your net worth ↗</a>' : missing ? `<a href="#accounts" style="color:inherit">${missing} ${missing === 1 ? 'account has' : 'accounts have'} no balance yet and ${missing === 1 ? 'is' : 'are'} not included ↗</a>` : foreign ? `<a href="#accounts" style="color:inherit">Your dollars are not included ↗</a>` : ''}
+ ${pending ? '<a href="#accounts" style="color:inherit">Find your accounts to see your net worth ↗</a>' : missing ? `<a href="#accounts" style="color:inherit">${missing} ${missing === 1 ? 'account has' : 'accounts have'} no value yet and ${missing === 1 ? 'is' : 'are'} not included ↗</a>` : foreign ? `<a href="#accounts" style="color:inherit">Your dollars are not included ↗</a>` : ''}
  ${pending ? `<div class="assets"><div>Movements<b>${transactions.length}</b></div></div>` : `<div class="assets"><div>Assets<b>${money(p.worth + p.used)}</b></div><div>Card debt<b>${money(p.used)}</b></div><div>Other assets<b>${money(state.other)}</b></div></div>`}</div>
  <div class="glass"><div class="row"><h2>Left before payday</h2>${button('plan', 'Edit plan')}</div>
  <h3>${pending ? 'Balance needed' : money(p.available)}</h3><div class="row"><span>${pending ? 'Review Accounts' : money(p.daily) + ' / day'}</span><span>${state.days} days · ${dateLabel(state.days)}</span></div></div></div></div>
@@ -257,7 +257,7 @@ function overview() {
  <article><h2><span class="symbol">${icon(paths[1])}</span>Credit cards</h2><h3>${!p.cards.length && state.ledger ? 'No limit yet' : money(p.credit) + ' <em>available</em>'}</h3>
  <div class="row sub"><span>${money(p.used)} used</span><b>${usage.toFixed(1)}%</b></div>${track(p.used, p.limit || 1)}
  <a class="link" href="#accounts">${p.cards.filter((c) => !c.line).length} cards${p.cards.some((c) => c.line) ? ' and a credit line' : ''} · ${money(p.limit)} limit ↗</a></article>
- <article>${title(2, 'Investments', 'scenario')}<h3>${!state.start && state.ledger ? 'No starting value' : money(state.start)}</h3>
+ <article>${title(2, 'Investments', 'scenario')}<h3>${!start && state.ledger ? 'No starting value' : money(start)}</h3>
  ${line('Est. monthly gain', `<span class="${p.gain < 0 ? 'warn' : 'good'}">${signed(p.gain)}</span>`)}
  <a class="link" href="#invest">Explore scenarios ↗</a></article></div>
  <div class="grid">
@@ -844,11 +844,13 @@ function answer(question, value) {
       await engine.start();
       await commit(applyLedger(store, await engine.finish()));
       notify(
-        question.startsWith('move:')
-          ? 'Added to that account'
-          : value === 'different'
-            ? 'Kept as two cards'
-            : 'Joined into one card',
+        question.startsWith('value:')
+          ? 'Value saved'
+          : question.startsWith('move:')
+            ? 'Added to that account'
+            : value === 'different'
+              ? 'Kept as two cards'
+              : 'Joined into one card',
       );
     } catch (e) {
       notify(e.message);
@@ -887,6 +889,14 @@ function openAccount(account, from) {
     close,
     today,
     download: downloadStatement,
+    setValue: (text) => {
+      const value = newValue(state.ledger.links['value:fintual'], dayNumber(), text);
+      if (value) {
+        sheet.close();
+        answer('value:fintual', value);
+      }
+      return value;
+    },
     separate: (old) => (sheet.close(), answer(old, 'different')),
   });
   sheet.addEventListener('close', () => {

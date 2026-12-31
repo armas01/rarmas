@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { basis, dueText, ending, headline } from '../../app/accounts.js';
+import { basis, dueText, ending, headline, invested, newValue } from '../../app/accounts.js';
 import { officialArt } from '../../app/art.js';
 
 const a = (over) => ({
@@ -52,4 +52,32 @@ test('official pictures only for that exact product', () => {
   assert.equal(file({ bank: 'falabella', product: 'CMR Mastercard Premium' }), 'art/cards/cmr-premium.webp');
   assert.equal(file({ bank: 'bice', product: 'Visa Infinite' }), undefined);
   assert.equal(file({ bank: 'tenpo', type: 'prepaid' }), undefined);
+});
+
+test('an investment shows what went in and the gain only when it is known', () => {
+  const fund = a({
+    bank: 'bice',
+    type: 'investment',
+    last4: '',
+    balance: 5390000,
+    put_in: 5000000,
+    gain: 390000,
+    since: DAY,
+    basis: 'statement',
+    as_of: DAY,
+  });
+  assert.equal(headline(fund), '$5.390.000');
+  assert.equal(invested(fund), '$5.000.000 put in · +$390.000 since 26 Dec 2026');
+  const fintual = a({ bank: 'fintual', type: 'investment', last4: '', put_in: 1000000, since: DAY });
+  assert.equal(headline(fintual), 'No value yet');
+  assert.equal(invested(fintual), '$1.000.000 put in since 26 Dec 2026');
+  assert.equal(basis({ ...fintual, basis: 'typed', as_of: DAY }), 'Your entry, 26 Dec');
+  assert.equal(ending(fund), '');
+});
+
+test('a value typed in is kept with the earlier ones, one a day', () => {
+  assert.equal(newValue('', 10, '$ 1.250.000'), '10=1250000');
+  assert.equal(newValue('5=100;10=1', 10, '1250000'), '5=100;10=1250000');
+  assert.equal(newValue('5=100', 10, 'abc'), null);
+  assert.equal(newValue('5=100', 10, ''), null);
 });

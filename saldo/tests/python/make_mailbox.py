@@ -23,7 +23,7 @@ statements = [
     ('cartola@copecpay.cl', 'Cartola Mensual', 'tu Rut sin guión ni dígito verificador.', D(3), L.COPEC_ACCOUNT, BODY),
     ('no-reply@prexcard.cl', 'Estado de cuenta Prex', 'tu RUT como clave, sin guión ni dígito verificador.', D(8), L.PREX_ACCOUNT, 'otra-clave'),
     ('no-reply@tenpo.cl', 'Este es tu estado de cuenta en Tenpo', 'tu RUT (sin dígito verificador)', D(8), L.TENPO_ACCOUNT, 'otra-clave'),
-    ('biceinversiones@info.bice.cl', 'Cartola Mensual BICE Inversiones', 'tu rut sin puntos ni digito verificador.', D(11), 'Cartola consolidada\nFondos mutuos', BODY),
+    ('biceinversiones@info.bice.cl', 'Cartola Mensual BICE Inversiones', 'tu rut sin puntos ni digito verificador.', D(11), L.BICE_FUNDS, BODY),
 ]
 alerts = [
     ('info@mercadopago.cl', 'Pago aprobado en TIENDA UNO', 'Pagaste $ 45.990 Santander Crédito **** 0000', D(2)),
@@ -32,6 +32,8 @@ alerts = [
      f'Monto transferido $ 20.000 Datos de origen Tipo de cuenta Cuenta Corriente Nº de cuenta 0-000-11-22334-4 RUT {RUT_DOTS} Datos de destino Nombre ANA RUT {RUT_DOTS} Banco Banco BICE Tipo de cuenta Cuenta Corriente Nº de cuenta 1234567', D(15)),
     ('reply@info.bice.cl', 'Confirmación del pago de tarjeta de crédito',
      'Pagaste tu tarjeta de crédito por: Monto $30.000 Datos del pago Tipo de tarjeta Visa Signature Número de tarjeta **** 7070 Cupo Nacional Medio de pago Cuenta corriente N° 01234567 Operación 16 dic 2026 - 10:22 h', D(16)),
+    ('reply@info.bice.cl', 'Hicimos la transferencia', 'Monto $5.000 Cuenta de origen Tipo de cuenta CUENTA CORRIENTE Número de cuenta 1234567 Cuenta de destino Nombre Fintual RUT 76.000.000-0 Banco Fintual Tipo de cuenta CUENTA VISTA Número de cuenta 12345678 Operación 17 dic 2026 - 10:00 h', D(17)),
+    ('biceinversiones@info.bice.cl', 'Confirmación de aporte', 'Invertiste $10.000 Pesos Chilenos 60,1 cuotas compradas a $1.584,1301 Fecha solicitud de aporte: 18-12-2026 - 09:00 horas.', D(18)),
     ('no-reply@tenpo.cl', 'Aumento de cupo exitoso', 'Nuevo cupo: $2500000 Cupo anterior: $1500000 Fecha: 22-12-2026', D(22)),
 ]
 

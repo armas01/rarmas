@@ -10,9 +10,26 @@ export const isCard = (a) => a.type === 'card' || a.type === 'line';
 export function headline(a) {
   if (isCard(a) && a.available !== null) return `${money(a.available)} left`;
   if (!isCard(a) && a.balance !== null) return a.currency === 'USD' ? dollars(a.balance) : money(a.balance);
+  if (a.type === 'investment') return 'No value yet';
   return isCard(a) && a.limit !== null ? `${money(a.limit)} limit` : 'No balance yet';
 }
+/** What went in and, when the value is known at both ends, what it gained. */
+export function invested(a) {
+  if (a.put_in === null || a.put_in === undefined) return '';
+  const since = a.since === null ? '' : ` since ${shortDay(a.since, true)}`;
+  if (a.gain === null || a.gain === undefined) return `${money(a.put_in)} put in${since}`;
+  return `${money(a.put_in)} put in · ${a.gain > 0 ? '+' : ''}${money(a.gain)}${since}`;
+}
+/** The list of values you typed, with today's added. Null when it is not an amount. */
+export function newValue(before, day, text) {
+  const digits = text.replace(/[\s$.]/g, '');
+  if (!/^\d{1,13}$/.test(digits)) return null;
+  const kept = (before || '').split(';').filter((v) => v && !v.startsWith(`${day}=`));
+  return [...kept, `${day}=${Number(digits)}`].join(';');
+}
 export function basis(a) {
+  if (a.basis === 'typed') return `Your entry, ${shortDay(a.as_of)}`;
+  if (a.type === 'investment' && a.basis === 'none') return 'Open it to enter its value';
   if (a.basis === 'none')
     return isCard(a) && a.limit !== null ? 'No statement yet' : 'Waiting for its first statement';
   return `${a.basis === 'estimated' ? 'Estimated' : 'Statement'}, ${shortDay(a.as_of)}`;
@@ -22,9 +39,17 @@ export const dueText = (a, today) =>
   a.type !== 'card' || !a.due || a.billed === 0
     ? ''
     : `${a.due < today ? 'Was due' : 'Due'} ${shortDay(a.due)}`;
-export const ending = (a) => (a.last4 ? `••••\u00a0${a.last4}` : 'Number not shown by the bank');
+export const ending = (a) =>
+  a.type === 'investment' ? '' : a.last4 ? `••••\u00a0${a.last4}` : 'Number not shown by the bank';
 
 function why(a) {
+  if (a.type === 'investment') {
+    if (a.bank === 'fintual')
+      return 'Fintual sends no statements by email. What went in comes from your bank; what it is worth, from you. Later deposits and withdrawals are added to your last entry.';
+    return a.basis === 'estimated'
+      ? 'The last statement’s value plus the deposits BICE confirmed later. Changes in price since then are not included.'
+      : `The value on the statement that closed on ${shortDay(a.as_of, true)}.`;
+  }
   if (a.basis === 'none')
     return 'Emails mention this one, but no statement has been read. Its balance is left out of your totals.';
   if (a.basis === 'statement')
@@ -43,7 +68,16 @@ export function tile(a, open, flagged, today) {
       'span',
       { class: 'about' },
       h('strong', {}, accountName(a)),
-      h('span', { class: 'quiet' }, a.product ? `${bankName(a.bank)} · ${ending(a)}` : ending(a)),
+      h(
+        'span',
+        { class: 'quiet' },
+        [
+          a.product && a.type !== 'investment' && bankName(a.bank),
+          a.type === 'investment' ? invested(a) : ending(a),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ),
       h('span', { class: `figure ${a.basis === 'none' ? 'unknown' : ''}` }, headline(a)),
       h('span', { class: 'quiet' }, [basis(a), dueText(a, today)].filter(Boolean).join(' · ')),
       flagged && h('span', { class: 'flag' }, 'To review'),
@@ -78,7 +112,28 @@ function movementRow(m) {
   );
 }
 
-export function detail(a, { ledger, statements, close, download, today, separate, more = 40 }) {
+function valueForm(a, setValue) {
+  const input = h('input', {
+    id: 'worth',
+    inputmode: 'numeric',
+    autocomplete: 'off',
+    placeholder: '$ 1.000.000',
+  });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const send = (e) => {
+    e.preventDefault();
+    if (!setValue(input.value)) error.textContent = 'Enter an amount in pesos, such as 1.250.000.';
+  };
+  return h(
+    'form',
+    { class: 'worth', onsubmit: send },
+    h('label', { for: 'worth' }, 'What it is worth today'),
+    h('div', { class: 'buttons' }, input, h('button', { class: 'primary' }, 'Save value')),
+    error,
+  );
+}
+
+export function detail(a, { ledger, statements, close, download, today, separate, setValue, more = 40 }) {
   const movements = ledger.movements.filter((m) => m.account === a.key).reverse();
   const flagged = ledger.review.some((r) => r.why === 'sum' && r.account === a.key);
   const joined = Object.entries(ledger.links)
@@ -99,7 +154,7 @@ export function detail(a, { ledger, statements, close, download, today, separate
         'div',
         {},
         h('h2', { id: 'sheetTitle' }, accountName(a)),
-        h('p', {}, `${bankName(a.bank)} · ${typeName(a.type)} · ${ending(a)}`),
+        h('p', {}, [bankName(a.bank), typeName(a.type), ending(a)].filter(Boolean).join(' · ')),
       ),
       h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick: close }, '×'),
     ),
@@ -125,6 +180,8 @@ export function detail(a, { ledger, statements, close, download, today, separate
         { class: 'flag wide' },
         'This statement’s figures do not add up as read. Check them against the PDF.',
       ),
+    a.type === 'investment' && invested(a) && h('p', { class: 'quiet' }, invested(a)),
+    a.bank === 'fintual' && a.type === 'investment' && valueForm(a, setValue),
     h(
       'p',
       { class: 'why' },
@@ -234,6 +291,7 @@ export function questions({ ledger, manual, answer, answerManual }) {
     if (account.same || account.archived || account.remote) return [];
     const twin = ledger.accounts.find(
       (a) =>
+        a.type !== 'investment' &&
         (account.kind === 'card') === isCard(a) &&
         account.name.toLowerCase().includes(bankName(a.bank).toLowerCase().replace('banco ', '')),
     );
@@ -343,7 +401,8 @@ export function accountsPage({
         h('p', { class: 'quiet' }, 'Read-only access to Gmail. Nothing leaves this browser unencrypted.'),
       ),
     group('Cards', found.filter(isCard).sort(order)),
-    group('Accounts', found.filter((a) => !isCard(a)).sort(order)),
+    group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),
+    group('Investments', found.filter((a) => a.type === 'investment').sort(order)),
     statements,
   );
 }

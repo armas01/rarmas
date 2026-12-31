@@ -81,8 +81,18 @@ class Transfers(unittest.TestCase):
 
     def test_bice_sends(self):
         moves = read('reply@info.bice.cl', 'Hicimos la transferencia',
-                     'Hicimos la transferencia que nos pediste por: Monto $1.000.000 Cuenta de origen Tipo de cuenta CUENTA CORRIENTE Número de cuenta 1234567 Cuenta de destino Nombre Fintual RUT 76.000.000-0 Banco Fintual Tipo de cuenta CUENTA VISTA Número de cuenta 12345678 Email a@b.cl Mensaje Operación Número de operación 261000000 09 dic 2026 - 21:17 h Costo Total del Crédito de $300.594')
+                     'Hicimos la transferencia que nos pediste por: Monto $1.000.000 Cuenta de origen Tipo de cuenta CUENTA CORRIENTE Número de cuenta 1234567 Cuenta de destino Nombre Comercio RUT 76.000.000-0 Banco Banco Itaú Tipo de cuenta CUENTA VISTA Número de cuenta 12345678 Email a@b.cl Mensaje Operación Número de operación 261000000 09 dic 2026 - 21:17 h Costo Total del Crédito de $300.594')
         self.assertEqual(short(moves), [('bice', 'checking', '4567', 'transfer', -1000000)])
+
+    def test_money_sent_to_fintual_is_invested(self):
+        for sender, subject, last4 in (('reply@info.bice.cl', 'Hicimos la transferencia', '4567'), ('mensajeria@santander.cl', 'Comprobante Transferencia de fondos', '4567')):
+            [m] = read(sender, subject, 'Monto $ 90.000 Cuenta de origen Tipo de cuenta CUENTA CORRIENTE Número de cuenta 1234567 Cuenta de destino Nombre Fintual RUT 76.000.000-0 Banco Fintual Tipo de cuenta CUENTA VISTA Número de cuenta 12345678')
+            self.assertEqual((m.kind, m.amount, m.last4, m.other), ('invest', -90000, last4, 'fintual'))
+
+    def test_a_deposit_confirmed_by_bice(self):
+        [m] = read('biceinversiones@info.bice.cl', 'Confirmación de aporte', 'Tu dinero invertido. Invertiste $1.000.000 Pesos Chilenos 631,2613 cuotas compradas a $1.584,1301 Pesos Chilenos cada una. Fecha solicitud de aporte: 09-12-2026 - 09:00 horas.')
+        self.assertEqual((m.bank, m.type, m.kind, m.amount, m.day), ('bice', 'investment', 'invest', 1000000, day(2026, 12, 9)))
+        self.assertEqual(read('biceinversiones@info.bice.cl', 'Solicitud de aporte', 'Recibimos tu solicitud de aporte por $1.000.000 Pesos Chilenos.'), [])
 
     def test_bice_plain_notices_use_american_amounts(self):
         head = 'Comunico a Usted que se ha realizado '

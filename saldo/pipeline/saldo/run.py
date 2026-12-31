@@ -11,9 +11,9 @@ from .pdf import Locked, Unreadable, read_lines
 from .statements import read_statement
 from .text import clean, to_date
 
-VERSION = 1  # raise it when reading improves: the next update then starts over
+VERSION = 2  # raise it when reading improves: the next update then starts over
 FIRST_DAYS, OVERLAP = 183, 7
-SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso informacion información facturacion facturación'.split()
+SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso aporte rescate informacion información facturacion facturación'.split()
 STATEMENT = r'cartola|estado de cuenta|cuenta corriente persona|tarjetas? (?:de )?credito nacional|informacion cmr'
 
 

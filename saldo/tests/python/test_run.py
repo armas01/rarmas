@@ -2,7 +2,7 @@ import json
 import unittest
 import layouts
 from mails import RUT, day, mail
-from saldo.run import Run
+from saldo.run import VERSION, Run
 from test_statements import make_pdf
 
 TODAY = day(2026, 12, 24)
@@ -132,7 +132,7 @@ class LeftOut(unittest.TestCase):
         s = read_statement(layouts.PREX_ACCOUNT.splitlines(), parse_message(self.PREX))
         s.ref = 'p1:0'
         about = {'bank': 'copec', 'domain': '', 'subject': '', 'day': 1, 'rule': 'body'}
-        before = {'version': 1, 'read': TODAY, 'links': {}, 'facts': {'movements': [], 'statements': [pack(s)], 'pending': {'k1:0': about}}}
+        before = {'version': VERSION, 'read': TODAY, 'links': {}, 'facts': {'movements': [], 'statements': [pack(s)], 'pending': {'k1:0': about}}}
         run = Run(json.dumps(before), TODAY, RUT)
         self.assertEqual(json.loads(run.file('k1', 0, b'%PDF'))['state'], 'skipped')
         run.know('k2:0', 'prex', 1)
@@ -186,7 +186,7 @@ class Messages(unittest.TestCase):
         self.assertIn('after:2026/06/24', q)
         for word in ('from:santander.cl', 'from:tenpo.cl', 'subject:cartola', 'subject:pago'):
             self.assertIn(word, q)
-        self.assertIn('after:2026/12/17', Run(json.dumps({'version': 1, 'read': TODAY}), TODAY, RUT).query())
+        self.assertIn('after:2026/12/17', Run(json.dumps({'version': VERSION, 'read': TODAY}), TODAY, RUT).query())
 
     def test_an_old_format_starts_over(self):
         self.assertIn('after:2026/06/24', Run(json.dumps({'version': 0, 'read': TODAY}), TODAY, RUT).query())
