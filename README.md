@@ -98,6 +98,8 @@ When reading improves, raise `VERSION` in `run.py`: the next update then starts 
 
 Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.
 
+**The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
+
 To go back to an earlier version, revert the commit. An older Saldo opens the same vault and ignores what it does not know.
 
 ## Checks

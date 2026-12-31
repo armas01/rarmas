@@ -4,13 +4,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; worker-src blob:; connect-src 'self' https://gmail.googleapis.com https://rxncdqmbnnaxdsnodlzc.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; worker-src blob:; connect-src 'self' https://gmail.googleapis.com https://rxncdqmbnnaxdsnodlzc.supabase.co https://jkdtfvknsfnteyyvksts.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'"
   />
   <meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /><title>
     Saldo · Personal finance
   </title>
   <link rel="stylesheet" href="style.css" />
-  <body class="sealed">
+  <body class="sealed shut">
     <header>
       <div class="wrap row">
         <a class="brand" href="#home"><i>≋</i> Saldo</a>
@@ -28,7 +28,7 @@
     <div class="vaultbar wrap">
       <button id="backup">Download backup</button><button id="lock">Lock</button>
     </div>
-    <aside id="warning" role="alert"></aside>
+    <div id="warning" role="alert"></div>
     <main></main>
     <dialog id="editor" aria-labelledby="formTitle">
       <form novalidate>
@@ -41,6 +41,14 @@
       </form>
     </dialog>
     <div id="toast" role="status"></div>
+    <div id="door" role="main">
+      <article>
+        <div class="brand"><i>≋</i> Saldo</div>
+        <h1>This page is private</h1>
+        <p id="doorSays" role="status"></p>
+        <button type="button" class="primary" id="doorButton" hidden>Sign in</button>
+      </article>
+    </div>
     <div id="gate">
       <article>
         <div class="brand"><i>≋</i> Saldo</div>
@@ -72,6 +80,6 @@
         <p id="error" role="status"></p>
       </article>
     </div>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="door.js"></script>
   </body>
 </html>

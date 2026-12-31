@@ -613,26 +613,28 @@ footer {
 .sealed > main,
 .sealed > .vaultbar,
 .sealed > #toast,
-body:not(.sealed) > #gate {
+body:not(.sealed) > #gate,
+.shut > #gate,
+body:not(.shut) > #door {
   display: none;
 }
 .sealed {
   background: radial-gradient(ellipse at 65% 100%, #23665c, #082f30 75%);
   min-height: 100vh;
 }
-#gate {
+:is(#gate, #door) {
   width: min(460px, 92%);
   margin: auto;
   padding: 8vh 0;
 }
-#gate article {
+:is(#gate, #door) article {
   padding: 32px;
 }
-#gate h1 {
+:is(#gate, #door) h1 {
   font-size: 30px;
   margin: 24px 0 8px;
 }
-#gate .primary {
+:is(#gate, #door) .primary {
   width: 100%;
 }
 #error:not(:empty),
@@ -652,7 +654,7 @@ body:not(.sealed) > #gate {
   min-height: 36px;
 }
 @media (max-width: 520px) {
-  #gate article {
+  :is(#gate, #door) article {
     padding: 24px;
   }
 }
@@ -1284,4 +1286,7 @@ nav {
   flex: 1 1 160px;
   width: auto;
   margin: 0;
+}
+#door .primary {
+  margin-top: 24px;
 }

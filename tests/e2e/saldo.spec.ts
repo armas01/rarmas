@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { asOwner, mockSupabase, seedSession } from './helpers/owner';
 
 // Invented mailbox: node saldo/tests/make-mailbox.mjs
 const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
@@ -45,6 +46,7 @@ async function fakeGmail(
 }
 
 async function open(page: Page) {
+  await asOwner(page);
   await page.clock.setFixedTime(new Date('2026-12-28T15:00:00Z'));
   await page.goto('/saldo/#accounts');
   await page.fill('#password', PASS);
@@ -64,6 +66,69 @@ async function fullRun(page: Page) {
 }
 const tile = (page: Page, key: string) => page.locator(`[data-account="${key}"]`);
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('saldo.v2'));
+
+test.describe('only the owner gets in', () => {
+  /** Everything Saldo is made of, except the door itself. */
+  const inside = (page: Page) => {
+    const asked: string[] = [];
+    page.on(
+      'request',
+      (r) => /\/saldo\/(app-|client-|pipeline-|worker-|py\/)/.test(r.url()) && asked.push(r.url()),
+    );
+    return asked;
+  };
+  const shut = async (page: Page) => {
+    await expect(page.getByRole('heading', { name: 'This page is private' })).toBeVisible();
+    await expect(page.locator('#password')).toBeHidden();
+    await expect(page.locator('#update')).toHaveCount(0);
+  };
+
+  test('a stranger sees a closed door, and nothing of Saldo is downloaded', async ({ page }) => {
+    const asked = inside(page);
+    await mockSupabase(page, false);
+    await page.goto('/saldo/#accounts');
+    await shut(page);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    expect(asked).toEqual([]);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+  test('the owner gets the app only once confirmed', async ({ page }) => {
+    const asked = inside(page);
+    await asOwner(page);
+    await page.goto('/saldo/');
+    await expect(page.locator('#password')).toBeVisible();
+    expect(asked.some((url) => url.includes('/app-'))).toBe(true);
+  });
+
+  test('another account is turned away, and this device’s vault stays', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('saldo.v2', 'an encrypted vault'));
+    await asOwner(page, { verdict: false });
+    await page.goto('/saldo/');
+    await shut(page);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    expect(await stored(page)).toBe('an encrypted vault');
+  });
+
+  test('when the check cannot be made, only a device already confirmed opens', async ({ page }) => {
+    await seedSession(page);
+    await mockSupabase(page, 500);
+    await page.goto('/saldo/');
+    await shut(page);
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('card:owner:2', '1'));
+    await page.reload();
+    await expect(page.locator('#password')).toBeVisible();
+  });
+
+  test('signing out in another tab closes it', async ({ page, context }) => {
+    await open(page);
+    const other = await context.newPage();
+    await other.goto('/saldo/oauth.html');
+    await other.evaluate(() => localStorage.removeItem('sb-jkdtfvknsfnteyyvksts-auth-token'));
+    await shut(page);
+  });
+});
 
 test('one button goes from Gmail to accounts, cards and balances', async ({ page, context }) => {
   const errors: string[] = [];
@@ -210,6 +275,7 @@ test('only one update at a time, across tabs', async ({ page, context }) => {
   await page.click('#update');
   await expect(page.locator('#rutInput')).toBeVisible();
   const other = await context.newPage();
+  await asOwner(other);
   await other.goto('/saldo/#accounts');
   await other.fill('#password', PASS);
   await other.click('#enter');

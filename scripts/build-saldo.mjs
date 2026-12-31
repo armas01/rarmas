@@ -76,7 +76,7 @@ async function bundle(entry, format = 'esm') {
 
 // The page. What is only needed later goes in its own file.
 const app = await build({
-  entryPoints: { app: join(src, 'app/app.js') },
+  entryPoints: { door: join(src, 'app/door.js') },
   bundle: true,
   splitting: true,
   minify: true,
@@ -84,12 +84,12 @@ const app = await build({
   target: 'es2022',
   outdir: out,
   entryNames: '[name]-[hash]',
-  chunkNames: 'part-[hash]',
+  chunkNames: '[name]-[hash]',
   define: { __ENGINE__: JSON.stringify(engine) },
   metafile: true,
 });
 const appFile = Object.entries(app.metafile.outputs)
-  .find(([, o]) => o.entryPoint?.endsWith('app/app.js'))[0]
+  .find(([, o]) => o.entryPoint?.endsWith('app/door.js'))[0]
   .split('/')
   .pop();
 await cp(
@@ -112,7 +112,7 @@ for (const page of ['index', 'oauth', 'confirm']) {
     'href="style.css"',
     `href="/saldo/${css}"`,
   );
-  if (page === 'index') html = html.replace('src="app.js"', `src="/saldo/${appFile}"`);
+  if (page === 'index') html = html.replace('src="door.js"', `src="/saldo/${appFile}"`);
   else
     html = html.replace(
       `src="${page}.js"`,
