@@ -14,7 +14,7 @@ export default [
         (
           'window document location history navigator localStorage indexedDB crypto caches fetch console self google confirm ' +
           'setTimeout clearTimeout structuredClone queueMicrotask atob btoa matchMedia innerWidth ' +
-          'URL URLSearchParams Blob Worker BroadcastChannel AbortController AbortSignal TextEncoder TextDecoder FormData Response'
+          'DOMException performance URL URLSearchParams Blob Worker BroadcastChannel AbortController AbortSignal TextEncoder TextDecoder FormData Response'
         )
           .split(' ')
           .map((name) => [name, 'readonly']),

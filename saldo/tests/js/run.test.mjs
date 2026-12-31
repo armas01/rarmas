@@ -271,3 +271,36 @@ test('statements that could not be checked are not called right', async () => {
   await s.run.go();
   assert.equal(s.run.steps[5].text, '2 balances, 1 could not be checked');
 });
+
+test('a long mailbox says how long is left', async () => {
+  const s = setup();
+  const ids = Array.from({ length: 270 }, (_, i) => ({ id: `m${i}` }));
+  const said = new Set();
+  s.deps.gmail = async (path) => {
+    said.add(s.run.steps[1].text);
+    return path.startsWith('messages?') ? { messages: ids } : { id: path.split('/')[1] };
+  };
+  s.deps.engine.message = async () => ({ is: 'alert', files: [] });
+  await s.run.go();
+  assert.ok(
+    [...said].some((t) => /of 270 read, about 3 min left/.test(t)),
+    [...said].slice(0, 5).join('|'),
+  );
+  assert.ok([...said].some((t) => /less than a minute left/.test(t)));
+});
+
+test('while Gmail makes it wait, the step says so', async () => {
+  const s = setup();
+  const gmail = s.deps.gmail;
+  let seen = '';
+  s.deps.gmail = async (path, token, signal, onWait) => {
+    if (path.startsWith('messages/m2')) {
+      onWait(20_000);
+      seen = s.run.steps[1].text;
+    }
+    return gmail(path, token);
+  };
+  await s.run.go();
+  assert.match(seen, /Gmail asked for a pause/);
+  assert.doesNotMatch(s.run.steps[1].text, /pause/);
+});

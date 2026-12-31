@@ -334,3 +334,19 @@ test('joining two cards can be undone', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Separate' }).click();
   await expect(tile(page, 'chile:card:9090')).toBeVisible();
 });
+
+test('Gmail’s limit is waited out without asking you anything', async ({ page, context }) => {
+  let refusals = 0;
+  await fakeGmail(context, (path) => {
+    const attachment = path.includes('/attachments/');
+    if ((!attachment && path && refusals < 3) || (attachment && refusals < 5)) return (refusals++, 429);
+    return undefined;
+  });
+  await open(page);
+  await page.click('#update');
+  await expect(step(page, 'Find bank emails')).toHaveAttribute('data-state', 'done', { timeout: 20_000 });
+  await giveRut(page);
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect(refusals).toBe(5);
+});

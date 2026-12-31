@@ -1,5 +1,6 @@
 // One update: seven steps, always in this order. It knows nothing about the screen.
 import { bankName } from './banks.js';
+import { EMAILS_A_MINUTE } from './gmail.js';
 
 export const STEPS = [
   'Connect Gmail',
@@ -16,7 +17,7 @@ const bytesOf = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 /**
- * connect() -> token · gmail(path, token, signal) · engine: Python · stored(ref) -> bytes of a saved PDF
+ * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
  * save(book, files) · askRut() -> RUT or '' · rut() · waiting: statements still locked from before
  */
 export function createRun({
@@ -82,6 +83,19 @@ export function createRun({
     if (failure) throw failure;
   }
 
+  /** Google lets through about 90 emails a minute, so a first run takes a few. */
+  function left(emails) {
+    if (ids.length <= EMAILS_A_MINUTE || !emails) return '';
+    const minutes = Math.round(emails / EMAILS_A_MINUTE);
+    return minutes < 1 ? ', less than a minute left' : `, about ${minutes} min left`;
+  }
+  const paused = (i) => () => {
+    if (!steps[i].text.includes('pause'))
+      show(i, {
+        text: `${steps[i].text ? `${steps[i].text}. ` : ''}Gmail asked for a pause, continuing soon`,
+      });
+  };
+
   async function find() {
     query ||= await engine.query();
     if (!ids) {
@@ -89,7 +103,7 @@ export function createRun({
       let page = '';
       do {
         const params = new URLSearchParams({ q: query, maxResults: 100, ...(page && { pageToken: page }) });
-        const answer = await gmail(`messages?${params}`, token, stop.signal);
+        const answer = await gmail(`messages?${params}`, token, stop.signal, paused(1));
         alive();
         all.push(...(answer.messages ?? []).map((m) => m.id));
         page = answer.nextPageToken;
@@ -100,7 +114,12 @@ export function createRun({
       ids.filter((id) => !seen.has(id)),
       async (id) => {
         try {
-          const raw = await gmail(`messages/${encodeURIComponent(id)}?format=full`, token, stop.signal);
+          const raw = await gmail(
+            `messages/${encodeURIComponent(id)}?format=full`,
+            token,
+            stop.signal,
+            paused(1),
+          );
           alive();
           const answer = await engine.message(raw);
           if (answer.is === 'forged') forged++;
@@ -121,7 +140,7 @@ export function createRun({
           missing++;
         }
         seen.add(id);
-        show(1, { text: `${seen.size} of ${ids.length} read` });
+        show(1, { text: `${seen.size} of ${ids.length} read${left(ids.length - seen.size)}` });
       },
     );
     for (const ref of waiting) {
@@ -144,13 +163,14 @@ export function createRun({
   async function open() {
     const all = [...files.values()];
     const text = () => `${all.filter((f) => f.state === 'opened').length} of ${all.length} opened`;
+    if (all.length) show(2, { text: text() });
     for (const file of all) {
       if (file.state) continue;
       file.bytes ??= await stored(file.ref);
       if (!file.bytes && file.attachment) {
         try {
           const path = `messages/${encodeURIComponent(file.id)}/attachments/${encodeURIComponent(file.attachment)}`;
-          file.bytes = bytesOf((await gmail(path, token, stop.signal)).data);
+          file.bytes = bytesOf((await gmail(path, token, stop.signal, paused(2))).data);
         } catch (error) {
           if (!error.gone) throw error;
         }

@@ -52,9 +52,9 @@ export function openUpdate(app) {
       google = askGoogle(stop.signal);
       return google.token.finally(() => (google = null));
     },
-    gmail: async (path, token, signal) => {
+    gmail: async (path, token, signal, onWait) => {
       try {
-        return await gmail(path, { token, signal });
+        return await gmail(path, { token, signal, onWait });
       } catch (error) {
         if (error.reconnect) forgetAccess();
         throw error;
