@@ -39,7 +39,7 @@ export function applyLedger(store, book) {
   let id = rows.reduce((max, t) => Math.max(max, t.id), -1) + 1;
   for (const m of book.movements) {
     if (m.currency !== 'CLP') continue; // shown in the account, never added to pesos
-    const bank = m.account.split(':')[0];
+    const bank = m.bank ?? m.account.split(':')[0];
     const auto = !m.spending;
     rows.push({
       id: id++,
@@ -61,7 +61,21 @@ export function applyLedger(store, book) {
   }
   profile.transactions = rows.sort((a, b) => b.date - a.date || b.id - a.id);
   profile.state.ledger = book;
+  // An account found under another name (its number appeared, or its card was renewed) is still the one you chose.
+  for (const a of profile.state.accounts)
+    if (a.same && a.same !== 'different') a.same = nowCalled(a.same, book);
   return next;
+}
+
+function nowCalled(key, book) {
+  const keys = new Set(book.accounts.map((a) => a.key));
+  if (keys.has(key)) return key;
+  if (keys.has(book.moved?.[key])) return book.moved[key];
+  const [bank, type, last4] = key.split(':');
+  const same = book.accounts.find(
+    (a) => last4 && a.bank === bank && a.last4 === last4 && (a.type === 'card') === (type === 'card'),
+  );
+  return same?.key ?? key;
 }
 
 export const accountName = (a) => a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`;

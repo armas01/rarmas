@@ -556,7 +556,7 @@ $('#editor form').onsubmit = (e) => {
     if (source.kind === 'card') due = charge(source, amount, today);
     else source.balance -= amount;
     transactions.unshift({
-      id: transactions.length,
+      id: transactions.reduce((max, t) => Math.max(max, t.id), -1) + 1,
       name: data.get('merchant').trim(),
       age: 0,
       date: today,
@@ -700,12 +700,21 @@ async function commit(next) {
     const json = await Vault.seal(session, next);
     if (localStorage.getItem(storageKey) !== before || saved !== before)
       throw Error('Saldo changed in another tab. Reload, then update again.');
-    try {
+    const spare = localStorage.getItem(previousKey);
+    const write = async () => {
       localStorage.setItem(storageKey, json);
       if (localStorage.getItem(storageKey) !== json) throw Error();
       await Vault.check(session, json);
+    };
+    try {
+      await write().catch(() => {
+        // The copy of the previous save takes as much room as the vault itself. It gives way first.
+        localStorage.removeItem(previousKey);
+        return write();
+      });
     } catch {
       localStorage.setItem(storageKey, before);
+      if (spare) localStorage.setItem(previousKey, spare);
       throw Error('There is no room left in this browser. Your accounts are as they were.');
     }
     try {
@@ -731,7 +740,7 @@ async function saveBook(book, files) {
     const known = await findDocument(f.ref);
     const entry = known
       ? documents.find((d) => d.name === known.name)
-      : { name: crypto.randomUUID() + '.bin', bank: f.bank, date: f.day };
+      : { name: (f.name ??= crypto.randomUUID() + '.bin'), bank: f.bank, date: f.day };
     if (!known) {
       try {
         await deviceFile(entry.name, await lockFile(session.key, f.bytes));
@@ -768,8 +777,14 @@ function update() {
       backup: downloadBackup,
       touch: resetIdle,
       summary: (book) => {
-        const known = book.accounts.filter((a) => a.basis !== 'none').length;
-        return `${book.accounts.length} ${book.accounts.length === 1 ? 'account' : 'accounts'}, ${known} with a balance. ${book.review.length + book.questions.length ? 'Some need a look.' : 'Everything adds up.'}`;
+        const known = book.accounts.filter((a) => a.basis !== 'none');
+        const look = book.questions.length + book.review.filter((r) => r.why !== 'partner').length;
+        const end = look
+          ? 'Some need a look.'
+          : known.every((a) => a.checked)
+            ? 'Everything adds up.'
+            : 'Not all of them could be checked.';
+        return `${book.accounts.length} ${book.accounts.length === 1 ? 'account' : 'accounts'}, ${known.length} with a balance. ${end}`;
       },
       done() {
         storageProblem = '';
@@ -804,27 +819,36 @@ function update() {
     return new Promise((done) => (release = done));
   });
 }
-/** Works everything out again after an answer. No email is read. */
-async function answer(old, fresh) {
+/** Works everything out again after an answer. No email is read. Answers wait for each other. */
+let answers = Promise.resolve();
+function answer(question, value) {
   if (updating) return;
-  const links = { ...state.ledger.links, [old]: fresh };
-  const engine = createEngine({
-    previous: state.ledger,
-    today: state.ledger.read,
-    rut: () => state.pdfId ?? '',
-    links: () => links,
+  answers = answers.then(async () => {
+    const links = { ...state.ledger.links, [question]: value };
+    const engine = createEngine({
+      previous: state.ledger,
+      today: state.ledger.read,
+      rut: () => state.pdfId ?? '',
+      links: () => links,
+    });
+    notify('Working it out…');
+    try {
+      await engine.start();
+      await commit(applyLedger(store, await engine.finish()));
+      notify(
+        question.startsWith('move:')
+          ? 'Added to that account'
+          : value === 'different'
+            ? 'Kept as two cards'
+            : 'Joined into one card',
+      );
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      engine.stop();
+    }
+    render();
   });
-  notify('Working it out…');
-  try {
-    await engine.start();
-    await commit(applyLedger(store, await engine.finish()));
-    notify(fresh === 'different' ? 'Kept as two cards' : 'Joined into one card');
-  } catch (e) {
-    notify(e.message);
-  } finally {
-    engine.stop();
-  }
-  render();
 }
 async function answerManual(index, key) {
   state.accounts[index].same = key;
@@ -849,7 +873,14 @@ function openAccount(account, from) {
     .sort((a, b) => b.end - a.end);
   let sheet;
   const close = () => sheet.close();
-  sheet = detail(account, { ledger: state.ledger, statements, close, today, download: downloadStatement });
+  sheet = detail(account, {
+    ledger: state.ledger,
+    statements,
+    close,
+    today,
+    download: downloadStatement,
+    separate: (old) => (sheet.close(), answer(old, 'different')),
+  });
   sheet.addEventListener('close', () => {
     sheet.remove();
     from?.focus?.();
@@ -1059,8 +1090,20 @@ function save() {
         block('Vault changed in another tab. Reload before editing.');
         return false;
       }
-      if (saved) localStorage.setItem(previousKey, saved);
-      localStorage.setItem(storageKey, json);
+      const spare = localStorage.getItem(previousKey);
+      try {
+        if (saved) localStorage.setItem(previousKey, saved);
+        localStorage.setItem(storageKey, json);
+      } catch {
+        // Without room for both, the vault matters more than the copy of the previous save.
+        localStorage.removeItem(previousKey);
+        try {
+          localStorage.setItem(storageKey, json);
+        } catch (error) {
+          if (spare) localStorage.setItem(previousKey, spare);
+          throw error;
+        }
+      }
       saved = json;
       return true;
     } catch {

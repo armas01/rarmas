@@ -15,11 +15,9 @@ def _number(lines, label):
 
 
 def _finish(s, rows, opening, closing):
-    s.rows, s.closing = rows, closing
-    if opening is None and closing is not None:
-        opening = closing - total(rows)
-    s.opening = opening
-    s.adds_up = None if closing is None else opening + total(rows) == closing
+    s.rows, s.closing, s.opening = rows, closing, opening
+    # Without the opening balance there is nothing to check the movements against.
+    s.adds_up = None if closing is None or opening is None else opening + total(rows) == closing
     return s if closing is not None else None
 
 
@@ -92,6 +90,16 @@ def _beside_or_below(lines, label):
     return None
 
 
+def _totals(lines, rows):
+    """Checks the movements against the totals printed at the end. None when there are none."""
+    for i, line in enumerate(lines[:-1]):
+        if re.search(r'total cargos\s+total abonos', clean(line)):
+            printed = [v for _, _, v in numbers(lines[i + 1])]
+            if len(printed) >= 2:
+                return printed[:2] == [-sum(r.amount for r in rows if r.amount < 0), sum(r.amount for r in rows if r.amount > 0)]
+    return None
+
+
 def prepaid(lines, m):
     """Tenpo, Prex and Copec Pay print almost the same page."""
     last4 = _number(lines, r'n\S? cuenta prex|tarjeta mastercard|numero de cuenta')
@@ -104,7 +112,11 @@ def prepaid(lines, m):
     opening = _beside_or_below(lines, r'saldo inicial')
     closing = _beside_or_below(lines, r'saldo (?:disponible|final)(?: \(\*\))?')
     s = _finish(Statement(m.bank, 'prepaid', last4, end, start), table[0], opening, closing)
-    if s and s.adds_up is False:
+    if s and opening is None:
+        s.adds_up = _totals(lines, s.rows)
+        if s.adds_up:
+            s.opening = closing - total(s.rows)
+    if s and s.adds_up is False and opening is not None:
         # The other way round: money in was printed in the last column.
         for r in s.rows:
             r.amount = -r.amount

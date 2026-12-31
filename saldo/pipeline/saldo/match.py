@@ -1,5 +1,6 @@
 """Which account each movement belongs to, and which notices describe the same event. When in doubt, it asks."""
 from collections import defaultdict
+from .text import clean
 
 RECEIPT_DAYS, TRANSFER_DAYS = 3, 1
 SPENDING = ('purchase', 'fee', 'interest')
@@ -41,7 +42,10 @@ class Accounts:
         return self.follow(join_key(*self.renamed.get((s.bank, s.type, s.last4), (s.bank, s.type, s.last4))))
 
     def of(self, m):
-        """The account's key; '' when several fit; None when it is probably not yours."""
+        """The account's key; a list when several fit; None when it is probably not yours."""
+        told = self.links.get(f'move:{m.key}')
+        if told:
+            return self.follow(told)
         last4 = self.alias.get((m.bank, m.last4), m.last4)
         here = [k for k in self.known if k[0] == m.bank]
         if last4:
@@ -53,11 +57,11 @@ class Accounts:
         if not m.sure:
             return None
         fits = sorted({self.follow(join_key(*k)) for k in here if k[1] == m.type})
-        return fits[0] if len(fits) == 1 else '' if fits else join_key(m.bank, m.type, '')
+        return fits[0] if len(fits) == 1 else fits if fits else join_key(m.bank, m.type, '')
 
 
 def shape(m, account):
-    return {'key': m.key, 'keys': [m.key], 'account': account, 'day': m.day, 'kind': m.kind, 'amount': m.amount, 'currency': m.currency,
+    return {'key': m.key, 'keys': [m.key], 'account': account, 'bank': m.bank, 'day': m.day, 'kind': m.kind, 'amount': m.amount, 'currency': m.currency,
             'shop': m.shop, 'source': m.source, 'via': [m.via], 'total': m.total or abs(m.amount), 'own': False}
 
 
@@ -69,12 +73,19 @@ def absorb(kept, other):
         kept['kind'] = other['kind']
 
 
+def same_event(a, b):
+    """One event seen from two emails: same direction and purpose, and no two different names."""
+    incoming = {a['kind'], b['kind']} <= {'credit', 'transfer', 'payment'} and a['amount'] > 0
+    names = [set(clean(x['shop']).split()) for x in (a, b)]
+    return (a['kind'] == b['kind'] or incoming) and (not all(names) or bool(names[0] & names[1]))
+
+
 def join_notices(items):
     """Two different kinds of email about one event. Two emails of the same kind are always two events."""
     out, joined, groups = [], 0, defaultdict(list)
     for m in items:
         group = groups[(m['account'], m['amount'], m['currency'])]
-        twin = next((k for k in group if m['account'] and abs(k['day'] - m['day']) <= TRANSFER_DAYS and m['via'][0] not in k['via']), None)
+        twin = next((k for k in group if m['account'] and abs(k['day'] - m['day']) <= TRANSFER_DAYS and m['via'][0] not in k['via'] and same_event(k, m)), None)
         if twin:
             absorb(twin, m)
             joined += 1
@@ -84,21 +95,45 @@ def join_notices(items):
     return out, joined
 
 
+def pair(mails, rows):
+    """As many pairs as possible within the allowed days and, among those, the closest. Both lists come sorted by day."""
+    best = [[(0, 0)] * (len(rows) + 1) for _ in range(len(mails) + 1)]
+    for i in range(len(mails) - 1, -1, -1):
+        for j in range(len(rows) - 1, -1, -1):
+            best[i][j] = max(best[i + 1][j], best[i][j + 1])
+            gap = abs(mails[i]['day'] - rows[j]['day'])
+            if gap <= RECEIPT_DAYS:
+                n, near = best[i + 1][j + 1]
+                best[i][j] = max(best[i][j], (n + 1, near - gap))
+    out, i, j = [], 0, 0
+    while i < len(mails) and j < len(rows):
+        gap = abs(mails[i]['day'] - rows[j]['day'])
+        n, near = best[i + 1][j + 1]
+        if gap <= RECEIPT_DAYS and best[i][j] == (n + 1, near - gap):
+            out.append((mails[i], rows[j]))
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i][j + 1]:
+            j += 1
+        else:
+            i += 1
+    return out
+
+
 def join_rows(mails, rows):
     """A receipt and its line in the statement. The statement wins; the receipt gives the shop its real name."""
-    pairs = sorted((abs(m['day'] - r['day']), i, j) for i, m in enumerate(mails) for j, r in enumerate(rows)
-                   if m['account'] and m['account'] == r['account'] and m['currency'] == r['currency'] and m['total'] == r['total']
-                   and (m['amount'] < 0) == (r['amount'] < 0) and abs(m['day'] - r['day']) <= RECEIPT_DAYS)
-    used_mails, used_rows = set(), set()
-    for _, i, j in pairs:
-        if i in used_mails or j in used_rows:
-            continue
-        used_mails.add(i)
-        used_rows.add(j)
-        shop = mails[i]['shop'] or rows[j]['shop']
-        absorb(rows[j], mails[i])
-        rows[j]['shop'] = shop
-    return [m for i, m in enumerate(mails) if i not in used_mails] + rows, len(used_mails)
+    groups = defaultdict(lambda: ([], []))
+    for side, items in enumerate((mails, rows)):
+        for m in sorted(items, key=lambda m: (m['day'], m['key'])):
+            if m['account']:
+                groups[(m['account'], m['currency'], m['total'], m['amount'] < 0)][side].append(m)
+    used = set()
+    for some_mails, some_rows in groups.values():
+        for m, r in pair(some_mails, some_rows):
+            used.add(m['key'])
+            shop = m['shop'] or r['shop']
+            absorb(r, m)
+            r['shop'] = shop
+    return [m for m in mails if m['key'] not in used] + rows, len(used)
 
 
 def mark_own(items):

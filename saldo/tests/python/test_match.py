@@ -143,3 +143,49 @@ class RepeatedStatements(unittest.TestCase):
         mails = [mv(CARD, D(2), -1000), mv(CARD, D(2), -1000), mv(BANK, D(3), -500, 'transfer')]
         s = [st(CARD, D(20), limit=9999, used=2000, rows=[row(CARD, D(3), -1000)])]
         self.assertEqual(build(mails, s), build(mails[::-1], s))
+
+
+class FromTheReview(unittest.TestCase):
+    def test_equal_purchases_posted_late_are_still_two(self):
+        mails = [mv(CARD, D(10), -5000), mv(CARD, D(12), -5000)]
+        rows = [row(CARD, D(12), -5000), row(CARD, D(14), -5000)]
+        self.assertEqual(len(build(mails, [st(CARD, D(20), limit=1, used=0, rows=rows)])['movements']), 2)
+
+    def test_a_receipt_prefers_the_line_of_its_own_day(self):
+        rows = [row(CARD, D(10), -5000, shop='OTHER'), row(CARD, D(12), -5000, shop='X')]
+        book = build([mv(CARD, D(12), -5000, shop='TIENDA')], [st(CARD, D(20), limit=1, used=0, rows=rows)])
+        self.assertEqual([m['shop'] for m in book['movements']], ['OTHER', 'TIENDA'])
+
+    def test_two_different_payments_of_one_amount_stay_two(self):
+        a, b = mv(BANK, D(9), -100000, 'transfer', via='santander:7', shop='Pedro'), mv(BANK, D(9), -100000, 'payment', via='santander:8')
+        self.assertEqual(len(build([a, b], [])['movements']), 2)
+        a, b = mv(BANK, D(9), 5000, 'credit', via='x:1', shop='Luis Rojas'), mv(BANK, D(9), 5000, 'credit', via='x:2', shop='Juana Soto')
+        self.assertEqual(len(build([a, b], [])['movements']), 2)
+        a, b = mv(BANK, D(9), 5000, 'credit', via='x:1', shop='Luis Rojas'), mv(BANK, D(9), 5000, 'credit', via='x:2', shop='LUIS ROJAS DIAZ')
+        self.assertEqual(len(build([a, b], [])['movements']), 1)
+
+    def test_the_day_two_statements_share_keeps_its_movements(self):
+        old = st(BANK, D(30, 11), D(30, 10), [row(BANK, D(30, 11), -7000, shop='A'), row(BANK, D(30, 11), -100, shop='B')], closing=0)
+        new = st(BANK, D(30), D(30, 11), [row(BANK, D(30, 11), -100, shop='B'), row(BANK, D(5), -5)], closing=0)
+        self.assertEqual(sorted(m['amount'] for m in build([], [old, new])['movements']), [-7000, -100, -5])
+
+    def test_a_movement_that_fits_two_cards_offers_both_and_keeps_its_bank(self):
+        cards = [st('tenpo:card:1111', D(1), limit=9, used=0), st('tenpo:card:2222', D(1), limit=9, used=0)]
+        m = mv('tenpo:card:', D(9), -5)
+        book = build([m], cards)
+        self.assertEqual(book['review'], [{'why': 'which', 'key': m.key, 'account': 'tenpo:card:', 'options': ['tenpo:card:1111', 'tenpo:card:2222'],
+                                           'bank': 'tenpo', 'kind': 'purchase', 'amount': -5, 'currency': 'CLP', 'shop': '', 'day': D(9)}])
+        self.assertEqual(book['movements'][0]['bank'], 'tenpo')
+        book = build([m], cards, {f'move:{m.key}': 'tenpo:card:2222'})
+        self.assertEqual((book['review'], [a['available'] for a in book['accounts']]), ([], [9, 4]))
+
+    def test_a_new_limit_that_fits_two_cards_is_asked_about_too(self):
+        cards = [st('tenpo:card:1111', D(1), limit=9, used=0), st('tenpo:card:2222', D(1), limit=9, used=0)]
+        m = mv('tenpo:card:', D(9), 50, 'limit')
+        [r] = build([m], cards)['review']
+        self.assertEqual((r['kind'], r['amount']), ('limit', 50))
+        self.assertEqual([a['limit'] for a in build([m], cards, {f'move:{m.key}': 'tenpo:card:1111'})['accounts']], [50, 9])
+
+    def test_it_says_which_accounts_changed_name(self):
+        book = build([mv('bice:checking:4567', D(12), -100, 'transfer')], [st('bice:checking:', D(1), closing=1000)])
+        self.assertEqual(book['moved'], {'bice:checking:': 'bice:checking:4567'})

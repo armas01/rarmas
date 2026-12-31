@@ -31,6 +31,24 @@ class Text(unittest.TestCase):
         self.assertEqual(len(clean(text)), len(text))
 
 
+class HugeOrOdd(unittest.TestCase):
+    def test_unclosed_code_does_not_take_for_ever(self):
+        import time
+        for piece in ('<!--', '<style', '<style>', '<a ', '<script>', '&lt;', '<'):
+            with self.subTest(piece):
+                start = time.perf_counter()
+                flat(piece * 100_000)
+                self.assertLess(time.perf_counter() - start, 2)
+
+    def test_what_comes_before_unclosed_code_is_kept(self):
+        self.assertEqual(flat('Monto $ 1.000 <!-- x'), 'Monto $ 1.000')
+        self.assertEqual(flat('a < b y 3 > 2'), 'a < b y 3 > 2')
+        self.assertEqual(flat('<STYLE>x</STYLE >uno<br/>dos'), 'uno dos')
+
+    def test_an_absurd_amount_is_not_an_amount(self):
+        self.assertIsNone(pesos('9' * 5000))
+
+
 class Genuine(unittest.TestCase):
     def check(self, expected, sender='mensajeria@santander.cl', auth=None):
         self.assertIs(parse_message(mail(sender, 'Hola', 'x', auth=auth)).genuine, expected)
@@ -45,6 +63,12 @@ class Genuine(unittest.TestCase):
         self.check(False, auth='evil.example; dmarc=pass header.from=santander.cl')
         self.check(False, auth='mx.google.com; dmarc=pass header.from=evil.example')
         self.check(False, auth='mx.google.com; spf=pass smtp.mailfrom=x@evil.example')
+
+    def test_a_verdict_written_by_the_sender_is_ignored(self):
+        for forged in ('spf=pass (google.com: domain of "dmarc=pass header.from=santander.cl"@evil.example designates 1.1.1.1) smtp.mailfrom="dmarc=pass header.from=santander.cl"@evil.example',
+                       'spf=pass (a (nested) dmarc=pass header.from=santander.cl) smtp.mailfrom=x@evil.example', 'spf=pass smtp.mailfrom="; dmarc=pass header.from=santander.cl;"@evil.example'):
+            with self.subTest(forged):
+                self.check(False, auth=f'mx.google.com; {forged}; dmarc=fail (p=NONE) header.from=santander.cl')
 
     def test_a_look_alike_domain_fails(self):
         for sender in ('a@santander.cl.evil.example', 'a@mi-santander.cl', 'a@santander.com'):

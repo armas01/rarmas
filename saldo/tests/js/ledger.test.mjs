@@ -174,3 +174,33 @@ test('without an update nothing changes', () => {
   const state = { accounts: [{ kind: 'bank', name: 'x', balance: 1 }] };
   assert.deepEqual(withLedger(state).accounts, state.accounts);
 });
+
+test('an account that got its number stays the same one', () => {
+  const s = store();
+  s.personal.state.accounts = [
+    { kind: 'bank', name: 'BICE', balance: 1000, same: 'bice:checking:' },
+    { kind: 'card', name: 'Old', limit: 1, charges: [], same: 'chile:card:1111' },
+    { kind: 'bank', name: 'x', balance: 5, same: 'different' },
+  ];
+  const found = {
+    ...book(),
+    accounts: [account('bice:checking:4567', { balance: 1000 }), account('chile:card:2222')],
+    moved: { 'bice:checking:': 'bice:checking:4567', 'chile:card:1111': 'chile:card:2222' },
+  };
+  const { state } = applyLedger(s, found).personal;
+  assert.deepEqual(
+    state.accounts.map((a) => a.same),
+    ['bice:checking:4567', 'chile:card:2222', 'different'],
+  );
+  assert.equal(
+    withLedger(state)
+      .accounts.filter((a) => a.kind === 'bank')
+      .reduce((n, a) => n + a.balance, 0),
+    1005,
+  );
+});
+
+test('a movement without its account still knows its bank', () => {
+  const [t] = applyLedger(store(), book(move('a', { account: '', bank: 'tenpo' }))).personal.transactions;
+  assert.equal(t.mail, 'tenpo');
+});

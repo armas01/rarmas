@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
   rut: string;
   messages: { id: string }[];
+  extra: { id: string }[];
   files: Record<string, string>;
 };
 const PASS = 'an invented passphrase';
@@ -15,6 +16,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 async function fakeGmail(
   context: BrowserContext,
   answer: (path: string) => number | undefined = () => undefined,
+  messages = box.messages,
 ) {
   const asked: string[] = [];
   await context.route('https://gmail.googleapis.com/**', async (route) => {
@@ -25,10 +27,10 @@ async function fakeGmail(
     if (status) return route.fulfill({ status, json: {}, headers: cors });
     const [, id, attachment] = path.split('/');
     const json = !id
-      ? { messages: box.messages.map((m) => ({ id: m.id })) }
+      ? { messages: messages.map((m) => ({ id: m.id })) }
       : attachment
         ? { data: box.files[id] }
-        : box.messages.find((m) => m.id === id);
+        : messages.find((m) => m.id === id);
     return route.fulfill({ json, headers: cors });
   });
   let signins = 0;
@@ -292,3 +294,43 @@ for (const [width, dark] of [
     await page.waitForTimeout(400);
     await check();
   });
+
+test('a purchase that fits two cards is asked about, and Activity still opens', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context, undefined, [...box.messages, ...box.extra]);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.locator('.ask', { hasText: '4444' }).getByRole('button', { name: 'No, two cards' }).click();
+  await expect(
+    page
+      .locator('.ask')
+      .filter({ hasText: '4444 replace' })
+      .or(page.locator('.ask').filter({ hasText: 'replace •••• 4444' })),
+  ).toHaveCount(0);
+  await page.click('nav a[href="#activity"]');
+  await expect(page.locator('main')).toContainText('PANADERIA');
+  await page.click('nav a[href="#accounts"]');
+  const ask = page.locator('.ask', { hasText: 'PANADERIA' });
+  await expect(ask).toContainText('purchase of $10.000 at PANADERIA, 27 Dec. It is not in any balance yet.');
+  await ask.getByRole('button', { name: /2222/ }).click();
+  await expect(tile(page, 'tenpo:card:2222')).toContainText('$1.377.500 left');
+  await expect(ask).toHaveCount(0);
+  const limit = page.locator('.ask', { hasText: 'new limit of $2.500.000' });
+  await limit.getByRole('button', { name: /2222/ }).click();
+  await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.377.500 left');
+  expect(errors).toEqual([]);
+});
+
+test('joining two cards can be undone', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.getByRole('button', { name: 'Yes, same card' }).click();
+  await expect(tile(page, 'chile:card:9090')).toHaveCount(0);
+  await tile(page, 'chile:card:0000').click();
+  await page.getByRole('button', { name: 'Separate' }).click();
+  await expect(tile(page, 'chile:card:9090')).toBeVisible();
+});

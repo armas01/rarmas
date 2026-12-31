@@ -10,12 +10,13 @@ export function createEngine({ previous, today, rut, links }) {
   function end(message) {
     worker?.terminate();
     worker = null;
-    for (const { reject } of waiting.values()) reject(Error(message));
+    for (const { reject } of waiting.values()) reject(Object.assign(Error(message), { restart: true }));
     waiting.clear();
   }
   function call(name, args, transfer = []) {
     return new Promise((resolve, reject) => {
-      if (!worker) return reject(Error('Saldo’s reader is not running. Try again.'));
+      if (!worker)
+        return reject(Object.assign(Error('Saldo’s reader is not running. Try again.'), { restart: true }));
       waiting.set(++n, { resolve, reject });
       worker.postMessage({ n, name, args }, transfer);
     });

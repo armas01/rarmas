@@ -58,6 +58,17 @@ class Balance(unittest.TestCase):
         self.assertEqual(only(book)['product'], 'WorldMember Visa LATAM Pass')
 
 
+class NearTheClosingDay(unittest.TestCase):
+    def test_a_receipt_the_statement_does_not_list_yet_is_subtracted(self):
+        s = st(CARD, D(20), limit=1000000, used=0)
+        a = only(build([mv(CARD, D(19), -300000)], [s]))
+        self.assertEqual((a['available'], a['basis'], a['as_of']), (700000, 'estimated', D(20)))
+        self.assertEqual(only(build([mv(CARD, D(16), -300000)], [s]))['available'], 1000000)
+
+    def test_whether_the_statement_was_checked_is_said(self):
+        self.assertEqual([only(build([], [st(CARD, D(20), limit=1, used=0, adds_up=x)]))['checked'] for x in (True, None, False)], [True, None, False])
+
+
 class Spending(unittest.TestCase):
     def test_only_purchases_fees_and_interest_are_spending(self):
         kinds = {'purchase': True, 'fee': True, 'interest': True, 'transfer': False, 'payment': False}

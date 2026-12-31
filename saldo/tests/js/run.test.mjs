@@ -214,3 +214,60 @@ test('if Python cannot start, trying again starts it', async () => {
   assert.equal(await s.run.go(), true);
   assert.deepEqual(s.log.slice(0, 2), ['start', 'messages'], 'Google is not asked again');
 });
+
+test('a password typed after a failure does not save half a run', async () => {
+  let broken = true;
+  const s = setup({ stored: async () => null });
+  s.deps.engine.message = async (raw) => ({
+    is: 'statement',
+    bank: 'santander',
+    day: 1,
+    files: [{ index: 0, attachment: raw.id }],
+  });
+  const gmail = s.deps.gmail;
+  s.deps.gmail = async (p, t) => {
+    if (broken && p.includes('attachments/m2'))
+      throw Object.assign(Error('Google access expired.'), { reconnect: true });
+    return gmail(p, t);
+  };
+  s.deps.engine.file = async (id, i, bytes, password) => ({
+    state: id === 'm1' && password !== 'right' ? 'locked' : 'opened',
+    bank: 'santander',
+  });
+  assert.equal(await s.run.go(), false);
+  assert.equal(await s.run.unlock('m1:0', 'right'), true);
+  assert.ok(!s.log.includes('save'), 'the run is not finished yet');
+  assert.equal(s.run.steps[2].state, 'failed');
+  assert.equal(s.run.complete, false);
+  broken = false;
+  assert.equal(await s.run.go(), true);
+  assert.match(s.run.steps[2].text, /2 of 2 opened/);
+  assert.equal(s.run.complete, true);
+});
+
+test('if Python dies, trying again starts it and reads everything again', async () => {
+  const s = setup();
+  let dead = true;
+  s.deps.engine.file = async () => {
+    if (dead) throw Object.assign(Error('Saldo’s reader stopped. Try again.'), { restart: true });
+    return { state: 'opened', bank: 'santander' };
+  };
+  assert.equal(await s.run.go(), false);
+  dead = false;
+  s.log.length = 0;
+  assert.equal(await s.run.go(), true);
+  assert.deepEqual(s.log.slice(0, 4), ['start', 'messages', 'messages/m1', 'messages/m2']);
+});
+
+test('statements that could not be checked are not called right', async () => {
+  const s = setup();
+  s.deps.engine.finish = async () => ({
+    ...book,
+    accounts: [
+      { basis: 'statement', checked: true },
+      { basis: 'statement', checked: null },
+    ],
+  });
+  await s.run.go();
+  assert.equal(s.run.steps[5].text, '2 balances, 1 could not be checked');
+});

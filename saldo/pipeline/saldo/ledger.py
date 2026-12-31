@@ -1,5 +1,6 @@
 """Everything known, from every run, to one book: accounts, movements, questions and things to review."""
-from .match import SPENDING, Accounts, join_key, join_notices, join_rows, mark_own, shape
+from collections import Counter
+from .match import RECEIPT_DAYS, SPENDING, Accounts, join_key, join_notices, join_rows, mark_own, shape
 
 RENEWAL_DAYS = 7
 
@@ -17,7 +18,16 @@ def _rows(statements, place):
     for s in statements:  # newest first
         account = place(s)
         before = covered.get(account)
-        rows += [shape(r, account) for r in s.rows if before is None or r.day < before]
+        # One statement may start on the day the last one closed: that day's movements are in one, the other or both.
+        shared = Counter((r['amount'], r['shop']) for r in rows if r['account'] == account and r['day'] == before)
+        for r in s.rows:
+            if before is None or r.day < before:
+                rows.append(shape(r, account))
+            elif r.day == before == s.end:
+                if shared[(r.amount, r.shop)]:
+                    shared[(r.amount, r.shop)] -= 1
+                else:
+                    rows.append(shape(r, account))
         first = s.start if s.start is not None else min((r.day for r in s.rows), default=s.end)
         covered[account] = min(first, before) if before is not None else first
     return rows
@@ -26,17 +36,20 @@ def _rows(statements, place):
 def _figures(key, statement, movements, limits, products):
     bank, type, last4 = key.split(':')
     a = {'key': key, 'bank': bank, 'type': type, 'last4': last4, 'product': max(products, key=len, default=''), 'balance': None,
-         'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'basis': 'none', 'as_of': None}
+         'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'basis': 'none', 'as_of': None,
+         'checked': statement.adds_up if statement else None}
     since = statement.end if statement else None
     newer = [m for m in limits if since is None or m.day > since]
     if newer:
         a['limit'] = max(newer, key=lambda m: (m.day, m.key)).amount
     if not statement:
         return a
-    later = [m for m in movements if m['day'] > since and m['currency'] == 'CLP']
+    # A purchase from the last days that the statement does not list has not been posted yet.
+    later = [m for m in movements if m['currency'] == 'CLP' and (
+        m['day'] > since or (m['source'] == 'mail' and m['kind'] == 'purchase' and m['day'] > since - RECEIPT_DAYS))]
     change = sum(m['amount'] for m in later)
     a['basis'] = 'estimated' if later else 'statement'
-    a['as_of'] = max((m['day'] for m in later), default=since)
+    a['as_of'] = max([since, *(m['day'] for m in later)])
     if type in ('card', 'line'):
         a['limit'] = a['limit'] if a['limit'] is not None else statement.limit
         a['used'] = statement.used - change
@@ -83,8 +96,10 @@ def build(movements, statements, links=None):
         key = accounts.of(m)
         if key is None:
             continue
-        if key == '':
-            review.append({'why': 'which', 'key': m.key, 'account': join_key(m.bank, m.type, '')})
+        if isinstance(key, list):
+            review.append({'why': 'which', 'key': m.key, 'account': join_key(m.bank, m.type, ''), 'options': key, 'bank': m.bank, 'kind': m.kind,
+                           'amount': m.amount, 'currency': m.currency, 'shop': m.shop, 'day': m.day})
+            key = ''
         else:
             keys.add(key)
             seen.setdefault(key, []).append(m.day)
@@ -108,4 +123,6 @@ def build(movements, statements, links=None):
         newest.setdefault(accounts.of_statement(s), s)
     book = [_figures(k, newest.get(k), [m for m in items if m['account'] == k], limits.get(k, []), sorted(products.get(k, ()))) for k in sorted(keys)]
     review += [{'why': 'sum', 'key': '', 'account': k} for k, s in sorted(newest.items()) if s.adds_up is False]
-    return {'accounts': book, 'movements': items, 'questions': _questions(book, seen, links), 'review': review, 'joined': joined + matched}
+    moved = {join_key(*old): accounts.follow(join_key(*new)) for old, new in accounts.renamed.items()}
+    moved.update({old: accounts.follow(old) for old, new in links.items() if new != 'different' and not old.startswith('move:')})
+    return {'moved': moved, 'accounts': book, 'movements': items, 'questions': _questions(book, seen, links), 'review': review, 'joined': joined + matched}

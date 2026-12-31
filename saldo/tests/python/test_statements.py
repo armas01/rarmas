@@ -63,6 +63,15 @@ class Accounts(unittest.TestCase):
         s = read('mensajeria@santander.cl', layouts.SANTANDER_ACCOUNT.replace('1.200.000  ', '1.100.000  '))
         self.assertEqual((s.adds_up, s.closing), (False, 60000))
 
+    def test_without_an_opening_balance_nothing_is_claimed(self):
+        s = read('enviodigital@bancochile.cl', '\n'.join(l for l in layouts.CHILE_ACCOUNT.splitlines() if 'SALDO INICIAL' not in l))
+        self.assertEqual((s.closing, s.adds_up), (20000, None))
+
+    def test_tenpo_is_checked_against_its_printed_totals(self):
+        s = read('no-reply@tenpo.cl', layouts.TENPO_ACCOUNT.replace("$ 2.500         ", "$ 9.500         "))
+        self.assertIs(read('no-reply@tenpo.cl', layouts.TENPO_ACCOUNT).adds_up, True)
+        self.assertIs(s.adds_up, False)
+
     def test_no_movements(self):
         s = read('no-reply@prexcard.cl', '\n'.join(l for l in layouts.PREX_ACCOUNT.splitlines() if '/11/2026  ' not in l or 'Desde' in l).replace('4.000', '90'))
         self.assertEqual((s.rows, s.closing, s.adds_up), ([], 90, True))

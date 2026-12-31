@@ -15,6 +15,7 @@ def statement_mail(id='c1', when=day(2026, 12, 22)):
 
 
 def go(run, raws, files=None, links='{}'):
+    run.query()
     answers = [json.loads(run.message(json.dumps(r))) for r in raws]
     for a, r in zip(answers, raws):
         for f in a['files']:
@@ -59,6 +60,11 @@ class TheRun(unittest.TestCase):
         self.assertIn('after:2026/12/17', Run(json.dumps(first), TODAY, '').query())
         self.assertIn('after:2026/06/24', Run(json.dumps(first), TODAY, RUT).query())
 
+    def test_an_answer_does_not_count_as_reading_with_the_rut(self):
+        _, first = go(Run('{}', TODAY, ''), [])
+        answered = json.loads(Run(json.dumps(first), TODAY, RUT).finish('{"a:card:1": "different"}'))
+        self.assertIn('after:2026/06/24', Run(json.dumps(answered), TODAY, RUT).query())
+
     def test_answers_are_remembered(self):
         _, first = go(Run('{}', TODAY, RUT), [], links='{"a:card:1": "different"}')
         self.assertEqual(json.loads(Run(json.dumps(first), TODAY, RUT).finish('{}'))['links'], {'a:card:1': 'different'})
@@ -77,6 +83,14 @@ class Files(unittest.TestCase):
         book = json.loads(run.finish('{}'))
         self.assertEqual((len(book['accounts']), book['waiting']), (2, []))
 
+    def test_once_opened_with_a_typed_password_it_stays_open(self):
+        other = make_pdf(layouts.SANTANDER_CARD, 'something-else')
+        run = Run('{}', TODAY, RUT)
+        go(run, [statement_mail()], {'c1': other})
+        run.file('c1', 0, other, 'something-else')
+        answers, again = go(Run(run.finish('{}'), TODAY, RUT), [statement_mail()], {'c1': other})
+        self.assertEqual((answers[0]['files'][0]['result']['state'], again['waiting'], len(again['accounts'])), ('opened', [], 1))
+
     def test_without_a_rut_it_asks_for_it(self):
         answers, _ = go(Run('{}', TODAY, ''), [statement_mail()], {'c1': CARD_PDF})
         self.assertEqual(answers[0]['files'][0]['result']['state'], 'rut')
@@ -92,6 +106,23 @@ class Files(unittest.TestCase):
 
 
 class Messages(unittest.TestCase):
+    def test_gmail_is_asked_for_every_subject_that_can_be_read(self):
+        import make_mailbox, test_alerts, re, inspect
+        from saldo.text import clean
+        words = {clean(w) for w in re.findall(r'subject:(\S+?)[}\s]', Run('{}', TODAY, RUT).query())}
+        subjects = [x[1] for x in make_mailbox.statements + make_mailbox.alerts]
+        subjects += ['Recibiste una transferencia', 'Hicimos la transferencia', 'Confirmación del pago de tarjeta de crédito', 'Aviso de Transferencia de Fondos', 'Pago Deuda Nacional TCR',
+                     'Recibimos con éxito el pago de tu Tarjeta de Crédito', 'Compra con Tarjeta de Crédito', 'Transferencia entre productos', '¡Enviamos tu transferencia!']
+        for subject in subjects:
+            with self.subTest(subject):
+                self.assertTrue(words & set(re.findall(r'\w+', clean(subject))))
+
+    def test_one_odd_email_does_not_stop_the_run(self):
+        run = Run('{}', TODAY, RUT)
+        odd = mail('info@mercadopago.cl', 'Pago aprobado en X', 'Pagaste US$ ' + '9' * 6000 + ',10 Dinero disponible')
+        self.assertIn(json.loads(run.message(json.dumps(odd)))['is'], ('other', 'alert'))
+        self.assertTrue(json.loads(run.finish('{}')))
+
     def test_forged_and_unrelated_messages_are_told_apart(self):
         run = Run('{}', TODAY, RUT)
         forged = mail(*RECEIPT, id='f1', auth='mx.google.com; dmarc=fail header.from=mercadopago.cl')

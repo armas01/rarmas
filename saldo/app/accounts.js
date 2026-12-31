@@ -28,7 +28,7 @@ function why(a) {
   if (a.basis === 'none')
     return 'Emails mention this one, but no statement has been read. Its balance is left out of your totals.';
   if (a.basis === 'statement')
-    return `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Nothing has been reported since.`;
+    return `As printed on the statement that closed on ${shortDay(a.as_of, true)}. No later movement has been emailed.`;
   return isCard(a)
     ? 'The last statement, less later purchases and plus payments. Purchases your bank does not email are missing.'
     : 'The last statement’s closing balance, plus and minus later movements. Movements your bank does not email are missing.';
@@ -78,9 +78,12 @@ function movementRow(m) {
   );
 }
 
-export function detail(a, { ledger, statements, close, download, today, more = 40 }) {
+export function detail(a, { ledger, statements, close, download, today, separate, more = 40 }) {
   const movements = ledger.movements.filter((m) => m.account === a.key).reverse();
   const flagged = ledger.review.some((r) => r.why === 'sum' && r.account === a.key);
+  const joined = Object.entries(ledger.links)
+    .filter(([old, now]) => !old.startsWith('move:') && now === a.key)
+    .map(([old]) => old);
   const list = h('ul', { class: 'moves' }, movements.slice(0, more).map(movementRow));
   const rest = movements.length - more;
   const use =
@@ -122,7 +125,27 @@ export function detail(a, { ledger, statements, close, download, today, more = 4
         { class: 'flag wide' },
         'This statement’s figures do not add up as read. Check them against the PDF.',
       ),
-    h('p', { class: 'why' }, why(a)),
+    h(
+      'p',
+      { class: 'why' },
+      why(a),
+      a.checked === null && a.basis !== 'none'
+        ? ' The statement does not print enough to check its movements against its total.'
+        : '',
+    ),
+    joined.length > 0 &&
+      h(
+        'ul',
+        { class: 'papers' },
+        joined.map((old) =>
+          h(
+            'li',
+            {},
+            h('span', {}, `Includes your earlier card •••• ${old.split(':')[2]}`),
+            h('button', { type: 'button', onclick: () => separate(old) }, 'Separate'),
+          ),
+        ),
+      ),
     h('h3', {}, 'Movements'),
     movements.length ? list : h('p', { class: 'quiet' }, 'None yet.'),
     rest > 0 &&
@@ -178,6 +201,35 @@ export function questions({ ledger, manual, answer, answerManual }) {
         () => answer(q.old, 'different'),
       );
     });
+  const unplaced = ledger.review.filter((r) => r.why === 'which');
+  const which = unplaced.slice(0, 3).map((m) => {
+    const amount = m.currency === 'USD' ? dollars(Math.abs(m.amount)) : money(Math.abs(m.amount));
+    const what = `${kindName(m.kind).toLowerCase()} of ${amount}${m.shop ? ` at ${m.shop}` : ''}, ${shortDay(m.day)}`;
+    return h(
+      'div',
+      { class: 'ask' },
+      h(
+        'p',
+        {},
+        `${bankName(m.bank)} did not say which one this was: ${what}. It is not in any balance yet.`,
+      ),
+      h(
+        'div',
+        {},
+        m.options
+          .filter((k) => by.has(k))
+          .map((k) =>
+            h(
+              'button',
+              { type: 'button', onclick: () => answer(`move:${m.key}`, k) },
+              `${accountName(by.get(k))} ${ending(by.get(k))}`,
+            ),
+          ),
+      ),
+    );
+  });
+  if (unplaced.length > 3)
+    which.push(h('p', { class: 'quiet' }, `And ${unplaced.length - 3} more like these.`));
   const own = manual.flatMap(({ account, index }) => {
     if (account.same || account.archived || account.remote) return [];
     const twin = ledger.accounts.find(
@@ -197,7 +249,7 @@ export function questions({ ledger, manual, answer, answerManual }) {
         ]
       : [];
   });
-  return [...cards, ...own];
+  return [...cards, ...which, ...own];
 }
 
 export function accountsPage({

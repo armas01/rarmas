@@ -36,5 +36,6 @@ const KINDS = {
   refund: 'Refund',
   fee: 'Fee',
   interest: 'Interest',
+  limit: 'New limit',
 };
 export const kindName = (kind) => KINDS[kind] ?? 'Movement';

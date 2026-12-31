@@ -19,10 +19,37 @@ def clean(s):
     return ''.join(_fold(c) for c in s)
 
 
+LOWER = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+MAX_TEXT = 2_000_000
+
+
+def without_tags(s):
+    """One pass, whatever the input: code that is never closed ends the text, as in a browser."""
+    s = s[:MAX_TEXT]
+    low, out, at = s.translate(LOWER), [], 0
+    while (start := s.find('<', at)) >= 0:
+        name = re.compile(r'<(style|script|head)(?![a-z0-9-])').match(low, start)
+        if not (low.startswith('<!', start) or re.compile(r'</?[a-z]').match(low, start)):
+            out.append(s[at:start + 1])  # a plain "less than"
+            at = start + 1
+            continue
+        out.append(s[at:start] + ' ')
+        if low.startswith('<!--', start):
+            end, size = s.find('-->', start + 4), 3
+        elif name:
+            end = low.find('</' + name[1], start)
+            end, size = (s.find('>', end), 1) if end >= 0 else (-1, 1)
+        else:
+            end, size = s.find('>', start), 1
+        if end < 0:
+            return ''.join(out)
+        at = end + size
+    return ''.join(out) + s[at:]
+
+
 def flat(s):
     """HTML or plain text to one line of plain text."""
-    s = re.sub(r'<(style|script|head)\b.*?</\1\s*>', ' ', s, flags=re.S | re.I)
-    s = re.sub(r'<!--.*?-->|<[a-zA-Z/!][^>]*>', ' ', s, flags=re.S)
+    s = without_tags(s)
     s = unicodedata.normalize('NFC', html.unescape(s)).translate(INVISIBLE)
     return ' '.join(s.split())
 
@@ -35,7 +62,7 @@ def pesos(s):
     m = re.fullmatch(r'(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?', s)
     if not m:
         m = re.fullmatch(r'(-?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?', s)
-    if not m:
+    if not m or len(m[2]) > 16:
         return None
     value = int(re.sub(r'\D', '', m[2]))
     if m[3] and int(m[3].ljust(2, '0')) >= 50:

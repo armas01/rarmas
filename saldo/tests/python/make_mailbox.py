@@ -44,4 +44,11 @@ def make():
         messages.append(mail(sender, subject, body, when=when, id=f'a1{i:06x}'))
     messages.append(mail('mensajeria@santander.cl', 'Comprobante Transferencia de fondos', 'Monto transferido $ 9.999.999', when=D(20), id='f0000001',
                          auth='mx.google.com; dmarc=fail header.from=santander.cl'))
-    return json.dumps({'rut': RUT, 'messages': messages, 'files': files}, ensure_ascii=False)
+    # A second Tenpo card, and a purchase that does not say which of the two paid.
+    old = L.TENPO_CARD.replace('1111', '3333').replace('2222', '4444')
+    for a, b in (('20/12/2026', '20/11/2026'), ('21/11/2026', '21/10/2026'), ('18/12/2026', '18/11/2026'), ('05/01/2027', '05/12/2026')):
+        old = old.replace(a, b)
+    extra = [mail('no-reply@tenpo.cl', 'Estado de cuenta-Tarjeta de Crédito', 'tu RUT (sin dígito verificador)', when=D(21, 11), id='e0000001', files=['estado.pdf']),
+             mail('no-reply@tenpo.cl', 'Comprobante de compra con tu tarjeta de crédito', 'Monto transacción: $10.000 Comercio: PANADERIA Cuotas: 1 Fecha: 27-12-2026', when=D(27), id='e0000002')]
+    files['e0000001'] = base64.urlsafe_b64encode(make_pdf(old, BODY, 'RC4-128')).decode()
+    return json.dumps({'extra': extra, 'rut': RUT, 'messages': messages, 'files': files}, ensure_ascii=False)

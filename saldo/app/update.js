@@ -160,7 +160,7 @@ export function openUpdate(app) {
       h(
         'p',
         { class: 'quiet', id: 'rutHelp' },
-        'Banks use it as the password of the PDFs. It stays in your encrypted vault, never in a copy.',
+        'Banks use it as the password of the PDFs. It stays in your encrypted vault and is left out of the private copy.',
       ),
       error,
       h(
@@ -203,7 +203,7 @@ export function openUpdate(app) {
             submit.disabled = false;
             if (good === false)
               error.textContent = 'That password did not open it. Your bank’s email says which one it is.';
-            else if (good) app.done();
+            else if (good && run.complete) app.done();
           },
         },
         input,

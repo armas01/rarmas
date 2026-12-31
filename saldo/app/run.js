@@ -43,7 +43,17 @@ export function createRun({
   let missing = 0;
   let asked = false;
 
-  const run = { steps, notes: [], book: null, running: false, cancelled: false, go, unlock, cancel };
+  const run = {
+    steps,
+    notes: [],
+    book: null,
+    running: false,
+    cancelled: false,
+    complete: false,
+    go,
+    unlock,
+    cancel,
+  };
   const show = (i, over) => (Object.assign(steps[i], over), changed(run));
   const alive = () => {
     if (run.cancelled) throw Error('cancelled');
@@ -175,7 +185,7 @@ export function createRun({
 
   async function match() {
     const { accounts, joined, review, questions } = run.book;
-    const unsure = review.filter((r) => r.why !== 'sum').length + questions.length;
+    const unsure = review.filter((r) => r.why === 'which').length + questions.length;
     const parts = [count(accounts.length, 'account')];
     if (joined) parts.push(`${joined} joined`);
     if (unsure) parts.push(`${unsure} to review`);
@@ -183,11 +193,12 @@ export function createRun({
   }
 
   async function check() {
-    const known = run.book.accounts.filter((a) => a.basis && a.basis !== 'none').length;
+    const known = run.book.accounts.filter((a) => a.basis && a.basis !== 'none');
+    const unchecked = known.filter((a) => a.checked === null).length;
     const wrong = run.book.review.filter((r) => r.why === 'sum').length;
     show(5, {
       state: wrong ? 'notes' : 'done',
-      text: `${count(known, 'balance')}${wrong ? `, ${wrong} to review` : ''}`,
+      text: `${count(known.length, 'balance')}${unchecked ? `, ${unchecked} could not be checked` : ''}${wrong ? `, ${wrong} to review` : ''}`,
     });
   }
 
@@ -222,11 +233,23 @@ export function createRun({
         await work[next]();
         alive();
       }
+      run.complete = true;
       return true;
     } catch (error) {
       if (run.cancelled) return false;
       if (error.reconnect) token = '';
-      show(token || started ? next : 0, {
+      if (error.restart) {
+        // Python lost what it had read. The emails are read again, in a new one.
+        started = false;
+        next = 1;
+        ids = null;
+        forged = missing = 0;
+        seen.clear();
+        files.clear();
+        run.notes = [];
+        for (const s of steps.slice(1)) Object.assign(s, { state: 'waiting', text: '' });
+      }
+      show(error.restart ? 0 : token || started ? next : 0, {
         state: 'failed',
         error: error.message || 'Something went wrong. Try again.',
       });
@@ -237,7 +260,7 @@ export function createRun({
     }
   }
 
-  /** A password typed in for one statement. Works out everything again and saves. */
+  /** A password typed in for one statement. Once the update is complete, it works everything out again and saves. */
   async function unlock(ref, password) {
     const file = files.get(ref);
     if (run.running || !file) return false;
@@ -249,10 +272,11 @@ export function createRun({
       note(file, state === 'opened' ? '' : 'Opened, but this kind of statement is not read yet.');
       const all = [...files.values()];
       show(2, {
-        state: run.notes.length ? 'notes' : 'done',
         text: `${all.filter((f) => f.state === 'opened').length} of ${all.length} opened`,
+        ...(run.complete && { state: run.notes.length ? 'notes' : 'done' }),
       });
-      for (const step of [read, match, check, store]) await step();
+      // Halfway there are statements still to read: saving now would leave them out for good.
+      if (run.complete) for (const step of [read, match, check, store]) await step();
       return true;
     } finally {
       run.running = false;

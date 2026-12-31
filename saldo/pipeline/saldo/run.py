@@ -13,7 +13,7 @@ from .text import clean, to_date
 
 VERSION = 1  # raise it when reading improves: the next update then starts over
 FIRST_DAYS, OVERLAP = 183, 7
-SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso facturacion'.split()
+SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso informacion información facturacion facturación'.split()
 STATEMENT = r'cartola|estado de cuenta|cuenta corriente persona|tarjetas? (?:de )?credito nacional|informacion cmr'
 
 
@@ -30,13 +30,21 @@ class Run:
         self.movements = {m['key']: unpack_movement(m) for m in facts.get('movements', [])}
         self.statements = {s['ref']: unpack_statement(s) for s in facts.get('statements', [])}
         self.pending = dict(facts.get('pending', {}))
+        self.searched = False
         self.files, self.alerts, self.read_with = {}, {}, rut
 
     def query(self):
+        self.searched = True
         since = to_date(min(self.last, self.today) - OVERLAP if self.last else self.today - FIRST_DAYS)
         senders = ' '.join(f'from:{d}' for d in DOMAINS)
         return (f'after:{since:%Y/%m/%d} -in:spam -in:trash {{{senders}}} {{{" ".join("subject:" + s for s in SUBJECTS)}}} '
                 '-from:comunicaciones.santander.cl -from:comercial.bancochile.cl -from:r.mercadopago.cl')
+
+    def read(self, m):
+        try:
+            return read_alert(m, self.rut)
+        except (ValueError, IndexError, TypeError, AttributeError):
+            return []  # one odd email must not stop the others
 
     def message(self, raw):
         m = parse_message(json.loads(raw))
@@ -44,7 +52,7 @@ class Run:
             return json.dumps({'is': 'other', 'files': []})
         if not m.genuine:
             return json.dumps({'is': 'forged', 'bank': m.bank, 'files': []})
-        made = read_alert(m, self.rut)
+        made = self.read(m)
         if made:
             self.alerts[m.id] = m
         for x in made:
@@ -66,6 +74,8 @@ class Run:
         try:
             lines = read_lines(data, typed or ('' if needs_rut else password(about['rule'], self.rut)))
         except Locked:
+            if ref in self.statements:  # opened before with a password typed in
+                return json.dumps({'state': 'opened', 'bank': about['bank']})
             self.pending[ref] = about
             return json.dumps({'state': 'rut' if needs_rut else 'locked', 'bank': about['bank']})
         except Unreadable:
@@ -83,10 +93,10 @@ class Run:
         self.links = {**self.links, **json.loads(links)}
         if self.rut != self.read_with:  # the RUT tells which transfers are between your own accounts
             for m in self.alerts.values():
-                self.movements.update({x.key: x for x in read_alert(m, self.rut)})
+                self.movements.update({x.key: x for x in self.read(m)})
             self.read_with = self.rut
         movements, statements = [self.movements[k] for k in sorted(self.movements)], [self.statements[k] for k in sorted(self.statements)]
         book = build(movements, statements, self.links)
-        return json.dumps({'version': VERSION, 'read': self.today, 'links': self.links, 'knew_rut': bool(self.rut) and (self.knew_rut or self.last is None), **book, 'waiting': sorted(self.pending),
+        return json.dumps({'version': VERSION, 'read': self.today, 'links': self.links, 'knew_rut': (bool(self.rut) and (self.knew_rut or self.last is None)) if self.searched else self.knew_rut, **book, 'waiting': sorted(self.pending),
                            'facts': {'movements': [pack(m) for m in movements], 'statements': [pack(s) for s in statements], 'pending': self.pending}},
                           ensure_ascii=False, sort_keys=True)
