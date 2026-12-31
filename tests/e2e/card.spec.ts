@@ -394,7 +394,10 @@ async function startSite() {
     slowPage: 0, // ms before the card page is answered
     deployed: false, // every script and stylesheet gets a new name, as a new build would
     broken: null as RegExp | null, // files that fail
+    slow: null as RegExp | null, // files that take their time
+    portal: null as 'page' | 'redirect' | null, // a wifi login stands in the way
     asked: [] as string[],
+    pass: {} as Record<string, string>, // scripts served whatever else is going on
     stop: () => {},
   };
   const types: Record<string, string> = {
@@ -410,14 +413,22 @@ async function startSite() {
     site.asked.push(pathname);
     const send = (status: number, body: string | Buffer, type = 'text/plain') =>
       res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
+    if (site.pass[pathname]) return send(200, site.pass[pathname], types.js);
     if (site.status) return send(site.status, 'broken');
     if (site.broken?.test(pathname)) return send(503, 'broken');
+    const login = '<!DOCTYPE html><title>Wifi</title><h1>Log in to the wifi</h1>';
+    // "localhost" is the same server as 127.0.0.1, but another origin: a portal's own host.
+    if (site.portal === 'redirect' && req.headers.host!.startsWith('127.'))
+      return res.writeHead(302, { location: `${site.origin.replace('127.0.0.1', 'localhost')}/login` }).end();
+    if (site.portal) return send(200, login, types.html);
+    if (pathname === '/card') return res.writeHead(301, { location: '/card/' }).end(); // as GitHub Pages does
     const file = pathname.endsWith('/') ? `${pathname}index.html` : pathname.replace(/v2(\.(js|css))$/, '$1');
     const ext = file.split('.').pop()!;
     try {
       let body: string | Buffer = await readFile(`dist${file}`);
       if (site.deployed && ['html', 'js', 'css'].includes(ext))
         body = body.toString().replace(/(\.[\w-]{8})\.(js|css)(?=["'`)])/g, '$1v2.$2');
+      if (site.slow?.test(pathname)) await new Promise((done) => setTimeout(done, 1500));
       if (site.slowPage && ext === 'html') await new Promise((done) => setTimeout(done, site.slowPage));
       send(200, body, types[ext]);
     } catch {
@@ -498,15 +509,50 @@ test.describe('at an event, with the service worker', () => {
       site.status = status;
       await page.reload();
       const vcf = await page.evaluate(() => fetch('/rodo-armas.vcf').then((r) => r.text()));
-      if (status === 503) {
-        await expect(page.locator('.name')).toHaveText('Rodo Armas');
-        expect(vcf).toContain('BEGIN:VCARD');
-      }
+      await expect(page.locator('.name')).toHaveText('Rodo Armas');
+      expect(vcf).toContain('BEGIN:VCARD');
       await loseSignal(page);
       await sharingAndQrWork(page);
       const saved = await page.evaluate(() => fetch('/rodo-armas.vcf').then((r) => r.text()));
       expect(saved).toContain('BEGIN:VCARD');
     });
+
+  for (const portal of ['page', 'redirect'] as const)
+    test(`a wifi login ${portal} does not take the place of the saved card`, async ({ page }) => {
+      const before = await cacheList(page);
+      site.portal = portal;
+      await page.reload();
+      await expect(page.locator('.name')).toHaveText('Rodo Armas');
+      await expect(page.locator('[data-share-open]')).toBeVisible();
+      const contact = () => page.evaluate(() => fetch('/rodo-armas.vcf').then((r) => r.text()));
+      expect(await contact()).toContain('BEGIN:VCARD');
+      await page.waitForTimeout(1000);
+      expect(await cacheList(page)).toBe(before);
+      expect(await cachedPage(page)).not.toContain('Log in to the wifi');
+      await loseSignal(page);
+      await sharingAndQrWork(page);
+      expect(await contact()).toContain('BEGIN:VCARD');
+    });
+
+  test('versions that arrive on top of each other are saved in turn', async ({ page }) => {
+    site.deployed = true;
+    site.slow = /card-owner\..*v2\.js$/;
+    site.asked = [];
+    await page.reload();
+    await expect.poll(() => site.asked.some((p) => site.slow!.test(p))).toBe(true);
+    site.deployed = false; // rolled back before the first one was saved
+    await page.reload();
+    // Both saves are over once the server has been left alone for a while.
+    let asked;
+    do {
+      asked = site.asked.length;
+      await page.waitForTimeout(2500);
+    } while (site.asked.length > asked);
+    expect(await cachedPage(page)).not.toContain('v2.js');
+    expect(await cacheList(page)).not.toContain('v2.');
+    await loseSignal(page);
+    await sharingAndQrWork(page);
+  });
 
   test('on a weak signal the saved card answers after a few seconds', async ({ page }) => {
     site.slowPage = 20_000;
@@ -555,4 +601,63 @@ test('a visitor saves the card for offline without downloading the owner code', 
   } finally {
     site.stop();
   }
+});
+
+test.describe('the service worker, before any saved card', () => {
+  let site: Awaited<ReturnType<typeof startSite>>;
+  test.beforeEach(async () => {
+    site = await startSite();
+  });
+  test.afterEach(() => site.stop());
+
+  const register = (page: Page) =>
+    page.evaluate(() => navigator.serviceWorker.register('/card/sw.js', { scope: '/card/' }).then(() => {}));
+  const workers = (page: Page) =>
+    page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/card/');
+      return [reg?.installing, reg?.waiting, reg?.active].filter(Boolean).length;
+    });
+
+  test('a wifi login page met while installing is not saved', async ({ page }) => {
+    await page.goto(`${site.origin}/card/`);
+    await page.waitForLoadState('networkidle');
+    // The worker's own script gets through; everything it then asks for meets the portal.
+    const script = await (await page.request.get(`${site.origin}/card/sw.js`)).text();
+    site.portal = 'page';
+    site.pass = { '/card/sw.js': script };
+    await register(page);
+    await expect.poll(() => workers(page)).toBe(0);
+    expect(await cacheList(page)).toBe('');
+  });
+
+  test('redirects inside the site still work', async ({ page }) => {
+    await page.goto(`${site.origin}/card/`);
+    await register(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.goto(`${site.origin}/card?met=BCG`);
+    await expect(page.locator('.name')).toHaveText('Rodo Armas');
+    await page.goto(`${site.origin}/card/`);
+    await page.evaluate(() => localStorage.setItem('lang', 'es'));
+    await page.reload();
+    await expect(page).toHaveURL(`${site.origin}/es/card/`);
+  });
+
+  test('upgrading from card-v5 keeps the owner tools for offline', async ({ page }) => {
+    await page.goto(`${site.origin}/card/`);
+    await page.waitForLoadState('networkidle');
+    // What the old worker left on a device where the tools had been used.
+    await page.evaluate(async () => {
+      const old = await caches.open('card-v5:/card/');
+      await old.put('/_astro/card-owner.0ldHash1.js', new Response('old'));
+    });
+    await register(page);
+    await expect.poll(() => cacheList(page)).toMatch(/\/_astro\/card-owner\./);
+    await expect.poll(() => page.evaluate(() => caches.has('card-v5:/card/'))).toBe(false);
+    await page.evaluate(() => localStorage.setItem('card:owner:2', '1'));
+    site.stop();
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.locator('[data-share-open]').click();
+    await expect(page.locator('[data-share-sheet]')).toBeVisible();
+  });
 });
