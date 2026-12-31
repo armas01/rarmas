@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { items, filterItems, progress, ui, GROUPS } from '../../src/content/ai-designing';
+import { projectId, projectUrlOk, createSaver } from '../../src/scripts/ai-designing/checklist';
 
 const demos = items.filter((i) => i.demo);
 
@@ -76,5 +77,58 @@ describe('progress', () => {
   });
   it('treats unmarked entries as to do', () => {
     expect(progress(list, {})).toEqual({ done: 0, total: 4 });
+  });
+});
+
+describe('project fields', () => {
+  it('makes a database-safe id from the name', () => {
+    expect(projectId('Mi Página Ñandú 2!')).toBe('mi-pagina-nandu-2');
+    expect(projectId('  --  ')).toBe('');
+    expect(projectId('a'.repeat(39) + ' b')).toBe('a'.repeat(39));
+  });
+  it('accepts only https links or paths on this site', () => {
+    for (const ok of ['https://rarmas.cl', '/', '/ai-designing/']) expect(projectUrlOk(ok), ok).toBe(true);
+    for (const bad of ['http://x.cl', 'javascript:alert(1)', '//evil.cl', '/a b', 'https://a b', '/A'])
+      expect(projectUrlOk(bad), bad).toBe(false);
+  });
+});
+
+describe('createSaver', () => {
+  const tick = () => new Promise((r) => setTimeout(r));
+  it('sends one write at a time and finishes on the latest value', async () => {
+    const sent: string[] = [];
+    let answer!: (ok: boolean) => void;
+    const saver = createSaver('a', (v) => {
+      sent.push(v);
+      return new Promise<boolean>((r) => (answer = r));
+    });
+    const results: string[] = [];
+    saver.set('b', (r) => results.push(r));
+    saver.set('c', (r) => results.push(r));
+    saver.set('d', (r) => results.push(r));
+    expect(sent).toEqual(['b']);
+    answer(false);
+    await tick();
+    expect(saver.value).toBe('d');
+    expect(sent).toEqual(['b', 'd']);
+    answer(true);
+    await tick();
+    expect(results).toEqual(['saved']);
+    expect(saver.busy).toBe(false);
+  });
+  it('goes back to the last confirmed value when the latest write fails', async () => {
+    const saver = createSaver('a', () => Promise.resolve(false));
+    const results: string[] = [];
+    saver.set('b', (r) => results.push(r));
+    await tick();
+    expect(saver.value).toBe('a');
+    expect(results).toEqual(['failed']);
+  });
+  it('treats a thrown request as a failure', async () => {
+    const saver = createSaver('a', () => Promise.reject(new Error('offline')));
+    saver.set('b', () => {});
+    await tick();
+    expect(saver.value).toBe('a');
+    expect(saver.busy).toBe(false);
   });
 });

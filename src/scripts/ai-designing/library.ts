@@ -45,7 +45,13 @@ export function progress(
   return { done, total };
 }
 
-export function initLibrary(root: HTMLElement, win: Window = window): () => void {
+export interface Library {
+  /** A further filter on top of search and group (the owner's "Only pending"), or null for none. */
+  only(keep: ((id: string) => boolean) | null): void;
+  destroy(): void;
+}
+
+export function initLibrary(root: HTMLElement, win: Window = window): Library {
   const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
   const locale: Locale = root.dataset.locale === 'es' ? 'es' : 'en';
   const input = $<HTMLInputElement>('input[type="search"]');
@@ -67,9 +73,10 @@ export function initLibrary(root: HTMLElement, win: Window = window): () => void
     };
   });
   let group: string | null = null;
+  let keep: ((id: string) => boolean) | null = null;
 
   const apply = () => {
-    const matches = filterItems(items, input.value, null, locale);
+    const matches = filterItems(items, input.value, null, locale).filter((i) => !keep || keep(i.id));
     const shown = new Set(group ? matches.filter((i) => i.group === group) : matches);
     for (const i of items) i.el.hidden = !shown.has(i);
     for (const s of sections) s.hidden = !items.some((i) => i.group === s.dataset.section && !i.el.hidden);
@@ -142,11 +149,17 @@ export function initLibrary(root: HTMLElement, win: Window = window): () => void
   apply();
   input.addEventListener('input', change);
   root.addEventListener('click', onClick);
-  return () => {
-    win.clearTimeout(pending);
-    stuck.disconnect();
-    input.removeEventListener('input', change);
-    root.removeEventListener('click', onClick);
+  return {
+    only(next) {
+      keep = next;
+      apply();
+    },
+    destroy() {
+      win.clearTimeout(pending);
+      stuck.disconnect();
+      input.removeEventListener('input', change);
+      root.removeEventListener('click', onClick);
+    },
   };
 }
 

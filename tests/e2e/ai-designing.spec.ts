@@ -1,6 +1,8 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import items from '../../src/content/ai-designing.json' with { type: 'json' };
+import cfg from '../../src/data/privado.json' with { type: 'json' };
+import { asOwner, reply } from './helpers/owner';
 
 const visible = (page: Page) => page.locator('[data-item]:visible');
 
@@ -357,4 +359,316 @@ test.describe('without javascript', () => {
       await expect(page.getByRole('searchbox')).toBeHidden();
     }
   });
+});
+
+test.describe('owner checklist', () => {
+  type Check = { proyecto: string; item: string; estado: string; nota: string };
+  type Project = { id: string; nombre: string; url: string | null };
+
+  /** A pretend database. `gate` can hold or fail writes. */
+  async function database(page: Page, seed: { checks?: Check[]; projects?: Project[] } = {}) {
+    const db = {
+      projects: seed.projects ?? [
+        { id: 'zeta', nombre: 'Zeta', url: null },
+        { id: 'rarmas', nombre: 'rarmas.cl', url: 'https://rarmas.cl' },
+        { id: 'alfa', nombre: 'Alfa', url: null },
+      ],
+      checks: seed.checks ?? [
+        { proyecto: 'rarmas', item: 'unit-tests', estado: 'done', nota: '' },
+        { proyecto: 'rarmas', item: 'fake-payment', estado: 'na', nota: '' },
+        { proyecto: 'alfa', item: 'ci-cd', estado: 'done', nota: '' },
+      ],
+      writes: [] as Check[],
+      added: [] as Project[],
+      requests: 0,
+      gate: undefined as undefined | ((write: Check, n: number) => Promise<number | void>),
+      failReads: false,
+    };
+    await asOwner(page);
+    await page.route(`${cfg.url}/rest/v1/sitio_proyectos*`, async (route) => {
+      db.requests++;
+      if (route.request().method() === 'POST') {
+        const row = route.request().postDataJSON() as Project;
+        db.added.push(row);
+        db.projects.push(row);
+        return reply(route, [], 201);
+      }
+      return db.failReads ? reply(route, { message: 'fault' }, 500) : reply(route, db.projects);
+    });
+    await page.route(`${cfg.url}/rest/v1/sitio_checks*`, async (route) => {
+      db.requests++;
+      const request = route.request();
+      if (request.method() === 'POST') {
+        const row = request.postDataJSON() as Check;
+        db.writes.push(row);
+        const status = await db.gate?.(row, db.writes.length);
+        if (status) return reply(route, { message: 'fault' }, status);
+        db.checks = db.checks.filter((c) => c.proyecto !== row.proyecto || c.item !== row.item);
+        db.checks.push(row);
+        return reply(route, [], 201);
+      }
+      const project = new URL(request.url()).searchParams.get('proyecto')!.slice(3);
+      return reply(
+        route,
+        db.checks.filter((c) => c.proyecto === project),
+      );
+    });
+    return db;
+  }
+
+  const panel = (page: Page) => page.locator('[data-ck-panel]');
+  const done = (page: Page) => page.locator('[data-ck-progress]');
+  const entry = (page: Page, id: string) => page.locator(`[data-item="${id}"]`);
+  const radio = (page: Page, id: string, name: string) => entry(page, id).getByRole('radio', { name });
+  const say = (page: Page) => page.locator('[data-ck-say]');
+  const ready = async (page: Page, path = '/ai-designing/') => {
+    await page.goto(path);
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+  };
+  const hold = () => {
+    let release!: (status?: number) => void;
+    const held = new Promise<number | void>((r) => (release = r));
+    return { held, release };
+  };
+
+  test('a visitor requests neither the code nor the data', async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    const database: string[] = [];
+    page.on('request', (r) => r.url().startsWith(cfg.url) && database.push(r.url()));
+    page.on('response', (r) => {
+      if (r.url().endsWith('.js')) scripts.push(r.text());
+    });
+    await page.goto('/ai-designing/', { waitUntil: 'networkidle' });
+    expect((await Promise.all(scripts)).join('\n')).not.toMatch(/sitio_checks|sitio_proyectos/);
+    expect(database).toEqual([]);
+    await expect(page.locator('.ck')).toHaveCount(0);
+  });
+
+  test('shows the projects, rarmas first, and progress that ignores not applicable', async ({ page }) => {
+    await database(page);
+    await ready(page, '/es/ai-designing/');
+    await expect(page.getByLabel('Project', { exact: true }).locator('option')).toHaveText(['rarmas.cl', 'Alfa', 'Zeta']);
+    await expect(done(page)).toHaveText('1 of 65 done');
+    await expect(page.locator('[data-ck-group="hacks"]')).toContainText('0 of 13');
+    await expect(page.locator('[data-ck-group="must"]')).toContainText('1 of 40');
+    await expect(radio(page, 'unit-tests', 'Done')).toBeChecked();
+    await expect(radio(page, 'ci-cd', 'To do')).toBeChecked();
+    await expect(page.locator('.ck')).toHaveCount(66);
+    await expect(page.locator('[data-section="principles"] .ck')).toHaveCount(0);
+  });
+
+  test('shows a skeleton with disabled controls while loading', async ({ page }) => {
+    await database(page);
+    const { held, release } = hold();
+    await page.route(`${cfg.url}/rest/v1/sitio_checks*`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/ai-designing/');
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(radio(page, 'unit-tests', 'Done')).toBeDisabled();
+    release();
+    await expect(radio(page, 'unit-tests', 'Done')).toBeEnabled();
+    await expect(panel(page)).not.toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('marks an entry Done at once, then saves it', async ({ page }) => {
+    const db = await database(page);
+    const { held, release } = hold();
+    db.gate = () => held;
+    await ready(page);
+    await radio(page, 'ci-cd', 'Done').check();
+    await expect(done(page)).toHaveText('2 of 65 done');
+    await expect(entry(page, 'ci-cd').locator('.ck')).toHaveAttribute('data-estado', 'done');
+    release();
+    await expect(say(page)).toHaveText('Saved');
+    expect(db.writes).toMatchObject([{ proyecto: 'rarmas', item: 'ci-cd', estado: 'done', nota: '' }]);
+  });
+
+  test('reverts the mark and says so when saving fails', async ({ page }) => {
+    const db = await database(page);
+    db.gate = async () => 500;
+    await ready(page);
+    await radio(page, 'ci-cd', 'Done').check();
+    await expect(say(page)).toContainText('Not saved');
+    await expect(radio(page, 'ci-cd', 'To do')).toBeChecked();
+    await expect(done(page)).toHaveText('1 of 65 done');
+  });
+
+  for (const [name, first] of [
+    ['succeeds', undefined],
+    ['fails', 500],
+  ] as const)
+    test(`two quick changes end in the last one when the first ${name}`, async ({ page }) => {
+      const db = await database(page);
+      const { held, release } = hold();
+      db.gate = async (_, n) => (n === 1 ? held : undefined);
+      await ready(page);
+      await radio(page, 'ci-cd', 'Done').check();
+      await radio(page, 'ci-cd', 'N/A').check();
+      // The second write waits for the first, so the database cannot apply them backwards.
+      await page.waitForTimeout(300);
+      expect(db.writes).toHaveLength(1);
+      release(first);
+      await expect.poll(() => db.writes.map((w) => w.estado)).toEqual(['done', 'na']);
+      await expect(say(page)).toHaveText('Saved');
+      await expect(radio(page, 'ci-cd', 'N/A')).toBeChecked();
+      expect(db.checks.find((c) => c.item === 'ci-cd' && c.proyecto === 'rarmas')?.estado).toBe('na');
+    });
+
+  test('a note containing HTML shows as text', async ({ page }) => {
+    const nota = '<img src=x onerror="window.hacked=1">';
+    const db = await database(page, {
+      projects: [{ id: 'rarmas', nombre: '<b>rarmas</b>', url: null }],
+      checks: [{ proyecto: 'rarmas', item: 'ci-cd', estado: 'todo', nota }],
+    });
+    await ready(page);
+    await expect(page.getByLabel('Project', { exact: true }).locator('option')).toHaveText(['<b>rarmas</b>']);
+    await expect(entry(page, 'ci-cd').locator('.ck-note')).toHaveText(nota);
+    await expect(page.locator('[data-library] img, [data-library] b:has-text("rarmas")')).toHaveCount(0);
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Edit note' }).click();
+    const box = entry(page, 'ci-cd').getByRole('textbox', { name: 'Note' });
+    await expect(box).toHaveValue(nota);
+    await expect(box).toBeFocused();
+    await box.fill('line <i>two</i>');
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Save note' }).click();
+    await expect(entry(page, 'ci-cd').locator('.ck-note')).toHaveText('line <i>two</i>');
+    expect(db.writes.at(-1)).toMatchObject({ estado: 'todo', nota: 'line <i>two</i>' });
+    expect(await page.evaluate(() => 'hacked' in window)).toBe(false);
+  });
+
+  test('keeps the typed note when saving it fails', async ({ page }) => {
+    const db = await database(page);
+    db.gate = async () => 500;
+    await ready(page);
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Add note' }).click();
+    const box = entry(page, 'ci-cd').getByRole('textbox', { name: 'Note' });
+    await expect(box).toHaveAttribute('maxlength', '500');
+    await box.fill('do not lose me');
+    await entry(page, 'ci-cd').getByRole('button', { name: 'Save note' }).click();
+    await expect(say(page)).toContainText('Not saved');
+    await expect(box).toBeVisible();
+    await expect(box).toHaveValue('do not lose me');
+    await expect(entry(page, 'ci-cd').locator('.ck-note')).toBeHidden();
+  });
+
+  test('adds a project, with inline validation', async ({ page }) => {
+    const db = await database(page);
+    await ready(page);
+    await page.getByRole('button', { name: 'Add project' }).click();
+    const name = page.getByRole('textbox', { name: 'Name' });
+    const link = page.getByRole('textbox', { name: 'Link (optional)' });
+    const add = page.getByRole('button', { name: 'Add', exact: true });
+    const error = page.locator('[data-ck-form-error]');
+    await expect(name).toBeFocused();
+    await add.click();
+    await expect(error).toHaveText('Give the project a name.');
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await name.fill('Alfa');
+    await add.click();
+    await expect(error).toHaveText('A project with that name already exists.');
+    await name.fill('Mi Página Ñandú');
+    await link.fill('javascript:alert(1)');
+    await add.click();
+    await expect(error).toContainText('https://');
+    await expect(link).toHaveAttribute('aria-invalid', 'true');
+    expect(db.added).toEqual([]);
+    await link.fill('https://example.test/x');
+    await add.click();
+    await expect(say(page)).toHaveText('Project added');
+    expect(db.added).toEqual([
+      { id: 'mi-pagina-nandu', nombre: 'Mi Página Ñandú', url: 'https://example.test/x' },
+    ]);
+    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('mi-pagina-nandu');
+    await expect(done(page)).toHaveText('0 of 66 done');
+    await expect(name).toBeHidden();
+  });
+
+  test('switches project and remembers it on this device', async ({ page }) => {
+    await database(page);
+    await ready(page);
+    await page.getByLabel('Project', { exact: true }).selectOption('alfa');
+    await expect(radio(page, 'ci-cd', 'Done')).toBeChecked();
+    await expect(radio(page, 'unit-tests', 'To do')).toBeChecked();
+    await expect(done(page)).toHaveText('1 of 66 done');
+    await page.reload();
+    await expect(page.getByLabel('Project', { exact: true })).toHaveValue('alfa');
+  });
+
+  test('"Only pending" hides what is done or not applicable, and Clear resets it', async ({ page }) => {
+    await database(page);
+    await ready(page);
+    const only = page.getByRole('button', { name: 'Only pending' });
+    await only.click();
+    await expect(only).toHaveAttribute('aria-pressed', 'true');
+    await expect(visible(page)).toHaveCount(64);
+    await expect(page.locator('[data-count]')).toHaveText('64 of 102 entries');
+    await expect(entry(page, 'unit-tests')).toBeHidden();
+    // What was just marked stays under the finger until the filter is applied again.
+    await radio(page, 'ci-cd', 'Done').check();
+    await expect(entry(page, 'ci-cd')).toBeVisible();
+    await page.getByRole('searchbox').fill('zzzzqq');
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await expect(only).toHaveAttribute('aria-pressed', 'false');
+    await expect(visible(page)).toHaveCount(102);
+  });
+
+  test('says when it cannot load, and retries', async ({ page }) => {
+    const db = await database(page);
+    db.failReads = true;
+    await page.goto('/ai-designing/');
+    await expect(panel(page)).toHaveAttribute('data-state', 'error');
+    await expect(panel(page)).toContainText("Couldn't load your checklist.");
+    await expect(page.locator('.ck:visible')).toHaveCount(0);
+    db.failReads = false;
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel(page)).toHaveAttribute('data-state', 'ready');
+  });
+
+  test('everything private leaves the page on sign-out', async ({ page, context }) => {
+    await database(page);
+    await ready(page);
+    await page.getByRole('button', { name: 'Only pending' }).click();
+    // Offline there is no reload to hide behind.
+    await context.setOffline(true);
+    await page.locator('[data-owner-bar]').getByRole('button', { name: 'Sign out' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator('.ck, .ck-pending, [data-ck-say]')).toHaveCount(0);
+    await expect(page.locator('[data-checklist]')).toBeEmpty();
+    await expect(visible(page)).toHaveCount(102);
+    expect(await page.content()).not.toContain('Zeta');
+  });
+
+  for (const [width, height] of [
+    [1360, 850],
+    [320, 568],
+  ])
+    test(`owner view is accessible, fits and has 44 px targets at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await database(page, {
+        checks: [{ proyecto: 'rarmas', item: 'ci-cd', estado: 'done', nota: 'GitHub Actions' }],
+      });
+      await ready(page);
+      await page.getByRole('button', { name: 'Add project' }).click();
+      await entry(page, 'ci-cd').getByRole('button', { name: 'Edit note' }).click();
+      await page.waitForTimeout(800);
+      const small = await page
+        .locator(
+          '.ck-panel :is(button, select, input):visible, .ck :is(button, textarea, .ck-choice):visible, .ck-pending',
+        )
+        .evaluateAll((els) =>
+          els
+            .map((el) => ({ el, r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.height < 43.5 || r.width < 43.5)
+            .map(({ el, r }) => `${el.className || el.tagName} ${r.width}x${r.height}`),
+        );
+      expect(small).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const { violations } = await new AxeBuilder({ page })
+        // The navbar's logo link loses its name under 400 px, on every page (Navbar.astro).
+        .exclude('.nav-brand')
+        .analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
+    });
 });

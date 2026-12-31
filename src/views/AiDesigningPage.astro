@@ -96,10 +96,24 @@ const all = t.countAll.replace('{total}', String(items.length));
 
 <script>
   import { initLibrary, loadDemos } from '../scripts/ai-designing/library';
+  import { onOwner, onVerdict } from '../scripts/owner/session';
   const root = document.querySelector<HTMLElement>('[data-library]');
   if (root) {
-    initLibrary(root);
+    const library = initLibrary(root);
     loadDemos(root);
+    // The checklist's code arrives only for the owner, and leaves with them.
+    let denied = false;
+    let unmount: (() => void) | undefined;
+    onVerdict((verdict) => {
+      denied = verdict === 'denied';
+      if (!denied) return;
+      unmount?.();
+      unmount = undefined;
+    });
+    onOwner(async (sb) => {
+      const { mountChecklist } = await import('../scripts/ai-designing/checklist');
+      if (!denied) unmount ??= mountChecklist(root, sb, library);
+    });
   }
 </script>
 
