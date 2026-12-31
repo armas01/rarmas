@@ -26,7 +26,7 @@
         "href": "#strategy"
       },
       {
-        "label": "AI agents",
+        "label": "Agentic AI",
         "href": "#agents"
       },
       {
@@ -154,7 +154,7 @@
       "eyebrow": "From answers to action",
       "title": "Good machines know their job",
       "body": "I specialized in robotics before I built AI agents, and the lesson carries over: give it a clear job, the right tools, and someone who checks the work.",
-      "hint": "Guide the arm, tap to close the gripper",
+      "hint": "Guide the arm, press to close the gripper",
       "grip": "Close gripper",
       "release": "Open gripper"
     }
@@ -217,7 +217,7 @@
   "gallery": {
     "eyebrow": "Off the clock",
     "title": "Through my lens",
-    "body": "I always carry a camera. The photos are on their way; until then, the drawings hold their place.",
+    "body": "I always carry a camera. This is what I point it at.",
     "cta": {
       "label": "More on Instagram",
       "href": "https://www.instagram.com/rodo_armass/"
@@ -287,7 +287,6 @@
     "scrollNext": "Scroll to next section",
     "menu": "Menu",
     "readOnLinkedIn": "Read on LinkedIn",
-    "postsSoon": "New posts will appear here.",
     "mainNav": "Main",
     "viewNav": "View",
     "langSwitch": "Español",

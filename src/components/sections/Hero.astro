@@ -158,6 +158,25 @@ const spots = [
       opacity: 0;
     }
   }
+  /* Small phones: the buttons have to fit on the first screen. */
+  @media (max-height: 640px) and (max-width: 899px) {
+    .inner {
+      gap: var(--space-5);
+      padding-bottom: var(--space-5);
+    }
+    .copy {
+      gap: var(--space-4);
+    }
+    .copy h1 {
+      font-size: 2.125rem;
+    }
+    .copy .lede {
+      font-size: 1rem;
+    }
+    .stars {
+      height: 104px;
+    }
+  }
   @media (min-width: 900px) {
     .inner {
       grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);

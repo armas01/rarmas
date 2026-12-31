@@ -885,4 +885,11 @@ const { x: sx, y: sy } = SHOULDER;
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
+  /* Without the script there is nothing to press. */
+  :global(html:not(.js-motion)) .hint {
+    display: none;
+  }
+  :global(html:not(.js-motion)) .questions button {
+    pointer-events: none;
+  }
 </style>

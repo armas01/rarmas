@@ -141,7 +141,6 @@ export const ContentSchema = z.object({
     scrollNext: Text,
     menu: Text,
     readOnLinkedIn: Text,
-    postsSoon: Text,
     mainNav: Text,
     viewNav: Text,
     langSwitch: Text,

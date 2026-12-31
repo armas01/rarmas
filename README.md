@@ -118,3 +118,5 @@ For a single ordinary commit, leave out `-m 1`. This does not undo database migr
 `npm run sync:github` fetches only allowlisted public repositories, with a timeout, and keeps the checked-in seed on failure.
 
 `npm run sync:linkedin` reads the latest posts from LinkedIn's Posts API and saves only public display fields. It needs the repository secrets `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_PERSON_URN`, the variable `LINKEDIN_VERSION` (YYYYMM) and a LinkedIn app approved to read member posts. Without them the site uses `src/data/linkedin.json`; add a new post there (`id`, `canonicalUrl`, `publishedAt`, `text`, `draft: false`).
+
+A post with `"draft": true` in `src/data/linkedin.json` is not shown, and with no post to show the whole section goes. It comes back with the next one.

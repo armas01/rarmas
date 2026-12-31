@@ -3,17 +3,16 @@ import type { Scene } from '../../motion/visuals/backdrop';
 
 interface Props {
   id: string;
-  theme?: 'dark' | 'light';
   labelledby?: string;
   /** The light of the backdrop while this section is in view. Lets the backdrop through. */
   scene?: Scene;
   /** Former addresses that still have to land here. */
   aliases?: string[];
 }
-const { id, theme = 'dark', labelledby, scene, aliases = [] } = Astro.props;
+const { id, labelledby, scene, aliases = [] } = Astro.props;
 ---
 
-<section id={id} data-theme={theme} data-scene={scene} aria-labelledby={labelledby} class="section">
+<section id={id} data-scene={scene} aria-labelledby={labelledby} class="section">
   {aliases.map((alias) => (
     <span id={alias} class="alias" aria-hidden="true"></span>
   ))}

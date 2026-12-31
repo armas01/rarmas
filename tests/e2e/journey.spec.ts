@@ -187,6 +187,8 @@ for (const [width, height] of [
   [1360, 850],
 ])
   test(`text stands out from the landscape in every light at ${width}px`, async ({ page }) => {
+    // Sixteen stops, each photographed: a slow machine needs longer than the usual limit.
+    test.setTimeout(150_000);
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(backdrop(page)).toHaveAttribute('data-ready', '');

@@ -42,6 +42,12 @@ const labels = Array.from({ length: 16 }, () => ({
 
 <Section id="strategy" scene="violet" aliases={['work', 'photography']} labelledby="strategy-title">
   <div class="shell wide">
+    <div class="intro" data-motion="reveal-up">
+      <p class="eyebrow">{strategy.eyebrow}</p>
+      <h2 id="strategy-title">{strategy.title}</h2>
+      <p class="body">{strategy.body}</p>
+    </div>
+
     <div class="visual" data-motion="lens" role="group" aria-label={strategy.chartAlt}>
       <div class="scene" data-scene-art aria-hidden="true">
         <svg
@@ -142,10 +148,7 @@ const labels = Array.from({ length: 16 }, () => ({
       </div>
     </div>
 
-    <div class="text" data-motion="reveal-up">
-      <p class="eyebrow">{strategy.eyebrow}</p>
-      <h2 id="strategy-title">{strategy.title}</h2>
-      <p class="body">{strategy.body}</p>
+    <div class="pick" data-motion="reveal-up">
       <ol class="steps">
         {strategy.steps.map((s, i) => (
           <li>
@@ -168,12 +171,18 @@ const labels = Array.from({ length: 16 }, () => ({
     max-width: 1440px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(32px, 5vw, 80px);
-    align-items: center;
+    gap: var(--space-6) clamp(32px, 5vw, 80px);
   }
   @media (min-width: 900px) {
     .wide {
       grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+    }
+    .visual {
+      grid-area: 1 / 1 / 3 / 2;
+      align-self: center;
+    }
+    .intro {
+      align-self: end;
     }
   }
   .visual {
@@ -382,7 +391,7 @@ const labels = Array.from({ length: 16 }, () => ({
     cursor: pointer;
   }
 
-  .text {
+  .intro {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -404,14 +413,14 @@ const labels = Array.from({ length: 16 }, () => ({
     display: grid;
     gap: var(--space-2);
     width: 100%;
-    margin: var(--space-6) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
   .steps li {
     position: relative;
     padding: var(--space-3) var(--space-4);
-    border: 1px solid transparent;
+    border: 1px solid var(--line);
     border-radius: var(--radius-1);
     transition:
       background-color var(--dur-1) var(--ease-out),
@@ -463,5 +472,12 @@ const labels = Array.from({ length: 16 }, () => ({
     font-size: 0.875rem;
     font-weight: 600;
     color: hsl(265 85% 80%);
+  }
+  /* Without the script there is nothing to press. */
+  :global(html:not(.js-motion)) .hint {
+    display: none;
+  }
+  :global(html:not(.js-motion)) .steps button {
+    pointer-events: none;
   }
 </style>

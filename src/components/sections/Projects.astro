@@ -273,8 +273,9 @@ const picks = ['ski', 'tennis', 'hike'] as const;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
     }
-    /* One place at a time, at a size that can be seen; the drawing slides to the chosen one. */
-    .trail[data-ready] :global(.panorama > svg) {
+    /* One place at a time, at a size that can be seen; the drawing slides to the chosen one. It has
+       that size before its code arrives, or a jump to a later section would land short. */
+    :global(html.js-motion) .trail :global(.panorama > svg) {
       width: 300%;
       max-width: none;
       transition: transform 0.6s var(--ease-out);
@@ -448,6 +449,11 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     border: 1px dashed rgb(245 245 247 / 0.4);
     color: var(--muted);
     font-size: 0.8125rem;
+  }
+  /* A state, not something to press. */
+  .grid :global(.private) {
+    padding: 0;
+    border: 0;
   }
   .grid :global(.tags) {
     display: flex;

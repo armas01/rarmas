@@ -193,6 +193,12 @@ const layers = [0, 1, 2] as const;
       opacity: 0.3;
     }
   }
+  /* Short screens: the opening text reaches down to the ridge. */
+  @media (max-height: 640px) {
+    .backdrop[data-at='night'] .rider {
+      visibility: hidden;
+    }
+  }
   .rider svg {
     position: absolute;
     left: -17px;

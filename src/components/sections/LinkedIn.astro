@@ -19,20 +19,21 @@ try {
 const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
 ---
 
-<Section id="linkedin" scene="green" labelledby="linkedin-title">
-  <div class="shell">
-    <div class="head">
-      <div>
-        <p class="eyebrow">{linkedin.eyebrow}</p>
-        <h2 id="linkedin-title" class="li-title" data-motion="reveal-words">
-          {linkedin.title}
-        </h2>
+{/* With nothing to show, there is no section: it comes back with the next post. */}
+{latest && (
+  <Section id="linkedin" scene="green" labelledby="linkedin-title">
+    <div class="shell">
+      <div class="head">
+        <div>
+          <p class="eyebrow">{linkedin.eyebrow}</p>
+          <h2 id="linkedin-title" class="li-title" data-motion="reveal-words">
+            {linkedin.title}
+          </h2>
+        </div>
+        <Button href={site.links.linkedin} variant="ghost" external>
+          {linkedin.cta}
+        </Button>
       </div>
-      <Button href={site.links.linkedin} variant="ghost" external>
-        {linkedin.cta}
-      </Button>
-    </div>
-    {latest ? (
       <a class="post" href={latest.href} target="_blank" rel="noreferrer" data-motion="reveal-up">
         <p class="date">{latest.date}</p>
         <p class="text">{latest.title}</p>
@@ -40,13 +41,9 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
           {content.ui.readOnLinkedIn} <span aria-hidden="true">↗</span>
         </span>
       </a>
-    ) : (
-      <a class="post empty" href={site.links.linkedin} target="_blank" rel="noreferrer">
-        <p class="text">{content.ui.postsSoon}</p>
-      </a>
-    )}
-  </div>
-</Section>
+    </div>
+  </Section>
+)}
 
 <style>
   .head {

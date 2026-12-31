@@ -26,7 +26,7 @@
         "href": "#strategy"
       },
       {
-        "label": "Agentes IA",
+        "label": "IA agéntica",
         "href": "#agents"
       },
       {
@@ -152,9 +152,9 @@
     ],
     "act": {
       "eyebrow": "De la respuesta a la acción",
-      "title": "Una buena máquina conoce su trabajo",
+      "title": "Una buena máquina tiene clara su tarea",
       "body": "Me especialicé en robótica antes de construir agentes de IA, y la lección es la misma: dale una tarea clara, las herramientas correctas y alguien que revise el trabajo.",
-      "hint": "Guía el brazo y toca para cerrar la pinza",
+      "hint": "Guía el brazo y presiona para cerrar la pinza",
       "grip": "Cerrar pinza",
       "release": "Abrir pinza"
     }
@@ -162,7 +162,7 @@
   "path": {
     "eyebrow": "Trayectoria",
     "title": "El camino hasta ahora",
-    "body": "Andar en moto de aventura es planificar con clima incluido: eliges una ruta, llevas poco y cambias el plan cuando el camino no está de acuerdo. Una carrera también.",
+    "body": "Viajar en moto es planificar contando con el clima: eliges una ruta, llevas poco y cambias el plan cuando el camino dice otra cosa. Con la carrera pasa igual.",
     "hint": "Desliza para avanzar",
     "stops": [
       {
@@ -205,7 +205,7 @@
         "date": "2025 - Hoy",
         "title": "Strategy & Planning Analyst",
         "org": "Uber Eats",
-        "body": "Analyst desde julio de 2026, tras entrar como practicante en 2025."
+        "body": "Analista desde julio de 2026; entré como practicante en 2025."
       }
     ]
   },
@@ -217,7 +217,7 @@
   "gallery": {
     "eyebrow": "Tiempo libre",
     "title": "A través de mi lente",
-    "body": "Siempre llevo una cámara. Las fotos vienen en camino; mientras tanto, los dibujos guardan su lugar.",
+    "body": "Siempre ando con una cámara. Esto es a lo que apunto.",
     "cta": {
       "label": "Más en Instagram",
       "href": "https://www.instagram.com/rodo_armass/"
@@ -287,7 +287,6 @@
     "scrollNext": "Ir a la siguiente sección",
     "menu": "Menú",
     "readOnLinkedIn": "Leer en LinkedIn",
-    "postsSoon": "Las nuevas publicaciones aparecerán aquí.",
     "mainNav": "Principal",
     "viewNav": "Vista",
     "langSwitch": "English",

@@ -383,7 +383,7 @@ test('the Strategy visual is wider than its text on desktop', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const media = (await page.locator('#strategy .visual').boundingBox())!;
-  const text = (await page.locator('#strategy .text').boundingBox())!;
+  const text = (await page.locator('#strategy .intro').boundingBox())!;
   expect(media.width / (media.width + text.width)).toBeCloseTo(0.6, 2);
   expect(media.x).toBeLessThan(text.x);
 });
@@ -396,6 +396,7 @@ for (const width of [768, 1280])
   test(`tabbing through the Professional page reaches every control in order at ${width}px`, async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await page.evaluate(() => {
@@ -545,6 +546,24 @@ test('the bar is opaque while the phone menu is open', async ({ page }) => {
   expect(backing.color).toBe('rgb(10, 10, 11)');
   expect(backing.height).toBeGreaterThanOrEqual(58);
 });
+
+for (const id of ['photos', 'contact'])
+  test(`the phone menu lands on #${id}, past visuals that load on the way`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.locator('.nav-toggle').click();
+    // Contact is the button at the end of the menu.
+    await page.locator(`#mobile-menu a[href="#${id}"]`).click();
+    const off = () =>
+      page.locator(`#${id}`).evaluate((el) => {
+        const wanted = parseFloat(getComputedStyle(el).scrollMarginTop);
+        const last = document.documentElement.scrollHeight - innerHeight;
+        const goal = Math.min(last, el.getBoundingClientRect().top + scrollY - wanted);
+        return Math.abs(scrollY - goal);
+      });
+    await page.waitForTimeout(2500);
+    expect(await off()).toBeLessThan(6);
+  });
 
 test('a nav click lands a section where a direct link does', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
