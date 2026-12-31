@@ -91,7 +91,7 @@ test('it survives a lock, and a second update adds nothing', async ({ page, cont
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  const before = await page.locator('.tile').allInnerTexts();
+  const before = await page.locator('.tile').allTextContents();
   await page.click('#lock');
   await page.fill('#password', PASS);
   await page.click('#enter');
@@ -100,7 +100,7 @@ test('it survives a lock, and a second update adds nothing', async ({ page, cont
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
   await expect(page.locator('#rutInput')).toHaveCount(0);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  expect(await page.locator('.tile').allInnerTexts()).toEqual(before);
+  expect(await page.locator('.tile').allTextContents()).toEqual(before);
 });
 
 test('a password typed in opens a statement that stayed locked', async ({ page, context }) => {
