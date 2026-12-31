@@ -1,0 +1,301 @@
+// The pop-up: one path, seven steps.
+import { bankName } from './banks.js';
+import { h, shortDay } from './dom.js';
+import { createEngine } from './engine.js';
+import { gmail } from './gmail.js';
+import { createRun } from './run.js';
+
+const SPOKEN = {
+  waiting: 'waiting',
+  working: 'in progress',
+  done: 'done',
+  notes: 'done, with notes',
+  failed: 'failed',
+};
+const access = { token: '', until: 0 };
+export function forgetAccess() {
+  access.token = '';
+  access.until = 0;
+}
+
+/** Google signs in from its own page, in another window, and passes the access on. */
+function askGoogle(signal) {
+  const name = crypto.randomUUID();
+  const channel = new BroadcastChannel(`saldo-${name}`);
+  const open = () => window.open(`/saldo/oauth.html#${name}`, '_blank', 'noopener,noreferrer');
+  const token = new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(Error('cancelled')));
+    channel.onmessage = ({ data }) => {
+      if (!data?.token) return;
+      access.token = data.token;
+      access.until = Date.now() + Math.min(Number(data.seconds) || 3600, 3600) * 1000 - 60_000;
+      resolve(data.token);
+    };
+  }).finally(() => channel.close());
+  open();
+  return { token, open };
+}
+
+/**
+ * Opens the pop-up and starts at once. `app` gives: previous, today, rut(), setRut(), validRut(), links(), stored(ref),
+ * save(book, files), waiting, firstTime, backup(), touch(), done().
+ */
+export function openUpdate(app) {
+  const stop = new AbortController();
+  const engine = createEngine({ previous: app.previous, today: app.today, rut: app.rut, links: app.links });
+  let google = null;
+  let form = null;
+
+  const run = createRun({
+    connect() {
+      if (access.token && access.until > Date.now()) return Promise.resolve(access.token);
+      google = askGoogle(stop.signal);
+      return google.token.finally(() => (google = null));
+    },
+    gmail: async (path, token, signal) => {
+      try {
+        return await gmail(path, { token, signal });
+      } catch (error) {
+        if (error.reconnect) forgetAccess();
+        throw error;
+      }
+    },
+    engine,
+    stored: app.stored,
+    save: app.save,
+    rut: app.rut,
+    waiting: app.waiting,
+    askRut: () =>
+      new Promise((resolve) => {
+        form = { kind: 'rut', resolve };
+        draw();
+      }),
+    changed() {
+      app.touch();
+      draw();
+    },
+  });
+
+  const steps = h('ol', { class: 'steps' });
+  const items = run.steps.map((s) => {
+    const li = h(
+      'li',
+      { 'data-state': 'waiting' },
+      h('span', { class: 'dot', 'aria-hidden': 'true' }),
+      h('div', {}, h('strong', {}, s.name), h('span', { class: 'sr' }), h('p', {})),
+      h('div', { class: 'extra' }),
+    );
+    steps.append(li);
+    return li;
+  });
+  const title = h('h2', { id: 'updateTitle' }, 'Updating your accounts');
+  const lead = h('p', { class: 'quiet' }, 'Everything is read on this device.');
+  const live = h('p', { class: 'sr', role: 'status' });
+  const notes = h('div', { class: 'notes' });
+  const foot = h('footer');
+  const dialog = h(
+    'dialog',
+    { class: 'update', 'aria-labelledby': 'updateTitle' },
+    title,
+    lead,
+    steps,
+    notes,
+    live,
+    foot,
+  );
+  document.body.append(dialog);
+
+  const button = (text, onclick, primary) =>
+    h('button', { type: 'button', class: primary ? 'primary' : '', onclick }, text);
+  let shownFoot = '';
+  let shownNotes = '';
+  let shownExtra = '';
+  let finished = false;
+
+  function close() {
+    if (!finished) {
+      stop.abort();
+      run.cancel();
+      form?.resolve('');
+    } else engine.stop();
+    dialog.close();
+  }
+
+  function rutForm() {
+    const input = h('input', {
+      type: 'text',
+      inputmode: 'text',
+      autocomplete: 'off',
+      placeholder: '12.345.678-5',
+      'aria-describedby': 'rutHelp',
+      id: 'rutInput',
+    });
+    const error = h('p', { class: 'error', role: 'alert' });
+    const check = () => {
+      const rut = input.value.toUpperCase().replace(/[^0-9K]/g, '');
+      const good = app.validRut(rut);
+      error.textContent = good || !input.value ? '' : 'Check the number: the last digit does not match.';
+      return good ? rut : '';
+    };
+    input.addEventListener('blur', check);
+    const answer = (rut) => {
+      const { resolve } = form;
+      form = null;
+      resolve(rut);
+      draw();
+    };
+    return h(
+      'form',
+      {
+        onsubmit: async (e) => {
+          e.preventDefault();
+          const rut = check();
+          if (!rut) return error.textContent || (error.textContent = 'Enter your RUT, with its last digit.');
+          await app.setRut(rut);
+          answer(rut);
+        },
+      },
+      h('label', { for: 'rutInput' }, 'Your RUT'),
+      input,
+      h(
+        'p',
+        { class: 'quiet', id: 'rutHelp' },
+        'Banks use it as the password of the PDFs. It stays in your encrypted vault, never in a copy.',
+      ),
+      error,
+      h(
+        'div',
+        { class: 'buttons' },
+        h('button', { class: 'primary' }, 'Open them'),
+        button('Skip for now', () => answer('')),
+      ),
+    );
+  }
+
+  function noteRow(n) {
+    const where = `${bankName(n.bank)}${n.day ? ` · ${shortDay(n.day)}` : ''}`;
+    if (!n.locked || run.running) return h('li', {}, h('strong', {}, where), h('span', {}, n.text));
+    const input = h('input', {
+      type: 'password',
+      autocomplete: 'off',
+      'aria-label': `Password for the ${where} statement`,
+      placeholder: 'PDF password',
+    });
+    const error = h('p', { class: 'error', role: 'alert' });
+    const submit = h('button', {}, 'Open');
+    return h(
+      'li',
+      {},
+      h('strong', {}, where),
+      h('span', {}, n.text),
+      h(
+        'form',
+        {
+          onsubmit: async (e) => {
+            e.preventDefault();
+            const typed = input.value;
+            input.value = '';
+            if (!typed) return;
+            submit.disabled = true;
+            const good = await run
+              .unlock(n.ref, typed)
+              .catch((err) => ((error.textContent = err.message), null));
+            submit.disabled = false;
+            if (good === false)
+              error.textContent = 'That password did not open it. Your bank’s email says which one it is.';
+            else if (good) app.done();
+          },
+        },
+        input,
+        submit,
+        error,
+      ),
+    );
+  }
+
+  /** Repaints only what changed, so focus and what you are typing stay put. */
+  function draw() {
+    run.steps.forEach((s, i) => {
+      const li = items[i];
+      const text = s.error || s.text;
+      if (li.dataset.state !== s.state) {
+        li.dataset.state = s.state;
+        li.querySelector('.sr').textContent = `, ${SPOKEN[s.state]}`;
+        if (s.state === 'working') li.setAttribute('aria-current', 'step');
+        else li.removeAttribute('aria-current');
+        if (s.state !== 'waiting')
+          live.textContent = `${s.name}: ${SPOKEN[s.state]}. ${s.state === 'working' ? '' : text}`;
+      }
+      const p = li.querySelector('p');
+      const shown = i === 0 && google && s.state === 'working' ? 'Continue in the Google window' : text;
+      if (p.textContent !== shown) p.textContent = shown;
+    });
+    const extra = google ? 'google' : form ? 'rut' : '';
+    if (extra !== shownExtra) {
+      shownExtra = extra;
+      items[0]
+        .querySelector('.extra')
+        .replaceChildren(...(google ? [button('Open Google again', () => google?.open())] : []));
+      items[2].querySelector('.extra').replaceChildren(...(form ? [rutForm()] : []));
+      if (form) items[2].querySelector('input').focus();
+    }
+    const list = JSON.stringify([run.notes, run.running, finished]);
+    if (list !== shownNotes) {
+      shownNotes = list;
+      notes.replaceChildren(
+        ...(run.notes.length && !run.running
+          ? [
+              h(
+                'h3',
+                {},
+                run.notes.length === 1
+                  ? 'One statement needs a look'
+                  : `${run.notes.length} statements need a look`,
+              ),
+              h('ul', {}, run.notes.map(noteRow)),
+            ]
+          : []),
+      );
+    }
+    const failed = run.steps.some((s) => s.state === 'failed');
+    const state = finished ? 'finished' : failed && !run.running ? 'failed' : 'running';
+    if (state !== shownFoot) {
+      shownFoot = state;
+      foot.replaceChildren(
+        ...(state === 'finished'
+          ? [button('See my accounts', close, true)]
+          : state === 'failed'
+            ? [button('Try again', go, true), button('Cancel', close)]
+            : [
+                app.firstTime && button('Download a backup first', app.backup),
+                button('Cancel', close),
+              ].filter(Boolean)),
+      );
+      if (state !== 'running') foot.querySelector('button').focus();
+    }
+  }
+
+  async function go() {
+    const good = await run.go();
+    if (run.cancelled) return;
+    if (good) {
+      finished = true;
+      title.textContent = 'Your accounts are up to date';
+      lead.textContent = app.summary(run.book);
+    }
+    draw();
+    if (good) app.done();
+  }
+
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    app.closed();
+  });
+  dialog.showModal();
+  go();
+  return { close, run };
+}

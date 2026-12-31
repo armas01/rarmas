@@ -1,0 +1,110 @@
+import json
+import unittest
+import layouts
+from mails import RUT, day, mail
+from saldo.run import Run
+from test_statements import make_pdf
+
+TODAY = day(2026, 12, 24)
+RULE = 'Usa como contraseña tu RUT sin guión ni dígito verificador.'
+RECEIPT = ('info@mercadopago.cl', 'Pago aprobado en TIENDA UNO', 'Pagaste $ 45.990 Santander Crédito **** 0000')
+
+
+def statement_mail(id='c1', when=day(2026, 12, 22)):
+    return mail('mensajeria@santander.cl', 'Tarjetas Crédito Nacional Personas', RULE, when=when, id=id, files=['80_1.pdf'])
+
+
+def go(run, raws, files=None, links='{}'):
+    answers = [json.loads(run.message(json.dumps(r))) for r in raws]
+    for a, r in zip(answers, raws):
+        for f in a['files']:
+            f['result'] = json.loads(run.file(r['id'], f['index'], (files or {}).get(r['id'], b'')))
+    return answers, json.loads(run.finish(links))
+
+
+CARD_PDF = make_pdf(layouts.SANTANDER_CARD, '12345678')
+
+
+class TheRun(unittest.TestCase):
+    def test_from_emails_to_accounts(self):
+        answers, book = go(Run('{}', TODAY, RUT), [mail(*RECEIPT, when=day(2026, 12, 2), id='r1'), statement_mail()], {'c1': CARD_PDF})
+        self.assertEqual(answers[1]['files'][0]['result']['state'], 'opened')
+        [a] = book['accounts']
+        self.assertEqual((a['key'], a['available'], a['basis']), ('santander:card:0000', 800000, 'statement'))
+        self.assertEqual(book['joined'], 1)
+        self.assertIn('TIENDA UNO', [m['shop'] for m in book['movements']])
+        self.assertEqual(book['read'], TODAY)
+
+    def test_running_again_changes_nothing(self):
+        raws = [mail(*RECEIPT, when=day(2026, 12, 2), id='r1'), statement_mail()]
+        _, first = go(Run('{}', TODAY, RUT), raws, {'c1': CARD_PDF})
+        _, again = go(Run(json.dumps(first), TODAY, RUT), raws, {'c1': CARD_PDF})
+        self.assertEqual(first, again)
+
+    def test_a_later_run_builds_on_the_last(self):
+        _, first = go(Run('{}', TODAY, RUT), [statement_mail()], {'c1': CARD_PDF})
+        _, then = go(Run(json.dumps(first), TODAY + 2, RUT), [mail(*RECEIPT, when=TODAY + 1, id='r2')])
+        self.assertEqual((then['accounts'][0]['available'], then['accounts'][0]['basis']), (800000 - 45990, 'estimated'))
+
+    def test_a_rut_given_halfway_counts_for_the_emails_already_read(self):
+        own = mail('mensajeria@santander.cl', 'Comprobante Transferencia de fondos', 'Monto transferido $ 28.000 Datos de origen Tipo de cuenta Cuenta Corriente Nº de cuenta 0-000-11-22334-4 '
+                   'Datos de destino Nombre ANA RUT 12.345.678-5 Banco Banco BICE Tipo de cuenta Cuenta Corriente Nº de cuenta 1234567', id='t1')
+        run = Run('{}', TODAY, '')
+        run.message(json.dumps(own))
+        run.rut = RUT
+        self.assertEqual([m['amount'] for m in json.loads(run.finish('{}'))['movements']], [28000, -28000])
+
+    def test_after_a_run_without_rut_the_next_one_with_it_reads_everything_again(self):
+        _, first = go(Run('{}', TODAY, ''), [])
+        self.assertIn('after:2026/12/17', Run(json.dumps(first), TODAY, '').query())
+        self.assertIn('after:2026/06/24', Run(json.dumps(first), TODAY, RUT).query())
+
+    def test_answers_are_remembered(self):
+        _, first = go(Run('{}', TODAY, RUT), [], links='{"a:card:1": "different"}')
+        self.assertEqual(json.loads(Run(json.dumps(first), TODAY, RUT).finish('{}'))['links'], {'a:card:1': 'different'})
+
+
+class Files(unittest.TestCase):
+    def test_one_locked_file_does_not_stop_the_others(self):
+        other = make_pdf(layouts.SANTANDER_CARD.replace('0000', '7777'), 'something-else')
+        run = Run('{}', TODAY, RUT)
+        answers, book = go(run, [statement_mail(), statement_mail('c2')], {'c1': CARD_PDF, 'c2': other})
+        self.assertEqual([a['files'][0]['result']['state'] for a in answers], ['opened', 'locked'])
+        self.assertEqual((len(book['accounts']), book['waiting']), (1, ['c2:0']))
+        # Later, in another run, with the password typed in.
+        run = Run(json.dumps(book), TODAY, RUT)
+        self.assertEqual(json.loads(run.file('c2', 0, other, 'something-else'))['state'], 'opened')
+        book = json.loads(run.finish('{}'))
+        self.assertEqual((len(book['accounts']), book['waiting']), (2, []))
+
+    def test_without_a_rut_it_asks_for_it(self):
+        answers, _ = go(Run('{}', TODAY, ''), [statement_mail()], {'c1': CARD_PDF})
+        self.assertEqual(answers[0]['files'][0]['result']['state'], 'rut')
+
+    def test_damaged_and_unknown_files_say_which(self):
+        answers, book = go(Run('{}', TODAY, RUT), [statement_mail(), statement_mail('c2')], {'c1': b'junk', 'c2': make_pdf('Una cartola nueva', '12345678')})
+        self.assertEqual([a['files'][0]['result']['state'] for a in answers], ['unreadable', 'unknown'])
+        self.assertEqual(book['accounts'], [])
+
+    def test_the_rut_is_never_in_the_result(self):
+        _, book = go(Run('{}', TODAY, RUT), [statement_mail()], {'c1': CARD_PDF})
+        self.assertNotIn('12345678', json.dumps(book))
+
+
+class Messages(unittest.TestCase):
+    def test_forged_and_unrelated_messages_are_told_apart(self):
+        run = Run('{}', TODAY, RUT)
+        forged = mail(*RECEIPT, id='f1', auth='mx.google.com; dmarc=fail header.from=mercadopago.cl')
+        other = mail('estudios@info.bice.cl', 'Yearbook 2027', 'Acciones', id='o1', files=['yearbook.pdf'])
+        self.assertEqual([json.loads(run.message(json.dumps(r)))['is'] for r in (forged, other, {'id': 'x'}, statement_mail())], ['forged', 'other', 'other', 'statement'])
+        self.assertEqual(json.loads(run.message(json.dumps(other)))['files'], [])
+
+    def test_what_to_ask_gmail(self):
+        q = Run('{}', TODAY, RUT).query()
+        self.assertIn('after:2026/06/24', q)
+        for word in ('from:santander.cl', 'from:prexcard.cl', 'subject:cartola', 'subject:pago'):
+            self.assertIn(word, q)
+        self.assertIn('after:2026/12/17', Run(json.dumps({'version': 1, 'read': TODAY}), TODAY, RUT).query())
+
+    def test_an_old_format_starts_over(self):
+        self.assertIn('after:2026/06/24', Run(json.dumps({'version': 0, 'read': TODAY}), TODAY, RUT).query())

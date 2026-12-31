@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none';script-src 'self' https://accounts.google.com/gsi/client;frame-src https://accounts.google.com;connect-src https://accounts.google.com;font-src 'self';style-src 'self' https://accounts.google.com/gsi/style;base-uri 'none'"
+  />
+  <title>Gmail · Saldo</title
+  ><link rel="stylesheet" href="style.css" />
+  <body>
+    <div class="wrap content">
+      <article>
+        <h1>Read bank emails</h1>
+        <p>
+          Google grants read-only access to Gmail. Saldo looks only for emails from banks, on this device, and
+          changes nothing. This window closes by itself.
+        </p>
+        <button class="primary" id="authorize" disabled>Continue with Google</button>
+        <p id="info">Preparing Google sign-in…</p>
+      </article>
+    </div>
+    <script src="oauth.js"></script>
+  </body>
+</html>

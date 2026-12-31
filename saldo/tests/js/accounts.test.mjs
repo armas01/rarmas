@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { basis, dueText, ending, headline } from '../../app/accounts.js';
+import { officialArt } from '../../app/art.js';
+
+const a = (over) => ({
+  key: 'x',
+  bank: 'santander',
+  type: 'card',
+  last4: '0000',
+  product: '',
+  balance: null,
+  available: null,
+  limit: null,
+  used: null,
+  billed: null,
+  due: null,
+  basis: 'none',
+  as_of: null,
+  ...over,
+});
+const DAY = Date.UTC(2026, 11, 26) / 86400000;
+
+test('the figure on the front', () => {
+  assert.equal(headline(a({ available: 850000 })), '$850.000 left');
+  assert.equal(headline(a({ type: 'checking', balance: 70000 })), '$70.000');
+  assert.equal(headline(a({ type: 'checking', balance: 0 })), '$0');
+  assert.equal(headline(a({ type: 'checking' })), 'No balance yet');
+  assert.equal(headline(a()), 'No balance yet');
+  assert.equal(headline(a({ limit: 1500000 })), '$1.500.000 limit');
+});
+
+test('where the figure comes from', () => {
+  assert.equal(basis(a({ basis: 'estimated', as_of: DAY })), 'Estimated, 26 Dec');
+  assert.equal(basis(a({ basis: 'statement', as_of: DAY })), 'Statement, 26 Dec');
+  assert.match(basis(a()), /Waiting/);
+  assert.equal(ending(a({ last4: '' })), 'Number not shown by the bank');
+});
+
+test('a date gone by is not a debt to pay', () => {
+  assert.equal(dueText(a({ due: DAY, billed: 100 }), DAY), 'Due 26 Dec');
+  assert.equal(dueText(a({ due: DAY, billed: 100 }), DAY + 1), 'Was due 26 Dec');
+  assert.equal(dueText(a({ due: DAY, billed: 0 }), DAY), '');
+});
+
+test('official pictures only for that exact product', () => {
+  const file = (over) => officialArt(a(over))?.file;
+  assert.equal(file({ product: 'WorldMember Visa LATAM Pass' }), 'art/cards/worldmember.webp');
+  assert.equal(file({ product: 'WorldMember Limited' }), 'art/cards/worldmember-limited.webp');
+  assert.equal(file({ product: 'Santander Life' }), undefined);
+  assert.equal(file({ bank: 'falabella', product: 'CMR Mastercard Premium' }), 'art/cards/cmr-premium.webp');
+  assert.equal(file({ bank: 'bice', product: 'Visa Infinite' }), undefined);
+  assert.equal(file({ bank: 'tenpo', type: 'prepaid' }), undefined);
+});

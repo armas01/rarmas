@@ -107,6 +107,7 @@ const fixtures: Record<string, string> = {
   'es/card/index.html': '<a>Guardar contacto</a>',
   'ai-designing/index.html': '<h1>AI Designing</h1>',
   'privacy/index.html': '<p>Do Not Track</p>',
+  'saldo/index.html': '<title>Saldo</title>',
   'rodo-armas.vcf': 'BEGIN:VCARD',
   'cv/Rodo-Armas-CV.pdf': '%PDF-1.4',
   'robots.txt': 'User-agent: *',
@@ -160,7 +161,7 @@ test.describe('smoke test', () => {
 
   test('passes when every file is served', async () => {
     const run = await smokeFolder(await folder(fixtures));
-    expect(run.out).toContain('All 11 checks passed');
+    expect(run.out).toContain('All 12 checks passed');
     expect(run.code).toBe(0);
   });
 
@@ -173,7 +174,7 @@ test.describe('smoke test', () => {
       await writeFile(join(root, 'ai-designing/index.html'), fixtures['ai-designing/index.html']);
     }
     const run = await smokeFolder(root);
-    expect(run.out).toContain('All 11 checks passed');
+    expect(run.out).toContain('All 12 checks passed');
     expect(run.code).toBe(0);
   });
 

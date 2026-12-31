@@ -71,7 +71,7 @@ class Accounts(unittest.TestCase):
 class Cards(unittest.TestCase):
     def test_santander(self):
         s = read('mensajeria@santander.cl', layouts.SANTANDER_CARD)
-        self.assertEqual((s.bank, s.type, s.last4, s.product), ('santander', 'card', '0000', 'Worldmember Visa'))
+        self.assertEqual((s.bank, s.type, s.last4, s.product), ('santander', 'card', '0000', 'WorldMember Visa'))
         self.assertEqual((s.start, s.end, s.due), (D(21, 11), D(20, 12), D(5, 1, 2027)))
         self.assertEqual((s.limit, s.used, s.billed, s.adds_up), (1000000, 200000, 110000, True))
         self.assertEqual(rows(s), [(D(22, 11), 'fee', -900), (D(1, 12), 'payment', 90000), (D(2, 12), 'purchase', -45990),
@@ -83,6 +83,12 @@ class Cards(unittest.TestCase):
         self.assertEqual((s.last4, s.limit, s.used, s.billed, s.due), ('0000', 2000000, 0, 0, D(8, 1, 2027)))
         self.assertEqual(rows(s), [(D(25, 11), 'payment', 11900)])
         self.assertEqual((s.end, s.adds_up), (D(23, 12), True))
+
+    def test_the_card_number_may_be_printed_in_groups_far_apart(self):
+        for gap in (' ', '  ', '     '):
+            with self.subTest(len(gap)):
+                s = read('enviodigital@bancochile.cl', layouts.CHILE_CARD.replace('XXXX XXX1  2345  0000', gap.join(['XXXX', 'XXX1', '2345', '0000'])))
+                self.assertEqual((s.last4, s.product), ('0000', ''))
 
     def test_cmr(self):
         s = read('EstadodeCuenta@cmr.cl', layouts.CMR_CARD, subject='Información CMR Mastercard Premium Vencimiento 10 Noviembre 2026')

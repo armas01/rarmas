@@ -1,0 +1,92 @@
+// Between the pipeline's book and the rest of Saldo.
+import { bankName, kindName, typeName } from './banks.js';
+
+const MONTH = 30;
+const ours = (t) => /^(email|ledger):/.test(t.remote ?? '');
+
+/** What you decided about each imported movement, so an update does not undo it. */
+function choices(profile) {
+  const byKey = new Map();
+  const old = new Map();
+  const history = new Map((profile.state.mailHistory ?? []).map((h) => [h.key, h]));
+  for (const t of profile.transactions) {
+    if (t.remote?.startsWith('ledger:')) {
+      const mine = {
+        ...(t.excluded !== t.auto && { excluded: t.excluded }),
+        ...(t.reviewed && { reviewed: true }),
+      };
+      for (const key of t.keys ?? []) byKey.set(key, mine);
+    } else if (t.remote?.startsWith('email:')) {
+      // The previous pipeline also excluded on its own. Only what you excluded is kept.
+      const h = history.get(t.remote.slice(6));
+      const mine = {
+        ...(t.excluded && h?.kind === 'purchase' && !h.check && { excluded: true }),
+        ...(t.reviewed && { reviewed: true }),
+      };
+      if (Object.keys(mine).length) old.set(`${t.mail}:${t.date}:${t.amount}`, mine);
+    }
+  }
+  return (m, bank) =>
+    Object.assign({}, old.get(`${bank}:${m.day}:${Math.abs(m.amount)}`), ...m.keys.map((k) => byKey.get(k)));
+}
+
+/** A new store with the book in it. The one given is not changed. */
+export function applyLedger(store, book) {
+  const next = structuredClone(store);
+  const profile = next.personal;
+  const chosen = choices(profile);
+  const rows = profile.transactions.filter((t) => !ours(t));
+  let id = rows.reduce((max, t) => Math.max(max, t.id), -1) + 1;
+  for (const m of book.movements) {
+    if (m.currency !== 'CLP') continue; // shown in the account, never added to pesos
+    const bank = m.account.split(':')[0];
+    const auto = !m.spending;
+    rows.push({
+      id: id++,
+      remote: `ledger:${m.key}`,
+      keys: m.keys,
+      mail: bank,
+      account: -1,
+      cat: 5,
+      name:
+        m.shop ||
+        `${bankName(bank)} · ${m.amount > 0 && m.kind === 'transfer' ? 'Money in' : kindName(m.kind)}`,
+      date: m.day,
+      amount: Math.abs(m.amount),
+      credit: m.amount > 0,
+      auto,
+      excluded: auto,
+      ...chosen(m, bank),
+    });
+  }
+  profile.transactions = rows.sort((a, b) => b.date - a.date || b.id - a.id);
+  profile.state.ledger = book;
+  return next;
+}
+
+export const accountName = (a) => a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`;
+
+/** The state with the accounts found in it, for the payday plan. Unknown balances are left out and counted. */
+export function withLedger(state) {
+  const found = state.ledger?.accounts ?? [];
+  const keys = new Set(found.map((a) => a.key));
+  const accounts = state.accounts.filter((a) => !keys.has(a.same));
+  let unknown = 0;
+  for (const a of found) {
+    const name = accountName(a) + (a.last4 ? ` ${a.last4}` : '');
+    if (a.type === 'card' || a.type === 'line') {
+      if (a.used === null || a.limit === null) unknown += a.type === 'card';
+      else if (a.type === 'card' || a.used > 0) {
+        const due = a.due ?? a.as_of + MONTH;
+        const billed = Math.min(a.billed ?? a.used, Math.max(a.used, 0));
+        const charges = [
+          { amount: billed, due },
+          { amount: a.used - billed, due: due + MONTH },
+        ].filter((c) => c.amount > 0);
+        accounts.push({ kind: 'card', name, limit: a.limit, charges, line: a.type === 'line', found: a.key });
+      }
+    } else if (a.balance === null) unknown++;
+    else accounts.push({ kind: 'bank', name, balance: a.balance, found: a.key });
+  }
+  return { ...state, accounts, unknown };
+}

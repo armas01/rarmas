@@ -1,0 +1,92 @@
+"""One update, from the first email to the finished book. The page brings messages and files and shows each answer."""
+import json
+import re
+from .alerts import MARKETING, read_alert
+from .banks import DOMAINS
+from .ledger import build
+from .mail import parse_message
+from .model import Message, pack, unpack_movement, unpack_statement
+from .passwords import password, rule
+from .pdf import Locked, Unreadable, read_lines
+from .statements import read_statement
+from .text import clean, to_date
+
+VERSION = 1  # raise it when reading improves: the next update then starts over
+FIRST_DAYS, OVERLAP = 183, 7
+SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso facturacion'.split()
+STATEMENT = r'cartola|estado de cuenta|cuenta corriente persona|tarjetas? (?:de )?credito nacional|informacion cmr'
+
+
+class Run:
+    def __init__(self, previous, today, rut):
+        book = json.loads(previous) or {}
+        if book.get('version') != VERSION:
+            book = {'links': book.get('links', {})}
+        facts = book.get('facts', {})
+        self.today, self.rut, self.last, self.links = today, rut, book.get('read'), book.get('links', {})
+        self.knew_rut = bool(book.get('knew_rut', True))
+        if rut and not self.knew_rut:
+            self.last = None  # what was read without it may have missed your own transfers
+        self.movements = {m['key']: unpack_movement(m) for m in facts.get('movements', [])}
+        self.statements = {s['ref']: unpack_statement(s) for s in facts.get('statements', [])}
+        self.pending = dict(facts.get('pending', {}))
+        self.files, self.alerts, self.read_with = {}, {}, rut
+
+    def query(self):
+        since = to_date(min(self.last, self.today) - OVERLAP if self.last else self.today - FIRST_DAYS)
+        senders = ' '.join(f'from:{d}' for d in DOMAINS)
+        return (f'after:{since:%Y/%m/%d} -in:spam -in:trash {{{senders}}} {{{" ".join("subject:" + s for s in SUBJECTS)}}} '
+                '-from:comunicaciones.santander.cl -from:comercial.bancochile.cl -from:r.mercadopago.cl')
+
+    def message(self, raw):
+        m = parse_message(json.loads(raw))
+        if m is None or not m.bank or m.domain.startswith(MARKETING):
+            return json.dumps({'is': 'other', 'files': []})
+        if not m.genuine:
+            return json.dumps({'is': 'forged', 'bank': m.bank, 'files': []})
+        made = read_alert(m, self.rut)
+        if made:
+            self.alerts[m.id] = m
+        for x in made:
+            self.movements[x.key] = x
+        which = rule(m.text)
+        if m.files and re.search(STATEMENT, clean(m.subject)):
+            for f in m.files:
+                self.files[f'{m.id}:{f.index}'] = {'bank': m.bank, 'domain': m.domain, 'subject': m.subject, 'day': m.day, 'rule': which}
+            return json.dumps({'is': 'statement', 'bank': m.bank, 'day': m.day, 'files': [{'index': f.index, 'attachment': f.attachment, 'size': f.size} for f in m.files]})
+        return json.dumps({'is': 'alert' if made else 'other', 'bank': m.bank, 'files': []})
+
+    def file(self, id, index, data, typed=None):
+        ref = f'{id}:{index}'
+        about = self.files.get(ref) or self.pending.get(ref)
+        if not about:
+            return json.dumps({'state': 'unknown'})
+        data = bytes(data.to_py()) if hasattr(data, 'to_py') else bytes(data)
+        needs_rut = not typed and about['rule'] and not self.rut
+        try:
+            lines = read_lines(data, typed or ('' if needs_rut else password(about['rule'], self.rut)))
+        except Locked:
+            self.pending[ref] = about
+            return json.dumps({'state': 'rut' if needs_rut else 'locked', 'bank': about['bank']})
+        except Unreadable:
+            self.pending.pop(ref, None)
+            return json.dumps({'state': 'unreadable', 'bank': about['bank']})
+        self.pending.pop(ref, None)
+        s = read_statement(lines, Message(id, about['bank'], about['domain'], about['subject'], about['day'], '', True))
+        if not s:
+            return json.dumps({'state': 'unknown', 'bank': about['bank']})
+        s.ref = ref
+        self.statements[ref] = s
+        return json.dumps({'state': 'opened', 'bank': s.bank, 'type': s.type, 'last4': s.last4, 'day': s.end, 'rows': len(s.rows)})
+
+    def finish(self, links='{}'):
+        self.links = {**self.links, **json.loads(links)}
+        if self.rut != self.read_with:  # the RUT tells which transfers are between your own accounts
+            for m in self.alerts.values():
+                self.movements.update({x.key: x for x in read_alert(m, self.rut)})
+            self.read_with = self.rut
+        movements, statements = [self.movements[k] for k in sorted(self.movements)], [self.statements[k] for k in sorted(self.statements)]
+        book = build(movements, statements, self.links)
+        return json.dumps({'version': VERSION, 'read': self.today, 'links': self.links, 'knew_rut': bool(self.rut) and (self.knew_rut or self.last is None), **book, 'waiting': sorted(self.pending),
+                           'facts': {'movements': [pack(m) for m in movements], 'statements': [pack(s) for s in statements], 'pending': self.pending}},
+                          ensure_ascii=False, sort_keys=True)

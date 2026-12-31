@@ -23,9 +23,9 @@ def _endings(lines):
             if masked:
                 return masked[::-1], ''  # the physical card is printed last
             rest = line[re.search(r'tarjeta de credito', low).end():]
-            if m := re.search(r'[Xx*\d][Xx*\d ]{8,}?(\d{4})(?=\s{3,}|\s*$)', rest):
+            if m := re.search(r'(?:[Xx*\d]{4}\s+){3}(\d{4})(?!\d)', rest):
                 product = rest[m.end():].strip()
-                return [m[1]], product.title() if product.isupper() else product
+                return [m[1]], product.title().replace('Worldmember', 'WorldMember') if product.isupper() else product
     return [], ''
 
 

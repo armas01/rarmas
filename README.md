@@ -14,6 +14,7 @@ Use Node 22.23.4 or later, then `npm ci`, `npm run sync` and `npm run dev`. `npm
 | `/card/`, `/es/card/`                 | Business card, works offline through a service worker    |
 | `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks         |
 | `/privacy/`, `/es/privacy/`           | What is counted and how to opt out                       |
+| `/saldo/`                             | Personal banking, encrypted on the device (see below)    |
 | `/agricultura/`                       | Private panel, also where sign-in returns                |
 | `/life/`                              | Old Personal page; redirects into the Professional page  |
 
@@ -78,12 +79,32 @@ The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION`
 
 **JavaScript budget:** at most 60 KB gzip of initial JavaScript per page (`npm run budget`). Put new behaviour behind `import()`.
 
+## Saldo
+
+Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not committed. There is no server: Python runs in the page.
+
+| Folder                  | What it is                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `saldo/pipeline/saldo/` | Python: emails and PDFs in, accounts and movements out. No network, no storage                          |
+| `saldo/app/`            | The page: `run.js` (the seven steps), `update.js` (the pop-up), `accounts.js`, `ledger.js`, `cloud.js`  |
+| `saldo/vendor/`         | The two Python libraries, checked against `SHA256SUMS` on every build                                   |
+| `saldo/tests/`          | Python tests run in the same Python the page uses, so none has to be installed. All people are invented |
+
+**A new kind of bank email:** add a reader and a line to `KINDS` in `alerts.py`, with a test in `test_alerts.py`.
+**A new bank:** add it to `banks/__init__.py` and `app/banks.js`.
+**A new statement:** add a layout to `layouts.py` with invented figures, its test, and the reader in `statements.py` or `card.py`.
+When reading improves, raise `VERSION` in `run.py`: the next update then starts over. After changing layouts run `node saldo/tests/make-mailbox.mjs`.
+
+Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.
+
+To go back to an earlier version, revert the commit. An older Saldo opens the same vault and ignores what it does not know.
+
 ## Checks
 
 | Script                         | What it does                                                  |
 | ------------------------------ | ------------------------------------------------------------- |
 | `npm run check`                | Type check (`astro check`)                                    |
-| `npm test`                     | Node and Vitest unit tests                                    |
+| `npm test`                     | Node, Vitest and Saldo (JavaScript and Python) unit tests     |
 | `npm run lint`                 | ESLint                                                        |
 | `npm run build`                | Static build into `dist/`                                     |
 | `npm run budget`               | Fails if a page is over the JavaScript budget                 |

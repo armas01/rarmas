@@ -15,6 +15,7 @@ const checks = [
   ['/es/card/', html, 'Guardar contacto'],
   ['/ai-designing/', html, 'AI Designing'],
   ['/privacy/', html, 'Do Not Track'],
+  ['/saldo/', html, 'Saldo'],
   // GitHub Pages says text/x-vcard, the local server text/vcard.
   ['/rodo-armas.vcf', /^text\/(x-)?vcard/, 'BEGIN:VCARD'],
   ['/cv/Rodo-Armas-CV.pdf', /^application\/pdf/, '%PDF-'],

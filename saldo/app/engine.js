@@ -1,0 +1,70 @@
+// The page's side of the Python worker.
+/* global __ENGINE__ */
+const { worker: WORKER, base: BASE, sources: SOURCES, wheels: WHEELS } = __ENGINE__;
+
+export function createEngine({ previous, today, rut, links }) {
+  let worker;
+  let n = 0;
+  const waiting = new Map();
+
+  function end(message) {
+    worker?.terminate();
+    worker = null;
+    for (const { reject } of waiting.values()) reject(Error(message));
+    waiting.clear();
+  }
+  function call(name, args, transfer = []) {
+    return new Promise((resolve, reject) => {
+      if (!worker) return reject(Error('Saldo’s reader is not running. Try again.'));
+      waiting.set(++n, { resolve, reject });
+      worker.postMessage({ n, name, args }, transfer);
+    });
+  }
+  async function start() {
+    const get = async (path) => {
+      const res = await fetch(path).catch(() => null);
+      if (!res?.ok)
+        throw Error('Saldo’s reader could not be downloaded. Check your connection and try again.');
+      return res;
+    };
+    const [code, sources] = await Promise.all([
+      get(WORKER).then((r) => r.text()),
+      get(SOURCES).then((r) => r.json()),
+    ]);
+    // From a blob the worker inherits this page's policy. Loaded as a file from GitHub Pages it would have none.
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    worker = new Worker(url, { type: 'module' });
+    URL.revokeObjectURL(url);
+    worker.onmessage = ({ data }) => {
+      const w = waiting.get(data.n);
+      waiting.delete(data.n);
+      if (data.error) w?.reject(Error(data.error));
+      else w?.resolve(data.value);
+    };
+    worker.onerror = () => end('Saldo’s reader stopped. Try again.');
+    try {
+      await call('start', {
+        base: new URL(BASE, location.href).href,
+        wheels: WHEELS,
+        sources,
+        previous: JSON.stringify(previous ?? {}),
+        today,
+        rut: rut(),
+      });
+    } catch (error) {
+      end(error.message);
+      throw error;
+    }
+  }
+  return {
+    start,
+    query: () => call('query'),
+    message: (raw) => call('message', { raw }),
+    async file(id, index, bytes, password) {
+      await call('rut', { rut: rut() });
+      return call('file', { id, index, bytes, password });
+    },
+    finish: () => call('finish', { links: links() }),
+    stop: () => end('cancelled'),
+  };
+}

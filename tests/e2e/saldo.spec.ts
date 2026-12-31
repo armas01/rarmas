@@ -1,0 +1,294 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+// Invented mailbox: node saldo/tests/make-mailbox.mjs
+const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
+  rut: string;
+  messages: { id: string }[];
+  files: Record<string, string>;
+};
+const PASS = 'an invented passphrase';
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+
+/** A Gmail that never leaves this machine. `answer` can replace the reply to any address. */
+async function fakeGmail(
+  context: BrowserContext,
+  answer: (path: string) => number | undefined = () => undefined,
+) {
+  const asked: string[] = [];
+  await context.route('https://gmail.googleapis.com/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const path = new URL(route.request().url()).pathname.split('/messages')[1] ?? '';
+    asked.push(path);
+    const status = answer(path);
+    if (status) return route.fulfill({ status, json: {}, headers: cors });
+    const [, id, attachment] = path.split('/');
+    const json = !id
+      ? { messages: box.messages.map((m) => ({ id: m.id })) }
+      : attachment
+        ? { data: box.files[id] }
+        : box.messages.find((m) => m.id === id);
+    return route.fulfill({ json, headers: cors });
+  });
+  let signins = 0;
+  await context.route('**/saldo/oauth.html*', (route) => {
+    signins++;
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<script>new BroadcastChannel("saldo-"+location.hash.slice(1)).postMessage({token:"fake",seconds:3600});setTimeout(close,200)</script>',
+    });
+  });
+  return { asked, signins: () => signins };
+}
+
+async function open(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-28T15:00:00Z'));
+  await page.goto('/saldo/#accounts');
+  await page.fill('#password', PASS);
+  await page.fill('#repeat', PASS);
+  await page.click('#enter');
+  await expect(page.locator('#update')).toBeVisible();
+}
+const step = (page: Page, name: string) => page.locator('.steps li', { hasText: name });
+async function giveRut(page: Page) {
+  await page.fill('#rutInput', '12.345.678-5');
+  await page.getByRole('button', { name: 'Open them' }).click();
+}
+async function fullRun(page: Page) {
+  await page.click('#update');
+  await giveRut(page);
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+}
+const tile = (page: Page, key: string) => page.locator(`[data-account="${key}"]`);
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('saldo.v2'));
+
+test('one button goes from Gmail to accounts, cards and balances', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await expect(page.locator('.steps')).toContainText('18 found, 1 rejected as not genuine');
+  await expect(page.locator('.steps')).toContainText('10 of 12 opened');
+  await expect(page.locator('.notes')).toContainText('2 statements need a look');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(tile(page, 'santander:card:0000')).toContainText('$792.500 left');
+  await expect(tile(page, 'santander:card:0000')).toContainText('Estimated, 23 Dec · Due 5 Jan');
+  await expect(tile(page, 'santander:checking:3344')).toContainText('$40.000');
+  await expect(tile(page, 'bice:checking:4567')).toContainText('$40.000');
+  await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
+  await expect(tile(page, 'bice:card:7070')).toContainText('No balance yet');
+  const art = tile(page, 'santander:card:0000').locator('img');
+  await expect.poll(() => art.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('it survives a lock, and a second update adds nothing', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  const before = await page.locator('.tile').allInnerTexts();
+  await page.click('#lock');
+  await page.fill('#password', PASS);
+  await page.click('#enter');
+  await expect(page.locator('.tile')).toHaveCount(before.length);
+  await page.click('#update');
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+  await expect(page.locator('#rutInput')).toHaveCount(0);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  expect(await page.locator('.tile').allInnerTexts()).toEqual(before);
+});
+
+test('a password typed in opens a statement that stayed locked', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  const form = page.locator('.notes form');
+  await form.getByRole('textbox').fill('wrong');
+  await form.getByRole('button').click();
+  await expect(form).toContainText('did not open it');
+  await form.getByRole('textbox').fill('otra-clave');
+  await form.getByRole('button').click();
+  await expect(page.locator('.notes')).toContainText('One statement needs a look');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(tile(page, 'prex:prepaid:9876')).toContainText('$4.000');
+});
+
+test('when Google access expires halfway it reconnects and carries on', async ({ page, context }) => {
+  let expired = true;
+  const gmail = await fakeGmail(context, (path) =>
+    expired && path.includes('/attachments/') ? 401 : undefined,
+  );
+  await open(page);
+  await page.click('#update');
+  await expect(step(page, 'Open statements')).toContainText('Google access expired');
+  const read = gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length;
+  expired = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await giveRut(page);
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+  expect(gmail.signins()).toBe(2);
+  expect(gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length).toBe(read);
+});
+
+for (const [name, path] of [
+  ['Find bank emails', ''],
+  ['Open statements', '/attachments/'],
+] as const)
+  test(`a refusal at “${name}” says so, saves nothing and can be retried`, async ({ page, context }) => {
+    let broken = true;
+    await fakeGmail(context, (p) => (broken && (path ? p.includes(path) : p === '') ? 400 : undefined));
+    await open(page);
+    const before = await stored(page);
+    await page.click('#update');
+    await expect(step(page, name)).toHaveAttribute('data-state', 'failed');
+    await expect(step(page, name)).toContainText('Gmail refused the request');
+    expect(await stored(page)).toBe(before);
+    broken = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await giveRut(page);
+    await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+  });
+
+test('if the reader cannot be downloaded it says so and can be retried', async ({ page, context }) => {
+  await fakeGmail(context);
+  let broken = true;
+  await context.route('**/saldo/pipeline-*.json', (route) => (broken ? route.abort() : route.continue()));
+  await open(page);
+  await page.click('#update');
+  await expect(step(page, 'Connect Gmail')).toContainText('could not be downloaded');
+  broken = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await giveRut(page);
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+});
+
+test('cancelling leaves everything as it was', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  const before = await stored(page);
+  await page.click('#update');
+  await expect(page.locator('#rutInput')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.update')).toHaveCount(0);
+  await expect(page.locator('#update')).toBeFocused();
+  expect(await stored(page)).toBe(before);
+});
+
+test('with no room left the old accounts stay and it says why', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await page.click('#update');
+  await expect(page.locator('#rutInput')).toBeVisible();
+  await page.fill('#rutInput', '12.345.678-5');
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (v.length > 20_000) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, k, v);
+    };
+  });
+  await page.getByRole('button', { name: 'Open them' }).click();
+  await expect(step(page, 'Save encrypted')).toContainText('no room left');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.empty')).toBeVisible();
+  await expect(page.locator('#warning')).toBeEmpty();
+});
+
+test('only one update at a time, across tabs', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await page.click('#update');
+  await expect(page.locator('#rutInput')).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/saldo/#accounts');
+  await other.fill('#password', PASS);
+  await other.click('#enter');
+  await other.click('#update');
+  await expect(other.locator('#toast')).toContainText('already running in another tab');
+  await expect(other.locator('dialog.update')).toHaveCount(0);
+  await expect(page.locator('#rutInput')).toBeVisible();
+});
+
+test('a renewed card is asked about once', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(page.locator('.ask').first()).toContainText('replace');
+  await page.getByRole('button', { name: 'Yes, same card' }).click();
+  await expect(tile(page, 'chile:card:9090')).toHaveCount(0);
+  await expect(tile(page, 'chile:card:0000')).toBeVisible();
+  await expect(page.getByText('replace')).toHaveCount(0);
+});
+
+test('code hidden in an email stays text, and the reader cannot reach other addresses', async ({
+  page,
+  context,
+}) => {
+  await fakeGmail(context);
+  let dialogs = 0;
+  page.on('dialog', (d) => (dialogs++, d.dismiss()));
+  await open(page);
+  const reached = await page.evaluate(async () => {
+    const code =
+      'fetch("https://example.com/",{mode:"no-cors"}).then(()=>postMessage("open"),()=>postMessage("blocked"))';
+    const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), {
+      type: 'module',
+    });
+    return new Promise((done) => (worker.onmessage = (e) => done(e.data)));
+  });
+  expect(reached).toBe('blocked');
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await tile(page, 'santander:card:0000').click();
+  await expect(page.locator('.sheet')).toContainText('<img src=x onerror=alert(1)>');
+  await page.keyboard.press('Escape');
+  await expect(tile(page, 'santander:card:0000')).toBeFocused();
+  await page.click('nav a[href="#activity"]');
+  await expect(page.locator('main')).toContainText('<img src=x onerror=alert(1)>');
+  expect(dialogs).toBe(0);
+});
+
+for (const [width, dark] of [
+  [320, false],
+  [390, true],
+  [768, false],
+  [1280, true],
+] as const)
+  test(`readable and usable at ${width} px${dark ? ', dark' : ''}`, async ({ page, context }) => {
+    await fakeGmail(context);
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await page.setViewportSize({ width, height: 800 });
+    await open(page);
+    await page.click('#update');
+    await expect(page.locator('#rutInput')).toBeVisible();
+    const check = async () => {
+      const { violations } = await new AxeBuilder({ page }).disableRules(['region']).analyze();
+      expect(
+        violations
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+          .map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)} ${v.nodes[0].failureSummary}`),
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(0);
+    };
+    await check();
+    await giveRut(page);
+    await page.getByRole('button', { name: 'See my accounts' }).click();
+    await check();
+    const small = await page
+      .locator('.accounts button')
+      .evaluateAll((all) =>
+        all
+          .filter((b) => b.getBoundingClientRect().height < 43.5 && b.getClientRects().length)
+          .map((b) => b.textContent),
+      );
+    expect(small).toEqual([]);
+    await tile(page, 'santander:card:0000').click();
+    await page.waitForTimeout(400);
+    await check();
+  });

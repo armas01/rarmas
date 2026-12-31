@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRun, STEPS } from '../../app/run.js';
+
+const book = {
+  accounts: [{ key: 'a' }],
+  movements: [{}, {}],
+  questions: [],
+  review: [],
+  joined: 1,
+  waiting: [],
+  links: {},
+};
+/** A run with every outside part replaced; `over` changes one of them. */
+function setup(over = {}) {
+  const log = [];
+  const deps = {
+    connect: async () => (log.push('connect'), 'token'),
+    gmail: async (path) => {
+      log.push(path.split('?')[0]);
+      if (path.startsWith('messages?')) return { messages: [{ id: 'm1' }, { id: 'm2' }] };
+      if (path.includes('/attachments/')) return { data: 'JVBERg' };
+      return { id: path.split('/')[1].split('?')[0] };
+    },
+    engine: {
+      start: async () => log.push('start'),
+      query: async () => 'q',
+      message: async (raw) =>
+        raw.id === 'm1'
+          ? { is: 'statement', bank: 'santander', day: 1, files: [{ index: 0, attachment: 'x' }] }
+          : { is: 'alert', files: [] },
+      file: async (id, index, bytes, password) => (
+        log.push(`file:${password ?? ''}`),
+        { state: 'opened', bank: 'santander' }
+      ),
+      finish: async () => book,
+      stop: () => log.push('stop'),
+    },
+    stored: async () => null,
+    save: async () => log.push('save'),
+    askRut: async () => '',
+    rut: () => '123456785',
+    waiting: [],
+    ...over,
+  };
+  const run = createRun({ ...deps, gmail: (...a) => deps.gmail(...a) });
+  return { run, log, deps, states: () => run.steps.map((s) => s.state) };
+}
+
+test('goes once through the seven steps, in order', async () => {
+  const { run, log, states } = setup();
+  assert.deepEqual(STEPS, [
+    'Connect Gmail',
+    'Find bank emails',
+    'Open statements',
+    'Read movements',
+    'Match accounts',
+    'Check balances',
+    'Save encrypted',
+  ]);
+  assert.equal(await run.go(), true);
+  assert.deepEqual(states(), Array(7).fill('done'));
+  assert.deepEqual(log, [
+    'connect',
+    'start',
+    'messages',
+    'messages/m1',
+    'messages/m2',
+    'messages/m1/attachments/x',
+    'file:',
+    'save',
+  ]);
+  assert.match(run.steps[1].text, /2 found/);
+  assert.match(run.steps[2].text, /1 of 1 opened/);
+});
+
+test('a failure stops there, saves nothing and continues from that step', async () => {
+  let broken = true;
+  const s = setup();
+  const file = s.deps.engine.file;
+  s.deps.engine.file = async (...a) => {
+    if (broken) throw Object.assign(Error('Gmail is not answering. Try again in a moment.'), { retry: true });
+    return file(...a);
+  };
+  assert.equal(await s.run.go(), false);
+  assert.deepEqual(s.states(), ['done', 'done', 'failed', 'waiting', 'waiting', 'waiting', 'waiting']);
+  assert.equal(s.run.steps[2].error, 'Gmail is not answering. Try again in a moment.');
+  assert.ok(!s.log.includes('save'));
+  broken = false;
+  s.log.length = 0;
+  assert.equal(await s.run.go(), true);
+  assert.ok(!s.log.includes('messages') && !s.log.includes('connect'), 'what was done is not done again');
+});
+
+test('expired access halfway asks to reconnect and carries on', async () => {
+  const s = setup();
+  const gmail = s.deps.gmail;
+  let expired = true;
+  s.deps.gmail = async (path, token) => {
+    if (path.startsWith('messages/m2') && expired)
+      throw Object.assign(Error('Google access expired.'), { reconnect: true });
+    return gmail(path, token);
+  };
+  assert.equal(await s.run.go(), false);
+  assert.equal(s.run.steps[1].state, 'failed');
+  expired = false;
+  s.log.length = 0;
+  assert.equal(await s.run.go(), true);
+  assert.equal(s.log[0], 'connect');
+  assert.ok(!s.log.includes('messages/m1'), 'the email already read is not read again');
+});
+
+test('one bad file becomes a note and the rest goes on', async () => {
+  for (const [state, note] of [
+    ['locked', /password/],
+    ['unreadable', /could not be read/],
+    ['unknown', /not read yet/],
+  ]) {
+    const s = setup();
+    s.deps.engine.file = async () => ({ state, bank: 'santander' });
+    assert.equal(await s.run.go(), true);
+    assert.equal(s.run.steps[2].state, 'notes');
+    assert.equal(s.run.notes.length, 1);
+    assert.match(s.run.notes[0].text, note);
+    assert.equal(s.run.notes[0].locked, state === 'locked');
+  }
+});
+
+test('an email that is gone does not stop the run', async () => {
+  const s = setup();
+  const gmail = s.deps.gmail;
+  s.deps.gmail = async (p, t) => {
+    if (p.startsWith('messages/m2')) throw Object.assign(Error('gone'), { gone: true });
+    return gmail(p, t);
+  };
+  assert.equal(await s.run.go(), true);
+  assert.equal(s.run.steps[1].state, 'notes');
+});
+
+test('the RUT is asked for once, only when a statement needs it', async () => {
+  let asked = 0;
+  let rut = '';
+  const s = setup({ rut: () => rut, askRut: async () => (asked++, (rut = '123456785')) });
+  s.deps.engine.file = async () => ({ state: rut ? 'opened' : 'rut', bank: 'santander' });
+  assert.equal(await s.run.go(), true);
+  assert.equal(asked, 1);
+  const none = setup({ rut: () => '', askRut: async () => assert.fail('not needed') });
+  none.deps.engine.message = async () => ({ is: 'alert', files: [] });
+  assert.equal(await none.run.go(), true);
+});
+
+test('skipping the RUT leaves the statements waiting', async () => {
+  const s = setup({ rut: () => '', askRut: async () => '' });
+  s.deps.engine.file = async () => ({ state: 'rut', bank: 'santander' });
+  assert.equal(await s.run.go(), true);
+  assert.match(s.run.notes[0].text, /RUT/);
+});
+
+test('a password typed in later opens the file and saves again', async () => {
+  const s = setup({ stored: async () => new Uint8Array([1]) });
+  s.deps.engine.file = async (id, i, bytes, password) => ({
+    state: password === 'right' ? 'opened' : 'locked',
+    bank: 'santander',
+  });
+  await s.run.go();
+  assert.equal(await s.run.unlock('m1:0', 'wrong'), false);
+  s.log.length = 0;
+  assert.equal(await s.run.unlock('m1:0', 'right'), true);
+  assert.deepEqual([s.run.notes, s.log], [[], ['save']]);
+});
+
+test('statements still locked from before are tried again', async () => {
+  const s = setup({
+    waiting: ['old:0'],
+    stored: async (ref) => (ref === 'old:0' ? new Uint8Array([1]) : null),
+  });
+  await s.run.go();
+  assert.match(s.run.steps[2].text, /2 of 2 opened/);
+});
+
+test('cancelling saves nothing and stops Python', async () => {
+  const s = setup();
+  s.deps.engine.finish = async () => (s.run.cancel(), book);
+  assert.equal(await s.run.go(), false);
+  assert.ok(!s.log.includes('save') && s.log.includes('stop'));
+  assert.equal(s.run.cancelled, true);
+});
+
+test('what needs a look is said, not hidden', async () => {
+  const s = setup();
+  s.deps.engine.message = async () => ({ is: 'forged', files: [] });
+  s.deps.engine.finish = async () => ({
+    ...book,
+    review: [{ why: 'sum' }, { why: 'which' }],
+    questions: [{}],
+  });
+  await s.run.go();
+  assert.match(s.run.steps[1].text, /2 rejected/);
+  assert.equal(s.run.steps[4].state, 'notes');
+  assert.equal(s.run.steps[5].state, 'notes');
+});
+
+test('if Python cannot start, trying again starts it', async () => {
+  const s = setup();
+  let broken = true;
+  s.deps.engine.start = async () => {
+    s.log.push('start');
+    if (broken) throw Error('could not be downloaded');
+  };
+  assert.equal(await s.run.go(), false);
+  assert.equal(s.run.steps[0].state, 'failed');
+  broken = false;
+  s.log.length = 0;
+  assert.equal(await s.run.go(), true);
+  assert.deepEqual(s.log.slice(0, 2), ['start', 'messages'], 'Google is not asked again');
+});

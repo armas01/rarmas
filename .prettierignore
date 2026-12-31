@@ -10,3 +10,7 @@ docs
 .superpowers
 .ice
 public/saldo/
+saldo/tests/mailbox.json
+saldo/tests/js/old-vault.json
+saldo/pipeline
+saldo/vendor

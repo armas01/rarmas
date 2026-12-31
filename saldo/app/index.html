@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; worker-src blob:; connect-src 'self' https://gmail.googleapis.com https://rxncdqmbnnaxdsnodlzc.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'"
+  />
+  <meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /><title>
+    Saldo · Personal finance
+  </title>
+  <link rel="stylesheet" href="style.css" />
+  <body class="sealed">
+    <header>
+      <div class="wrap row">
+        <a class="brand" href="#home"><i>≋</i> Saldo</a>
+        <nav>
+          <a href="#home">Overview</a><a href="#accounts">Accounts</a><a href="#activity">Activity</a
+          ><a href="#invest">Investments</a>
+        </nav>
+        <div class="tools">
+          <button id="profile" data-action="switch"></button
+          ><button id="theme" aria-label="Toggle dark mode"></button
+          ><button class="primary" data-action="expense">＋ Add expense</button>
+        </div>
+      </div>
+    </header>
+    <div class="vaultbar wrap">
+      <button id="backup">Download backup</button><button id="lock">Lock</button>
+    </div>
+    <aside id="warning" role="alert"></aside>
+    <main></main>
+    <dialog id="editor" aria-labelledby="formTitle">
+      <form novalidate>
+        <h2 id="formTitle"></h2>
+        <section></section>
+        <p role="alert"></p>
+        <div class="row">
+          <button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <div id="gate">
+      <article>
+        <div class="brand"><i>≋</i> Saldo</div>
+        <h1 id="prompt"></h1>
+        <p id="guidance"></p>
+        <form id="unlock">
+          <label
+            >Passphrase<input
+              id="password"
+              required
+              type="password"
+              autocomplete="current-password"
+              maxlength="512"
+          /></label>
+          <label id="confirmLine"
+            >Confirm passphrase<input id="repeat" type="password" autocomplete="new-password" maxlength="512"
+          /></label>
+          <button class="primary" id="enter">Unlock</button>
+        </form>
+        <details>
+          <summary>Restore an encrypted backup</summary>
+          <p>
+            Choose a Saldo backup and use its passphrase. Restore into an empty browser profile to keep your
+            existing vault.
+          </p>
+          <input id="file" type="file" accept=".json" aria-label="Encrypted backup" />
+          <button id="previous" hidden>Use previous local snapshot</button>
+        </details>
+        <p id="error" role="status"></p>
+      </article>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
