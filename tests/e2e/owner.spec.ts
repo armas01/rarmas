@@ -22,10 +22,13 @@ for (const path of ['/', '/card/']) {
     expect(code).not.toMatch(/soy_dueno|signInWithOAuth/);
     expect(database).toEqual([]);
 
-    // Positive control: a click does load it and heads for Google.
+    // Positive control: a click does load it, the pattern finds it, and it heads for Google.
     const authorize = page.waitForRequest((r) => r.url().includes('/auth/v1/authorize'));
     await account(page).click();
     expect((await authorize).url()).toContain('provider=google');
+    const loaded = (await Promise.all(scripts)).join('\n');
+    expect(loaded).toContain('soy_dueno');
+    expect(loaded).toContain('signInWithOAuth');
   });
 }
 
@@ -90,7 +93,9 @@ for (const [fault, verdict] of [
     await seedSession(page);
     await mockSupabase(page, typeof verdict === 'number' ? verdict : true);
     if (verdict === 'hang') await page.route(`${cfg.url}/rest/v1/rpc/soy_dueno`, () => {});
+    const asked = page.waitForRequest((r) => r.url().endsWith('/rest/v1/rpc/soy_dueno'));
     await page.goto('/card/');
+    await asked;
     // The button says so once the check has started; the hung one gives up after 8 s.
     await expect(account(page)).toHaveAccessibleName('Sign out');
     await page.waitForTimeout(verdict === 'hang' ? 9_000 : 1_000);
@@ -122,12 +127,100 @@ test('says so when Google cannot be opened', async ({ page, context }) => {
   await expect(account(page)).toBeEnabled();
 });
 
-test('the bar is accessible and leaves the footer clear', async ({ page }) => {
+test('with the bar shown the page is accessible and no footer link is covered', async ({ page }) => {
   await asOwner(page);
   await page.goto('/');
   await expect(bar(page)).toBeVisible();
-  const { violations } = await new AxeBuilder({ page }).include('[data-owner-bar]').analyze();
-  expect(violations).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const links = page.locator('footer.footer a');
+  for (const link of await links.all()) {
+    await link.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        link.evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }),
+      )
+      .toBe(true);
+  }
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(
+    violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
+  ).toEqual([]);
+});
+
+test('keyboard focus is never left under the bar', async ({ page }) => {
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  const reserved = await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+  expect(parseFloat(reserved)).toBeGreaterThanOrEqual((await bar(page).boundingBox())!.height - 1);
+});
+
+test('with large text at 320 px every item in the bar stays reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  for (const item of await bar(page).locator('a, button').all()) {
+    await item.scrollIntoViewIfNeeded();
+    const box = (await item.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(321);
+    // The label is inside its own button, not squeezed over its neighbours.
+    expect(await item.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('signing out in another tab takes the bar off this one, a token refresh does not', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  for (const p of [page, other]) {
+    await asOwner(p);
+    await p.goto('/');
+    await expect(bar(p)).toBeVisible();
+  }
+  await other.evaluate(() => Object.assign(window, { same: true }));
+  await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key) + ' '), AUTH_KEY);
+  await other.waitForTimeout(500);
+  expect(await other.evaluate(() => 'same' in window)).toBe(true);
+  await bar(page).getByRole('button').click();
+  await expect(bar(other)).toHaveCount(0);
+  await expect(account(other)).not.toHaveAccessibleName('Sign out');
+});
+
+test('a page restored after the session went away drops the bar', async ({ page, context }) => {
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  await context.setOffline(true);
+  await page.evaluate((key) => {
+    localStorage.removeItem(key);
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  }, AUTH_KEY);
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-is-owner', '');
+});
+
+test('if the login code fails to load, the device is kept and only sign-in blames Google', async ({
+  page,
+}) => {
+  await page.route('**/_astro/mode.*.js', (route) => route.abort());
+  await page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+  await seedSession(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await account(page).click();
+  await expect(account(page)).toBeEnabled();
+  await expect(account(page)).toBeFocused();
+  await expect(page.locator('[data-account-msg]')).toBeEmpty();
+  expect(await stored(page, 'card:owner')).toBe('1');
+  await page.evaluate((key) => localStorage.removeItem(key), AUTH_KEY);
+  await account(page).click();
+  await expect(page.locator('[data-account-msg]')).toHaveText("Couldn't open Google. Try again.");
 });
 
 for (const path of ['/', '/card/']) {

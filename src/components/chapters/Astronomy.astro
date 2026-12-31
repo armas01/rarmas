@@ -1,13 +1,424 @@
 ---
+// A night over the Andes: the Milky Way, three constellations as seen from Santiago and an observatory.
+// Everything is drawn here at build time; the script only chooses which constellation is inked.
 import ChapterFrame from './ChapterFrame.astro';
+import { constellations, project, type Constellation } from '../../data/stars';
 import type { Content } from '../../content/schema';
 
 interface Props {
   chapter: Content['beyond']['chapters'][number];
 }
 const { chapter } = Astro.props;
+
+// The panel is a 400 x 300 drawing. `box` is the button, `fit` the space its figure fills.
+const layout = {
+  orion: { box: [10, 8, 136, 196], fit: [24, 24, 106, 150] },
+  crux: { box: [158, 28, 96, 136], fit: [178, 46, 56, 86] },
+  scorpius: { box: [260, 8, 134, 190], fit: [271, 26, 112, 138] },
+} as const;
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+const figures = (['crux', 'orion', 'scorpius'] as const).map((key) => {
+  const c: Constellation = constellations[key];
+  const { box, fit } = layout[key];
+  const flat = Object.entries(c.stars).map(([name, star]) => ({
+    name,
+    star,
+    ...project(star, c.centre, c.up),
+  }));
+  const xs = flat.map((p) => p.x);
+  const ys = flat.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.min(fit[2] / (maxX - minX), fit[3] / (maxY - minY));
+  const stars = flat.map((p) => ({
+    name: p.name,
+    tint: p.star.tint ?? 'white',
+    x: round(fit[0] + fit[2] / 2 + (p.x - (minX + maxX) / 2) * scale),
+    y: round(fit[1] + fit[3] / 2 + (p.y - (minY + maxY) / 2) * scale),
+    // Each magnitude is visibly smaller than the one before
+    r: round(Math.max(0.9, 3.7 * 10 ** (-0.14 * p.star.mag))),
+    bright: p.star.mag < 1.8,
+  }));
+  const by = new Map(stars.map((p) => [p.name, p]));
+
+  // One segment per pair, stopping short of both stars as on a star chart
+  const segments = c.lines.flatMap((chain) =>
+    chain.slice(1).map((to, i) => {
+      const a = by.get(chain[i])!;
+      const b = by.get(to)!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const trimA = Math.min(a.r + 2, len * 0.26) / len;
+      const trimB = Math.min(b.r + 2, len * 0.26) / len;
+      return {
+        x1: round(a.x + (b.x - a.x) * trimA),
+        y1: round(a.y + (b.y - a.y) * trimA),
+        x2: round(b.x - (b.x - a.x) * trimB),
+        y2: round(b.y - (b.y - a.y) * trimB),
+      };
+    }),
+  );
+  const bottom = Math.max(...stars.map((p) => p.y + p.r));
+  // Scorpius leans: its name sits under the claws, not under the empty middle of its box
+  const centreX = key === 'scorpius' ? by.get('Dschubba')!.x : fit[0] + fit[2] / 2;
+  return {
+    key,
+    label: chapter.labels[key],
+    box,
+    stars,
+    segments,
+    step: round(1.5 / segments.length),
+    name: {
+      left: `${round(((centreX - box[0]) / box[2]) * 100)}%`,
+      top: `${round(((bottom + 7 - box[1]) / box[3]) * 100)}%`,
+    },
+  };
+});
+
+// Field stars and the Milky Way: seeded, so every build draws the same sky.
+let seed = 7;
+const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+/** Zero-length strokes with round caps: hundreds of dots in one path. */
+const dots = (count: number, at: () => [number, number]) =>
+  Array.from({ length: count }, at)
+    .filter(([x, y]) => x > 0 && x < 400 && y > 0 && y < 262)
+    .map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`)
+    .join('');
+
+// The band arcs from the upper right, past the Cross, down to the western ridge.
+const band =
+  (spread: number, lane = 0) =>
+  (): [number, number] => {
+    const t = rand();
+    const x = (1 - t) ** 2 * 372 + 2 * (1 - t) * t * 190 + t ** 2 * 20;
+    const y = (1 - t) ** 2 * -20 + 2 * (1 - t) * t * 118 + t ** 2 * 246;
+    let off = gauss() * spread * (1.25 - t * 0.5);
+    // Leave the dark dust lane that splits the band
+    if (lane && Math.abs(off - 5) < lane * (0.5 + rand())) off += lane * 2.4;
+    return [x + off * 0.66, y + off * 0.75];
+  };
+const field = (): [number, number] => [rand() * 400, rand() * 250];
+
+const milkyWay = [
+  { d: dots(620, band(22, 5)), w: 0.55, o: 0.34 },
+  { d: dots(260, band(13, 6)), w: 0.7, o: 0.55 },
+  { d: dots(70, band(9)), w: 1.1, o: 0.7 },
+  { d: dots(130, field), w: 0.8, o: 0.34 },
+  { d: dots(34, field), w: 1.3, o: 0.55 },
+];
 ---
 
 <ChapterFrame chapter={chapter} hue={232}>
-  <div slot="visual" class="visual" data-motion="constellations"></div>
+  <div slot="visual" class="visual" data-motion="constellations">
+    <div class="stage">
+      <svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <radialGradient id="sky-haze">
+            <stop offset="0" stop-color="#a9b8ff" stop-opacity="0.17"></stop>
+            <stop offset="0.55" stop-color="#8d9cf5" stop-opacity="0.07"></stop>
+            <stop offset="1" stop-color="#8d9cf5" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="sky-glow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="hsl(232 80% 62%)" stop-opacity="0"></stop>
+            <stop offset="1" stop-color="hsl(245 80% 68%)" stop-opacity="0.34"></stop>
+          </linearGradient>
+          <linearGradient id="far-ridge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1b1d33"></stop>
+            <stop offset="1" stop-color="#121322"></stop>
+          </linearGradient>
+        </defs>
+        <rect y="150" width="400" height="110" fill="url(#sky-glow)"></rect>
+        <ellipse
+          cx="205"
+          cy="105"
+          rx="250"
+          ry="52"
+          transform="rotate(-38 205 105)"
+          fill="url(#sky-haze)"
+        ></ellipse>
+        <ellipse
+          cx="268"
+          cy="62"
+          rx="88"
+          ry="30"
+          transform="rotate(-42 268 62)"
+          fill="url(#sky-haze)"
+        ></ellipse>
+        <g class="milky">
+          {milkyWay.map((m) => (
+            <path d={m.d} stroke-width={m.w} opacity={m.o} />
+          ))}
+        </g>
+
+        <!-- Three ranges, each nearer and darker; snow stays on the far summits -->
+        <path
+          fill="url(#far-ridge)"
+          d="M0 229 L14 222 L23 224 L41 209 L47 212 L61 196 L68 203 L74 201 L90 217 L101 214 L118 228 L139 224 L152 231 L170 221 L181 224 L196 215 L214 226 L233 222 L248 229 L262 214 L268 216 L287 193 L294 201 L303 198 L318 213 L327 210 L343 225 L358 214 L366 217 L379 205 L400 219 V300 H0 Z"
+        ></path>
+        <path
+          class="rim"
+          d="M0 229 L14 222 L23 224 L41 209 L47 212 L61 196 L68 203 L74 201 L90 217 L101 214 L118 228 L139 224 L152 231 L170 221 L181 224 L196 215 L214 226 L233 222 L248 229 L262 214 L268 216 L287 193 L294 201 L303 198 L318 213 L327 210 L343 225 L358 214 L366 217 L379 205 L400 219"
+        ></path>
+        <path
+          class="snow"
+          d="M41 209 L47 212 L61 196 L68 203 L74 201 L83 210 L77 209 L74 214 L70 207 L66 211 L62 204 L56 212 L53 208 Z M262 214 L268 216 L287 193 L294 201 L303 198 L312 207 L306 206 L304 212 L298 205 L293 210 L288 202 L281 211 L277 208 L271 214 Z"
+        ></path>
+        <path
+          class="couloir"
+          d="M61 196 L60 208 L52 219 M68 203 L75 217 L73 224 M287 193 L285 207 L275 222 M303 198 L305 214 L315 225"
+        ></path>
+        <path
+          fill="#101120"
+          d="M0 247 L19 240 L31 243 L52 231 L66 236 L84 229 L103 243 L121 240 L140 250 L163 242 L188 247 L214 241 L239 251 L257 243 L276 246 L297 233 L311 239 L329 235 L352 247 L371 240 L386 243 L400 237 V300 H0 Z"
+        ></path>
+        <path
+          class="rim faint"
+          d="M0 247 L19 240 L31 243 L52 231 L66 236 L84 229 L103 243 L121 240 L140 250 L163 242 L188 247 L214 241 L239 251 L257 243 L276 246 L297 233 L311 239 L329 235 L352 247 L371 240 L386 243 L400 237"
+        ></path>
+        <path
+          fill="#0a0a11"
+          d="M0 266 L17 263 L29 265 L44 257 L58 259 L69 255 L84 259 L98 268 L119 270 L134 264 L147 265 L162 254 L170 252 L178 244 L184 243 L222 243 L229 249 L236 248 L247 258 L263 261 L279 271 L301 269 L318 260 L332 262 L347 253 L361 257 L375 254 L388 261 L400 258 V300 H0 Z"
+        ></path>
+        <path
+          class="rim"
+          d="M0 266 L17 263 L29 265 L44 257 L58 259 L69 255 L84 259 L98 268 L119 270 L134 264 L147 265 L162 254 L170 252 L178 244 L184 243 L222 243 L229 249 L236 248 L247 258 L263 261 L279 271 L301 269 L318 260 L332 262 L347 253 L361 257 L375 254 L388 261 L400 258"
+        ></path>
+        <path
+          class="couloir"
+          d="M178 244 L170 263 L156 275 M222 243 L231 262 L229 272 L241 284 M69 255 L77 271 L72 281 M347 253 L339 268 L345 279"
+        ></path>
+
+        <!-- Observatory on the summit: drum, dome with its slit open, and the control room -->
+        <g class="observatory" transform="translate(201 243) scale(1.3) translate(-200 -234)">
+          <path class="shell-fill" d="M186 234 V221 H214 V234 Z M214 234 V227 H229 V234 Z"></path>
+          <path
+            class="shell-fill"
+            d="M184.5 221 C184.5 210 191.5 204 200 204 C208.5 204 215.5 210 215.5 221 Z"
+          ></path>
+          <path class="slit" d="M197.5 221 L199.3 204 C202 204 204.6 204.6 206.4 205.6 L205 221 Z"></path>
+          <path class="lamp" d="M219 229.5 H223 V231.5 H219 Z"></path>
+          <path
+            class="draw"
+            d="M186 234 V221 M214 221 V234 M183.5 221 H216.5 M184.5 221 C184.5 210 191.5 204 200 204 C208.5 204 215.5 210 215.5 221 M197.5 221 L199.3 204 M205 221 L206.4 205.6 M214 227 H229 V234 M184 234 H231"
+          ></path>
+          <path
+            class="draw faint"
+            d="M189 220 C189.5 212 192.5 207.5 196 205.5 M211.5 220 C211.5 214 210 209.5 208 207 M192 221 V234 M208 221 V234"
+          ></path>
+        </g>
+
+        <!-- Someone at a small telescope, pointed at the Cross -->
+        <g class="observer" transform="translate(59 259)">
+          <path class="draw" d="M0 -14 L-6 0 M0 -14 L7 -0.5 M0 -14 L1.5 -1"></path>
+          <path class="tube" d="M-7.5 -11.5 L8 -25.5 L11 -22 L-4.8 -8.6 Z"></path>
+          <circle class="shell-fill draw" cx="-10.5" cy="-16.5" r="2.9"></circle>
+          <path
+            class="shell-fill draw"
+            d="M-11.5 -13.5 C-15.5 -12.5 -17 -9 -16.5 -5.5 L-19 1 H-16.5 L-13.8 -4 L-12.5 1 H-10 L-11.5 -6.5 L-9.5 -9.5 L-7 -10 L-7.2 -11.6 L-10 -11.8 Z"
+          ></path>
+        </g>
+      </svg>
+
+      {figures.map((f) => (
+        <button
+          type="button"
+          class="constellation"
+          data-constellation={f.key}
+          aria-label={f.label}
+          aria-pressed="false"
+          style={`left:${f.box[0] / 4}%;top:${f.box[1] / 3}%;width:${f.box[2] / 4}%;height:${f.box[3] / 3}%;--step:${f.step}s`}
+        >
+          <svg viewBox={f.box.join(' ')} aria-hidden="true">
+            <g class="lines">
+              {f.segments.map((l, i) => (
+                <line {...l} pathLength="1" style={`--i:${i}`} />
+              ))}
+            </g>
+            <g class="stars">
+              {f.stars.map((p) => (
+                <g class={p.tint} data-star={p.name}>
+                  {p.bright && <circle class="halo" cx={p.x} cy={p.y} r={p.r * 3.2} />}
+                  <circle class="core" cx={p.x} cy={p.y} r={p.r} />
+                </g>
+              ))}
+            </g>
+          </svg>
+          <span class="name" style={`left:${f.name.left};top:${f.name.top}`} aria-hidden="true">
+            {f.label}
+          </span>
+        </button>
+      ))}
+    </div>
+  </div>
 </ChapterFrame>
+
+<style>
+  .stage {
+    position: absolute;
+    inset: 0;
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .milky path {
+    fill: none;
+    stroke: #dfe4ff;
+    stroke-linecap: round;
+  }
+  .rim,
+  .draw {
+    fill: none;
+    stroke: hsl(232 70% 80% / 0.55);
+    stroke-width: 1.75px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .rim {
+    stroke: hsl(232 70% 76% / 0.3);
+  }
+  .faint {
+    stroke: hsl(232 70% 80% / 0.25);
+  }
+  .snow {
+    fill: hsl(228 60% 88% / 0.34);
+  }
+  .couloir {
+    fill: none;
+    stroke: hsl(232 70% 80% / 0.16);
+    stroke-width: 1px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .lamp {
+    fill: #ffd9a8;
+  }
+  .tube {
+    fill: hsl(232 60% 76% / 0.85);
+  }
+  .shell-fill {
+    fill: #14162a;
+  }
+  .slit {
+    fill: hsl(232 90% 74% / 0.75);
+  }
+
+  .constellation {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-2);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .constellation:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .constellation svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .warm {
+    --star: #ffc9a3;
+  }
+  .cool {
+    --star: #c6dcff;
+  }
+  .white {
+    --star: #f4f4fb;
+  }
+  .core {
+    fill: var(--star);
+  }
+  .halo {
+    fill: var(--star);
+    opacity: 0.1;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0.7);
+    transition:
+      opacity var(--dur-2) var(--ease-out),
+      transform var(--dur-2) var(--ease-out);
+  }
+  .constellation:hover .halo,
+  .constellation[aria-pressed='true'] .halo {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+
+  /* Without the script every figure is inked. Drawn units: about 1.75 px on screen. */
+  .lines line {
+    stroke: hsl(232 95% 80%);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .name {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    color: hsl(232 100% 90%);
+    text-shadow: 0 0 8px #0a0a12;
+    pointer-events: none;
+  }
+
+  /* With it, one figure at a time: lines run star to star, then the name arrives. */
+  [data-live] .lines line {
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      opacity var(--dur-1) linear,
+      stroke-dashoffset 0s linear var(--dur-1);
+  }
+  [data-live] .constellation[aria-pressed='true'] line {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition:
+      opacity 0s linear calc(var(--i) * var(--step)),
+      stroke-dashoffset var(--step) cubic-bezier(0.35, 0, 0.25, 1) calc(var(--i) * var(--step));
+  }
+  [data-live] .name {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+    transition:
+      opacity var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out);
+  }
+  [data-live] .constellation[aria-pressed='true'] .name {
+    opacity: 1;
+    transform: translateX(-50%);
+    transition-delay: 1.45s;
+  }
+
+  @media (max-width: 600px) {
+    .lines line {
+      stroke-width: 1.5;
+    }
+  }
+  @media (max-width: 480px) {
+    .lines line {
+      stroke-width: 1.7;
+    }
+    .name {
+      font-size: 0.75rem;
+    }
+  }
+</style>
