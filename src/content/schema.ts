@@ -143,6 +143,7 @@ export const ContentSchema = z.object({
     printQr: Text,
     linkToShare: Text,
     downloadCv: Text,
+    accountFailed: Text,
     emailMenu: z.object({
       title: Text,
       mailApp: Text,
