@@ -45,12 +45,6 @@ describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
   it('has two views, the CV role and the public projects', () => {
     expect(c.nav.views.map((v) => v.href)).toEqual(locale === 'es' ? ['/es/', '/es/card/'] : ['/', '/card/']);
     expect(c.nav.links.map((l) => l.href)).toEqual(['#strategy', '#agents', '#path', '#projects', '#photos']);
-      '#strategy',
-      '#agents',
-      '#timeline',
-      '#beyond',
-      '#projects',
-    ]);
     expect(c.card.role).toBe('Strategy & Planning Analyst');
     expect(c.projects.items.map((p) => [p.id, p.line])).toEqual([
       ['agricultura', 'hike'],
