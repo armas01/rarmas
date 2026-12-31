@@ -9,7 +9,7 @@ if (!base) {
 const html = /^text\/html/;
 // [path, expected content type, text the body must contain]
 const checks = [
-  ['/', html, 'id="beyond"'],
+  ['/', html, 'id="photos"'],
   ['/es/', html, 'lang="es-CL"'],
   ['/card/', html, 'data-card'],
   ['/es/card/', html, 'Guardar contacto'],

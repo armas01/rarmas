@@ -1,14 +1,146 @@
 ---
 import Section from '../layout/Section.astro';
+import Button from '../ui/Button.astro';
+import PhotoSlot from '../ui/PhotoSlot.astro';
+import Sky from '../drawings/Sky.astro';
+import Road from '../drawings/Road.astro';
+import Summit from '../drawings/Summit.astro';
+import Ski from '../drawings/Ski.astro';
+import Tennis from '../drawings/Tennis.astro';
+import Workbench from '../drawings/Workbench.astro';
 import { getContent } from '../../content/schema';
 const { gallery } = getContent(Astro.currentLocale);
+
+const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tennis, workbench: Workbench };
 ---
 
 <Section id="photos" scene="dawn" aliases={['beyond']} labelledby="photos-title">
   <div class="shell">
-    <p class="eyebrow">{gallery.eyebrow}</p>
-    <h2 id="photos-title" class="h2">
-      {gallery.title}
-    </h2>
+    <div class="head" data-motion="reveal-up">
+      <div>
+        <p class="eyebrow">{gallery.eyebrow}</p>
+        <h2 id="photos-title">{gallery.title}</h2>
+        <p class="body">{gallery.body}</p>
+      </div>
+      <Button href={gallery.cta.href} variant="ghost" external>
+        {gallery.cta.label}
+      </Button>
+    </div>
+    <ul class="grid" data-motion="reveal-up" data-motion-stagger="0.07">
+      {gallery.photos.map((photo) => {
+        const Drawing = drawings[photo.drawing];
+        return (
+          <li>
+            <PhotoSlot src={photo.src} alt={photo.alt} caption={photo.caption} ratio={null}>
+              <Drawing />
+            </PhotoSlot>
+          </li>
+        );
+      })}
+    </ul>
   </div>
 </Section>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-7);
+  }
+  h2 {
+    margin-top: var(--space-4);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .body {
+    margin-top: var(--space-4);
+    max-width: 48ch;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  /* A backing of its own against the dawn. */
+  .head :global(.btn) {
+    background: var(--surface);
+  }
+
+  /* Six frames that tile without holes: two columns, then four. */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(160px, 34vw, 256px);
+    gap: var(--space-3);
+    margin: var(--space-7) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li:first-child,
+  li:last-child {
+    grid-column: span 2;
+  }
+  @media (min-width: 900px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: clamp(192px, 19vw, 248px);
+      gap: var(--space-4);
+    }
+    li:first-child {
+      grid-row: span 2;
+    }
+    li:nth-child(2),
+    li:nth-child(5),
+    li:last-child {
+      grid-column: span 2;
+    }
+  }
+
+  li {
+    position: relative;
+    border-radius: var(--radius-2);
+    box-shadow: var(--edge);
+  }
+  li :global(.slot) {
+    height: 100%;
+    border-radius: inherit;
+  }
+  /* The corners of a viewfinder. They close in on the frame being looked at. */
+  li::after {
+    --c: rgb(255 255 255 / 0.75);
+    content: '';
+    position: absolute;
+    inset: var(--space-3);
+    pointer-events: none;
+    opacity: 0.45;
+    background:
+      linear-gradient(var(--c), var(--c)) 0 0 / 16px 1.5px,
+      linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 16px,
+      linear-gradient(var(--c), var(--c)) 100% 0 / 16px 1.5px,
+      linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 16px,
+      linear-gradient(var(--c), var(--c)) 0 100% / 16px 1.5px,
+      linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 16px,
+      linear-gradient(var(--c), var(--c)) 100% 100% / 16px 1.5px,
+      linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 16px;
+    background-repeat: no-repeat;
+    transition:
+      opacity var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out);
+  }
+  @media (hover: hover) {
+    li:hover::after {
+      opacity: 1;
+      transform: scale(0.97);
+    }
+    li:hover :global(.drawing svg),
+    li:hover :global(img) {
+      transform: scale(1.04);
+    }
+  }
+  li :global(img) {
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+</style>

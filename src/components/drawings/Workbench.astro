@@ -1,0 +1,38 @@
+---
+// The printer on the workbench, half-way through a part.
+import Scene from './Scene.astro';
+
+// A gear, printed up to the nozzle.
+const layers = Array.from({ length: 11 }, (_, i) => `M164 ${224 - i * 5} H236`).join(' ');
+---
+
+<Scene hue={265} light="50% 70%">
+  <path
+    class="faint"
+    d="M-400 236 H800 M-400 60 H-120 M520 60 H800 M20 90 H76 M20 90 V76 M76 90 V76 M326 118 H386 M338 118 V92 H352 V118 M360 118 V100 H374 V118"
+  />
+  <path class="near" style="stroke:none" d="M-400 244 H800 V640 H-400 Z" />
+  <path d="M-400 244 H800" />
+  <path class="solid" d="M98 244 V60 H116 V244 M284 244 V60 H302 V244 M98 60 H302 V46 H98 Z" />
+  <path class="faint" d="M107 68 V216 M293 68 V216" />
+  <path class="solid" d="M92 244 H308 V262 H92 Z M124 232 H276 V244 H124 Z" />
+  <circle class="glow" cx="110" cy="253" r="3" />
+  <path class="faint" d="M122 253 H158 M252 250 H292 V256 H252 Z" />
+  <path class="paint" d="M164 232 H236 V172 H220 V184 H206 V172 H194 V184 H180 V172 H164 Z" />
+  <path class="faint" d={layers} />
+  <path class="accent" d="M164 232 V172 H180 V184 H194 V172 H206 M236 232 V172" />
+  <path style="stroke-dasharray:3 6" class="faint" d="M206 172 V184 H220 V172 H236" />
+  <path class="solid" d="M84 124 H316 V138 H84 Z" />
+  <path class="solid" d="M186 108 H226 V148 H186 Z M196 148 H216 L209 162 H203 Z" />
+  <circle cx="206" cy="128" r="11" />
+  <path class="faint" d="M206 117 V139 M195 128 H217" />
+  <path class="accent" d="M206 162 V172" />
+  <circle class="glow" cx="206" cy="171" r="3.5" />
+  <path class="accent" d="M206 108 C206 74 300 20 340 164" />
+  <circle class="solid" cx="344" cy="206" r="34" />
+  <circle class="accent" cx="344" cy="206" r="24" />
+  <circle cx="344" cy="206" r="9" />
+  <path d="M322 244 L344 206 L366 244" />
+  <path class="solid" d="M46 244 L52 214 H74 L80 244 Z" />
+  <path d="M63 214 C62 198 52 194 46 196 C48 206 56 210 63 214 C64 196 72 188 82 190 C80 204 72 208 63 214" />
+</Scene>

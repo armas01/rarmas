@@ -1,0 +1,38 @@
+---
+// A serve crossing the net on an evening court.
+import Scene from './Scene.astro';
+---
+
+<Scene hue={156} light="50% 72%">
+  <path class="faint" d="M-400 150 H800 M58 150 V62 M342 150 V62" />
+  <path class="solid" d="M44 56 H72 V68 H44 Z M328 56 H356 V68 H328 Z" />
+  <path
+    class="dots"
+    style="stroke-width:3.5px"
+    d="M50 62h0 M58 62h0 M66 62h0 M334 62h0 M342 62h0 M350 62h0"
+  />
+  <path class="near" style="stroke:none" d="M-400 150 H800 V640 H-400 Z" />
+  <path class="paint" d="M118 162 H282 L360 284 H40 Z" />
+  <path d="M118 162 H282 L360 284 H40 Z M138 162 L75 284 M262 162 L325 284 M128 182 H272 M95 246 H305 M200 182 V246" />
+  <path style="fill:hsl(156 40% 8% / 0.55);stroke:none" d="M86 178 H314 V212 H86 Z" />
+  <path
+    class="faint"
+    d="M86 186 H314 M86 195 H314 M86 204 H314 M104 178 V212 M128 178 V212 M152 178 V212 M176 178 V212 M200 178 V212 M224 178 V212 M248 178 V212 M272 178 V212 M296 178 V212"
+  />
+  <path style="stroke-width:3" d="M86 214 V177 Q200 184 314 177 V214" />
+  <path class="accent" style="stroke-dasharray:2 8" d="M112 108 Q196 20 286 150 Q298 166 318 140" />
+  <circle style="fill:hsl(68 90% 62%);stroke:none" cx="254" cy="104" r="9" />
+  <path style="stroke:hsl(156 50% 12% / 0.7);stroke-width:1.2" d="M248 98 q8 6 0 12 M260 98 q-8 6 0 12" />
+  <g transform="translate(100 118) rotate(-38)">
+    <ellipse
+      class="solid"
+      cx="0"
+      cy="-16"
+      rx="19"
+      ry="25"
+      style="fill:hsl(156 40% 12% / 0.7);stroke-width:3"
+    />
+    <path class="faint" d="M-9 -37 V5 M0 -41 V9 M9 -37 V5 M-17 -28 H17 M-19 -16 H19 M-17 -4 H17" />
+    <path style="stroke-width:2.5" d="M-10 5 L-3 18 V44 H3 V18 L10 5" />
+  </g>
+</Scene>

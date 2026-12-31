@@ -1,0 +1,39 @@
+---
+// Riding into the sunset: the road winding to the horizon, seen from behind.
+import Scene from './Scene.astro';
+---
+
+<Scene hue={20} light="50% 62%">
+  <path class="faint" d="M-200 66 H-60 M20 92 H112 M300 56 H420 M330 72 H372 M560 100 H640" />
+  <path class="paint" d="M126 170 a74 74 0 0 1 148 0 Z" />
+  <path class="accent" d="M146 170 a54 54 0 0 1 108 0" />
+  <path class="faint" d="M152 146 H248 M164 132 H236 M147 158 H253" />
+  <path
+    class="far"
+    d="M-400 150 L-260 118 L-170 160 L-80 112 L-20 148 L36 104 L96 150 L128 138 L164 170 H236 L272 136 L300 150 L362 98 L428 152 L500 122 L590 164 L700 124 L800 160 V640 H-400 Z"
+  />
+  <path class="near" d="M-400 172 C-100 164 80 170 200 170 C320 170 540 162 800 174 V640 H-400 Z" />
+  <path
+    class="solid"
+    style="stroke:none"
+    d="M190 170 C176 184 252 192 244 208 C234 228 84 236 40 340 H350 C318 268 250 252 280 218 C304 190 206 188 210 170 Z"
+  />
+  <path d="M190 170 C176 184 252 192 244 208 C234 228 84 236 40 340" />
+  <path d="M210 170 C206 188 304 190 280 218 C250 252 318 268 350 340" />
+  <path
+    class="accent"
+    style="stroke-dasharray:9 11"
+    d="M200 171 C194 186 280 190 262 213 C238 242 196 246 195 340"
+  />
+  <path class="faint" d="M60 196 v-12 M322 236 v-18 M356 206 v-13 M84 240 v-18" />
+  <g transform="translate(182 232)" style="stroke:#f5f5f7">
+    <ellipse cx="0" cy="24" rx="34" ry="4" style="fill:rgb(0 0 0 / 0.5);stroke:none" />
+    <rect class="solid" x="-6.5" y="0" width="13" height="26" rx="6" />
+    <path class="solid" d="M-13 -12 H13 L9 6 H-9 Z" />
+    <path class="solid" d="M-14 -12 C-16 -32 -12 -42 0 -42 C12 -42 16 -32 14 -12 Z" />
+    <path d="M-13 -34 L-26 -22 M13 -34 L26 -22 M-33 -23 H-21 M21 -23 H33 M-30 -23 V-30 M30 -23 V-30" />
+    <circle class="solid" cx="0" cy="-52" r="10.5" />
+    <path class="accent" d="M-7 -51 H7" />
+    <path style="stroke:#ff6b4a;stroke-width:4" d="M-5 -4 H5" />
+  </g>
+</Scene>

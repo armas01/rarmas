@@ -1,0 +1,36 @@
+---
+// The top of a climb as the sun comes up.
+import Scene from './Scene.astro';
+---
+
+<Scene hue={340} light="68% 58%">
+  <circle class="paint" cx="276" cy="120" r="46" />
+  <circle class="accent" cx="276" cy="120" r="26" />
+  <path class="faint" d="M276 82 V70 M309 99 L319 90 M314 128 H327 M243 99 L233 90" />
+  <path class="faint" d="M40 96 q20 -12 38 0 q18 -8 30 2 H30 q2 -4 10 -2" />
+  <path
+    class="far"
+    d="M-400 232 L-200 170 L-90 214 L20 150 L70 176 L120 142 L190 214 L240 186 L300 136 L330 156 L368 130 L470 220 L600 160 L800 230 V640 H-400 Z"
+  />
+  <path
+    class="near"
+    d="M-400 300 L-90 268 L30 244 L92 200 L112 198 L176 96 L196 118 L210 112 L262 188 L282 190 L334 250 L430 268 L800 300 V640 H-400 Z"
+  />
+  <path
+    class="snow"
+    d="M150 138 L176 96 L196 118 L210 112 L231 144 L216 140 L207 152 L196 134 L184 146 L175 128 L163 144 Z"
+  />
+  <path class="faint" d="M176 96 L170 156 L142 196 L144 226 M210 112 L222 168 L252 214 M112 198 L104 236" />
+  <path
+    class="accent"
+    style="stroke-dasharray:2 7"
+    d="M58 296 C96 262 160 262 138 226 C122 200 190 188 164 160 C152 146 178 130 176 110"
+  />
+  <path d="M176 96 V62" />
+  <path class="glow" d="M176 63 C186 59 191 70 204 65 L200 78 C190 82 185 72 176 77 Z" />
+  <g transform="translate(134 158)">
+    <path class="solid" d="M-2 -17 C-10 -18 -10 -7 -4 -5 L0 -6 Z" />
+    <path d="M-5 4 L0 -5 L6 -2 L9 5 M0 -5 L2 -16 L9 -9 M10 -13 L13 8" />
+    <circle class="glow" cx="3.5" cy="-21" r="3.6" />
+  </g>
+</Scene>

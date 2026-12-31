@@ -28,20 +28,31 @@ afterEach(() => vi.unstubAllGlobals());
 const ctx = {} as any;
 
 describe('lazyVisual', () => {
-  it('a chapter visual loads when #beyond nears or anything in it gets focus', async () => {
-    document.body.innerHTML = '<section id="beyond"><button></button><div></div></section>';
+  it('a visual loads when its section nears or anything in that section gets focus', async () => {
+    document.body.innerHTML = '<section><button></button><div></div></section><button id="out"></button>';
     const section = document.querySelector('section')!;
     const visual = document.querySelector('div')!;
     const load = vi.fn(async () => ({ default: vi.fn() }));
     const observed: Element[] = [];
     IntersectionObserver.prototype.observe = (el: Element) => void observed.push(el);
+    const focus = (el: Element) => el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     lazyVisual(load)(visual, ctx);
     expect(observed).toEqual([section]);
-    section.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    focus(document.querySelector('#out')!);
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    focus(section.querySelector('button')!);
     near();
     await flush();
     expect(load).toHaveBeenCalledOnce();
     document.body.innerHTML = '';
+  });
+  it('a visual outside any section watches itself', () => {
+    const el = document.createElement('div');
+    const observed: Element[] = [];
+    IntersectionObserver.prototype.observe = (target: Element) => void observed.push(target);
+    lazyVisual(vi.fn())(el, ctx);
+    expect(observed).toEqual([el]);
   });
   it('loads only when near', async () => {
     const el = document.createElement('div');

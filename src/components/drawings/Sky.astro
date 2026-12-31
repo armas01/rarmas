@@ -1,0 +1,88 @@
+---
+// A night in the Andes: the Milky Way, the Southern Cross with its two pointers, and an observatory.
+import Scene from './Scene.astro';
+
+// A fixed sequence, so every build draws the same sky.
+let seed = 11;
+const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+/** Zero-length strokes with round caps: many dots in one path. */
+const dots = (count: number, at: () => [number, number]) =>
+  Array.from({ length: count }, at)
+    .filter(([, y]) => y < 215)
+    .map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`)
+    .join('');
+const band = (spread: number) => (): [number, number] => {
+  const t = rand() * 1.5 - 0.25;
+  const off = gauss() * spread;
+  return [430 - t * 470 + off * 0.6, -40 + t * 260 + off];
+};
+const field = (): [number, number] => [rand() * 900 - 250, rand() * 470 - 260];
+const stars = [
+  { d: dots(420, band(24)), w: 0.9, o: 0.4 },
+  { d: dots(110, band(12)), w: 1.6, o: 0.6 },
+  { d: dots(230, field), w: 1.1, o: 0.45 },
+  { d: dots(50, field), w: 2, o: 0.75 },
+];
+// Crux, and Alpha and Beta Centauri pointing at it.
+const cross = [
+  [118, 58, 4],
+  [128, 132, 4.6],
+  [92, 100, 4],
+  [152, 88, 3.2],
+  [42, 132, 4.2],
+  [70, 122, 3.6],
+];
+// The hook of Scorpius, higher up.
+const scorpius = [
+  [318, 2, 2.6],
+  [338, 8, 2.2],
+  [322, 24, 4.4],
+  [312, 42, 2.4],
+  [302, 68, 2.6],
+  [298, 96, 2.4],
+  [310, 116, 2.6],
+  [336, 124, 2.8],
+  [358, 110, 3],
+  [352, 92, 2.4],
+];
+---
+
+<Scene hue={228} light="72% 68%">
+  {stars.map((s) => (
+    <path class="dots" d={s.d} style={`stroke-width:${s.w}px`} opacity={s.o} />
+  ))}
+  <path class="faint" d="M118 66 L128 124 M99 99 L146 90 M46 131 L66 124" />
+  <path class="faint" d={`M${scorpius.map(([x, y]) => `${x} ${y}`).join(' L')}`} />
+  {[...cross, ...scorpius].map(([x, y, r]) => (
+    <g>
+      <circle class="paint" cx={x} cy={y} r={r * 2.2} />
+      <circle style="fill:#eef1ff;stroke:none" cx={x} cy={y} r={r * 0.85} />
+    </g>
+  ))}
+  <path
+    class="far"
+    d="M-400 244 L-240 206 L-150 226 L-60 188 L10 226 L58 196 L92 214 L128 190 L176 230 L232 204 L282 172 L300 184 L314 178 L356 222 L420 198 L500 232 L600 190 L800 240 V640 H-400 Z"
+  />
+  <path
+    class="snow"
+    d="M258 188 L282 172 L300 184 L314 178 L330 194 L316 192 L308 199 L298 189 L288 198 L280 186 L270 195 Z M110 202 L128 190 L145 204 L136 203 L130 210 L123 199 Z"
+  />
+  <path
+    class="near"
+    d="M-400 270 L-180 238 L-40 262 L60 236 L110 250 L190 268 L232 244 L246 230 L336 230 L352 248 L430 260 L560 232 L800 266 V640 H-400 Z"
+  />
+  <g>
+    <path class="solid" d="M258 230 V212 H302 V230 M302 230 V219 H324 V230" />
+    <path class="solid" d="M256 212 C256 195 266 186 280 186 C294 186 304 195 304 212 Z" />
+    <path class="glow" d="M276 212 L279 186.2 C283 186 288 187 290 188.5 L288 212 Z" />
+    <path class="faint" d="M262 210 C263 199 268 192 273 189 M270 212 V230 M292 212 V230" />
+    <path style="stroke:#ffd9a8;stroke-width:3" d="M310 224 h7" />
+  </g>
+  <g>
+    <path d="M62 236 L71 212 L80 237 M71 212 L72 236" />
+    <path class="solid" d="M60 213 L86 196 L91 203 L65 220 Z" />
+    <path d="M45 240 v-8 l5 -12 l9 6 M45 232 l10 3 l1 8" />
+    <circle class="solid" cx="51" cy="214" r="4.6" />
+  </g>
+</Scene>

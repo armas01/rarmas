@@ -24,7 +24,7 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
     <div class="head">
       <div>
         <p class="eyebrow">{linkedin.eyebrow}</p>
-        <h2 id="linkedin-title" class="h2 li-title" data-motion="reveal-words">
+        <h2 id="linkedin-title" class="li-title" data-motion="reveal-words">
           {linkedin.title}
         </h2>
       </div>
@@ -59,6 +59,10 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
   .li-title {
     margin-top: var(--space-4);
     max-width: 16ch;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   .post {
@@ -71,6 +75,7 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
     border-radius: var(--radius-3);
     background: var(--surface);
     border: 1px solid var(--line);
+    box-shadow: var(--edge);
     color: var(--text);
     text-decoration: none;
     transition:
@@ -81,6 +86,11 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
   .post:focus-visible {
     transform: translateY(-6px);
     box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.4);
+  }
+  /* Answers the press itself. */
+  .post:active {
+    transform: scale(0.985);
+    transition-duration: 0.1s;
   }
   .date {
     font-size: 0.8125rem;

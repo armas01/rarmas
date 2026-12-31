@@ -2,10 +2,10 @@ import { revealFinal } from './registry';
 import type { Cleanup, MotionModule } from './types';
 
 /**
- * Wraps a heavy visual so its code is only downloaded when the element is within 300 px of the
- * viewport. The chapters under #beyond all load together, as soon as that section is near or
- * anything in it gets focus: their controls only appear once the code has run, so loading one by
- * one let the Tab key jump over those further down.
+ * Wraps a heavy visual so its code is only downloaded when its section (or, outside one, the
+ * element) is within 300 px of the viewport, or as soon as anything in that section gets focus.
+ * A visual's controls only appear once its code has run, so everything in a section loads
+ * together: otherwise the Tab key could jump over the controls further down.
  * If the download or the set-up fails, the element keeps its static state.
  */
 export function lazyVisual(load: () => Promise<{ default: MotionModule }>): MotionModule {
@@ -21,7 +21,7 @@ export function lazyVisual(load: () => Promise<{ default: MotionModule }>): Moti
         revealFinal(el);
       }
     };
-    const near = el.closest<HTMLElement>('#beyond') ?? el;
+    const near = el.closest('section') ?? el;
     let started = false;
     const start = () => {
       if (started) return;
@@ -37,7 +37,7 @@ export function lazyVisual(load: () => Promise<{ default: MotionModule }>): Moti
       near.removeEventListener('focusin', start);
     };
     io.observe(near);
-    if (near !== el) near.addEventListener('focusin', start);
+    near.addEventListener('focusin', start);
     return () => {
       stopped = true;
       unwatch();
