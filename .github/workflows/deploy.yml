@@ -57,6 +57,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Lets the smoke test tell when the live site is serving this commit.
+      - name: Stamp the build
+        run: echo "$GITHUB_SHA" > dist/version.txt
+
       - name: JS budget
         run: npm run budget
 
@@ -97,6 +101,11 @@ jobs:
         run: |
           for attempt in 1 2 3 4 5; do
             sleep 30
+            live=$(curl -fsS --max-time 20 "https://rarmas.cl/version.txt?$GITHUB_SHA" || true)
+            if [ "$live" != "$GITHUB_SHA" ]; then
+              echo "Attempt $attempt: the live site is not serving $GITHUB_SHA yet"
+              continue
+            fi
             node scripts/smoke.mjs https://rarmas.cl && exit 0
           done
           exit 1

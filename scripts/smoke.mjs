@@ -15,10 +15,9 @@ const checks = [
   ['/es/card/', html, 'Guardar contacto'],
   ['/ai-designing/', html, 'AI Designing'],
   ['/privacy/', html, 'Do Not Track'],
-  // GitHub Pages says text/x-vcard and application/pdf. The local static server has no type for
-  // either; the start of the body still proves which file it is.
-  ['/rodo-armas.vcf', /^(text\/(x-)?vcard|application\/octet-stream)/, 'BEGIN:VCARD'],
-  ['/cv/Rodo-Armas-CV.pdf', /^application\/(pdf|octet-stream)/, '%PDF-'],
+  // GitHub Pages says text/x-vcard, the local server text/vcard.
+  ['/rodo-armas.vcf', /^text\/(x-)?vcard/, 'BEGIN:VCARD'],
+  ['/cv/Rodo-Armas-CV.pdf', /^application\/pdf/, '%PDF-'],
   ['/robots.txt', /^text\/plain/, 'User-agent'],
   ['/sitemap-index.xml', /^(application|text)\/xml/, '<sitemapindex'],
   ['/og/pro.png', /^image\/png/, 'PNG'],

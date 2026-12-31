@@ -466,8 +466,8 @@
         "body": "When you open the Professional page or the Card, save my contact or use a share button, the site records that it happened, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language."
       },
       {
-        "title": "What is never stored",
-        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors. Your language choice is remembered only in your own browser."
+        "title": "What is never counted",
+        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors, and your language choice is remembered only in your own browser. Like any website, the services that host it keep their own technical logs of requests."
       },
       {
         "title": "How to opt out",
@@ -475,7 +475,7 @@
       },
       {
         "title": "Signing in",
-        "body": "The sign-in button is only for me. Other Google accounts are refused and not saved."
+        "body": "The sign-in button is only for me. Other Google accounts are refused, and no account is created for them."
       },
       {
         "title": "Who runs this",

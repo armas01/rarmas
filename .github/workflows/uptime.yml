@@ -31,6 +31,15 @@ jobs:
         run: |
           url=$(jq -r .url src/data/privado.json)
           key=$(jq -r .key src/data/privado.json)
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 -H "apikey: $key" "$url/auth/v1/health")
-          echo "database health: $code"
+          request() {
+            curl -sS -o body.json -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 -H "apikey: $key" "$url$1"
+          }
+          # A visitor may add counts but not read them: only the database itself can give this refusal.
+          code=$(request '/rest/v1/card_events?select=id&limit=1')
+          error=$(jq -r .code body.json)
+          echo "database: $code $error"
+          test "$code" = 401
+          test "$error" = 42501
+          code=$(request /auth/v1/health)
+          echo "auth health: $code"
           test "$code" = 200

@@ -85,9 +85,9 @@ Run `check`, `test` and `lint` before every commit.
 
 ## Deploy and monitoring
 
-`.github/workflows/deploy.yml` runs on every push and pull request and daily: dependency audit (critical blocks, high only warns), sync, type check, unit tests, build, budget and end-to-end tests (lint is run locally). From `main` it then deploys to GitHub Pages and smoke-tests `https://rarmas.cl`.
+`.github/workflows/deploy.yml` runs on pushes to main, pull requests, daily and on demand: dependency audit (critical blocks, high only warns), sync, type check, unit tests, build, budget and end-to-end tests (lint is run locally). From `main` it then deploys to GitHub Pages and smoke-tests `https://rarmas.cl`.
 
-`.github/workflows/uptime.yml` runs every 6 hours: the smoke test against the live site and a health request to the database. A failed run makes GitHub email the repository owner.
+`.github/workflows/uptime.yml` runs every 6 hours: the smoke test against the live site and two requests to Supabase: a read of the counts table that must be refused, which proves the database answers and still protects it, and the auth health check. A failed run makes GitHub email the repository owner.
 
 GitHub turns scheduled workflows off after 60 days without repository activity (and may run them late). If that happens, the daily rebuild and the uptime check stop until you re-enable them in the Actions tab. The published site keeps working.
 

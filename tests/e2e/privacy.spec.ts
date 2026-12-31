@@ -39,6 +39,16 @@ for (const p of pages) {
     await expect(page).toHaveURL(new RegExp(`:\\d+${p.path}$`));
   });
 
+  test(`${p.path} offers the contact address as a mail link`, async ({ page }) => {
+    await page.goto(p.path);
+    const link = page.locator('main a[href^="mailto:"]');
+    const box = await link.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    await link.click();
+    await expect(page.locator('[data-email-menu]')).toBeVisible();
+  });
+
   test(`${p.path} fits a 320px phone`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(p.path);
@@ -48,6 +58,13 @@ for (const p of pages) {
     expect(wider).toBeLessThanOrEqual(0);
   });
 }
+
+test('the local server names the type of the PDF and the contact file', async ({ request }) => {
+  const pdf = await request.get('/cv/Rodo-Armas-CV.pdf');
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  const vcf = await request.get('/rodo-armas.vcf');
+  expect(vcf.headers()['content-type']).toContain('text/vcard');
+});
 
 test('preview images exist for each space, and none for the old Personal page', async ({ request }) => {
   for (const name of ['pro', 'card', 'ai-designing'])
@@ -91,19 +108,19 @@ async function folder(files: Record<string, string>) {
   return root;
 }
 
-async function serve(root: string): Promise<{ url: string; server: Server }> {
+async function serve(root: string, override: Record<string, string> = {}) {
   const server = createServer(async (req, res) => {
     try {
       let file = join(root, new URL(req.url!, 'http://localhost').pathname);
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
       const body = await readFile(file);
-      res.writeHead(200, { 'content-type': types[extname(file)] }).end(body);
+      res.writeHead(200, { 'content-type': { ...types, ...override }[extname(file)] }).end(body);
     } catch {
       res.writeHead(404, { 'content-type': 'text/html' }).end('Not found');
     }
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  return { server: server as Server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
 const smoke = (url: string) =>
@@ -143,6 +160,20 @@ test.describe('smoke test', () => {
     const run = await smokeFolder(root);
     expect(run.out).toContain('All 11 checks passed');
     expect(run.code).toBe(0);
+  });
+
+  test('fails when a file comes with the wrong type', async () => {
+    // same bytes under a name the server has no type for
+    const root = await folder(fixtures);
+    const { url, server } = await serve(root, { '.pdf': 'application/octet-stream' });
+    try {
+      const run = await smoke(url);
+      expect(run.out).toContain('/cv/Rodo-Armas-CV.pdf: content type');
+      expect(run.code).toBe(1);
+    } finally {
+      server.close();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   test('fails and names the page when one is missing', async () => {

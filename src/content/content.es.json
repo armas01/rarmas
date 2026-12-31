@@ -466,8 +466,8 @@
         "body": "Cuando abres la página profesional o la tarjeta, guardas mi contacto o usas un botón para compartir, el sitio registra que ocurrió, en qué página, si llegaste por un código QR o un enlace, el nombre del evento si el enlace lo trae y el idioma de tu navegador."
       },
       {
-        "title": "Qué no se guarda nunca",
-        "body": "Tu nombre, tu dirección IP, tu dispositivo ni nada que pueda identificarte. El sitio no usa cookies para visitantes. El idioma que eliges se recuerda solo en tu propio navegador."
+        "title": "Qué no se cuenta nunca",
+        "body": "Tu nombre, tu dirección IP, tu dispositivo ni nada que pueda identificarte. El sitio no usa cookies para visitantes y el idioma que eliges se recuerda solo en tu propio navegador. Como en cualquier sitio web, los servicios que lo alojan guardan sus propios registros técnicos de las solicitudes."
       },
       {
         "title": "Cómo no participar",
@@ -475,7 +475,7 @@
       },
       {
         "title": "El inicio de sesión",
-        "body": "El botón para entrar es solo para mí. Las demás cuentas de Google se rechazan y no se guardan."
+        "body": "El botón para entrar es solo para mí. Las demás cuentas de Google se rechazan y no se les crea una cuenta."
       },
       {
         "title": "Quién lo administra",

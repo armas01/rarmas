@@ -3,7 +3,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/layout/Navbar.astro';
 import Footer from '../components/layout/Footer.astro';
 import { getContent } from '../content/schema';
+import site from '../data/site.json';
 const { privacy } = getContent(Astro.currentLocale);
+const { email } = site.identity;
 ---
 
 <BaseLayout title={`${privacy.title} · Rodo Armas`} description={privacy.intro}>
@@ -16,7 +18,9 @@ const { privacy } = getContent(Astro.currentLocale);
         {privacy.sections.map((s) => (
           <section>
             <h2>{s.title}</h2>
-            <p>{s.body}</p>
+            <p>
+              {s.body.split(email).map((part, i) => [i > 0 && <a href={`mailto:${email}`}>{email}</a>, part])}
+            </p>
           </section>
         ))}
       </div>
@@ -51,5 +55,13 @@ const { privacy } = getContent(Astro.currentLocale);
     margin-top: var(--space-2);
     color: var(--muted);
     overflow-wrap: anywhere;
+  }
+  section a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>
