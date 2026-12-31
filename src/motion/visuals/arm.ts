@@ -20,13 +20,13 @@ export function solveArm(
   return { shoulder, elbow, reached: Math.abs(d - distance) < 1e-9 };
 }
 
-// Geometry of the drawing (Robotics.astro, viewBox 400 x 300), shared so its still pose matches.
+// Geometry of the drawing (Agents.astro, viewBox 400 x 300), shared so its still pose matches.
 export const SHOULDER = { x: 112, y: 168 };
 export const L1 = 92;
 export const L2 = 84;
 /** The gripper hangs level: the gripping point is always this far below the wrist. */
 const DROP = 30;
-/** Where the gripping point may go. The bottom is the height of a part standing on the bench. */
+/** Where the gripping point may go. The bottom is the height of a page standing on the bench. */
 const WORK = { left: 150, right: 300, top: 116, bottom: 220 };
 /** Half distance between the fingers: open, around the part, shut on nothing. */
 const GAP = { open: 15, part: 10, shut: 3 };

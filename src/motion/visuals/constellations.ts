@@ -1,50 +1,35 @@
 import type { MotionModule } from '../types';
 
-/** One constellation at a time: hover, tap, focus or arrive to draw it. */
+/** The knowledge map: the chosen question draws lines from the hub to the sources that answer it. */
 const constellations: MotionModule = (el) => {
-  const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-constellation]'));
-  if (!buttons.length) return;
-  let chosen = false;
-  const select = (button: HTMLButtonElement) => {
-    chosen = true;
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b === button));
-  };
-  const off = new AbortController();
-  for (const b of buttons) {
-    const pick = () => select(b);
-    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && pick(), { signal: off.signal });
-    b.addEventListener('focus', pick, { signal: off.signal });
-    b.addEventListener('click', pick, { signal: off.signal });
-  }
-  el.dataset.live = '';
+  const asks = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-ask]'));
+  const lines = Array.from(el.querySelectorAll('[data-line]'));
+  const stars = Array.from(el.querySelectorAll('[data-source]'));
+  const sky = el.querySelector('[role="group"]');
+  if (!asks.length || !sky) return;
 
-  // Draw the first one once enough of the sky is on screen to watch it happen
+  const off = new AbortController();
+  const draw = (ask: HTMLButtonElement) => {
+    io.disconnect();
+    for (const a of asks) a.setAttribute('aria-pressed', String(a === ask));
+    const links = (ask.dataset.links ?? '').split(' ').map(Number);
+    for (const set of [lines, stars]) set.forEach((s, i) => s.toggleAttribute('data-on', links.includes(i)));
+  };
+  // The chosen one is drawn once enough of the sky is on screen to watch it happen.
   const io = new IntersectionObserver(
     (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      const first = buttons.find((b) => b.dataset.constellation === 'crux');
-      if (!chosen && first) select(first);
+      if (entries.some((e) => e.isIntersecting))
+        draw(asks.find((a) => a.getAttribute('aria-pressed') === 'true') ?? asks[0]);
     },
-    { threshold: 0.45 },
+    { threshold: 0.4 },
   );
-  // Two frames: the hidden state has to be painted before transitions are switched on
-  let frame = requestAnimationFrame(() => {
-    frame = requestAnimationFrame(() => {
-      el.dataset.ready = '';
-      // Keyboard users can get here before this code does
-      const focused = buttons.find((b) => b === document.activeElement);
-      if (focused) select(focused);
-      io.observe(el);
-    });
-  });
+  for (const ask of asks) ask.addEventListener('click', () => draw(ask), { signal: off.signal });
+  io.observe(sky);
 
   return () => {
-    cancelAnimationFrame(frame);
     off.abort();
     io.disconnect();
-    delete el.dataset.live;
-    delete el.dataset.ready;
+    for (const s of [...lines, ...stars]) s.removeAttribute('data-on');
   };
 };
 export default constellations;
