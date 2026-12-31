@@ -3,7 +3,10 @@ import type { Cleanup, MotionModule } from './types';
 
 /**
  * Wraps a heavy visual so its code is only downloaded when the element is within 300 px of the
- * viewport. If the download or the set-up fails, the element keeps its static state.
+ * viewport. The chapters under #beyond all load together, as soon as that section is near or
+ * anything in it gets focus: their controls only appear once the code has run, so loading one by
+ * one let the Tab key jump over those further down.
+ * If the download or the set-up fails, the element keeps its static state.
  */
 export function lazyVisual(load: () => Promise<{ default: MotionModule }>): MotionModule {
   return (el, ctx) => {
@@ -18,18 +21,26 @@ export function lazyVisual(load: () => Promise<{ default: MotionModule }>): Moti
         revealFinal(el);
       }
     };
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        void run();
-      },
-      { rootMargin: '300px' },
-    );
-    io.observe(el);
+    const near = el.closest<HTMLElement>('#beyond') ?? el;
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      unwatch();
+      void run();
+    };
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && start(), {
+      rootMargin: '300px',
+    });
+    const unwatch = () => {
+      io.disconnect();
+      near.removeEventListener('focusin', start);
+    };
+    io.observe(near);
+    if (near !== el) near.addEventListener('focusin', start);
     return () => {
       stopped = true;
-      io.disconnect();
+      unwatch();
       cleanup?.();
     };
   };

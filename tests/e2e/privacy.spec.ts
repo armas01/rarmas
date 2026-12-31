@@ -10,8 +10,22 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 
 const pages = [
-  { path: '/privacy/', home: '/', title: 'Privacy', optOut: 'Do Not Track', link: 'Privacy' },
-  { path: '/es/privacy/', home: '/es/', title: 'Privacidad', optOut: 'Do Not Track', link: 'Privacidad' },
+  {
+    path: '/privacy/',
+    home: '/',
+    title: 'Privacy',
+    optOut: 'Do Not Track',
+    link: 'Privacy',
+    copy: 'so it opens without signal',
+  },
+  {
+    path: '/es/privacy/',
+    home: '/es/',
+    title: 'Privacidad',
+    optOut: 'Do Not Track',
+    link: 'Privacidad',
+    copy: 'para abrirse sin señal',
+  },
 ];
 
 for (const p of pages) {
@@ -20,6 +34,7 @@ for (const p of pages) {
     await expect(page.locator('h1')).toHaveText(p.title);
     await expect(page.locator('main h2')).toHaveCount(5);
     await expect(page.locator('main')).toContainText(p.optOut);
+    await expect(page.locator('main')).toContainText(p.copy);
     await expect(page.locator('header nav a[aria-current="page"]')).toHaveCount(0);
     await expect(page.locator('header .nav-links a').first()).toHaveAttribute('href', `${p.home}#work`);
     const results = await new AxeBuilder({ page }).analyze();

@@ -8,13 +8,13 @@ export const setScroller = (lenis: Lenis | null): void => {
   current = lenis;
 };
 
-export function scrollToTarget(target: string | HTMLElement, offset = 16): void {
+/** Lands where a direct link would: the target's `scroll-margin-top` clears the navbar. */
+export function scrollToTarget(target: string | HTMLElement): void {
   const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
   if (!el) return;
   if (current) {
-    const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 0;
+    // Lenis subtracts scroll-margin-top itself.
     current.scrollTo(el, {
-      offset: -(navH + offset),
       duration: 1.2,
       easing: (t: number) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t)),
     });
