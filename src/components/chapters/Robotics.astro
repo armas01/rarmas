@@ -256,6 +256,15 @@ const { x: sx, y: sy } = SHOULDER;
     font-weight: 600;
     cursor: pointer;
   }
+  /* Narrow panels: a smaller pill, clear of the arm's highest reach. */
+  @media (max-width: 599px) {
+    .grip {
+      top: var(--space-2);
+      right: var(--space-2);
+      padding: 0 var(--space-3);
+      font-size: 0.8125rem;
+    }
+  }
   .grip[hidden] {
     display: none;
   }

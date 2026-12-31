@@ -16,14 +16,14 @@ const pine = (x: number, y: number, h: number) =>
   <div slot="visual" class="visual trail" data-motion="trail" data-active="ski">
     <svg viewBox="0 0 400 300" aria-hidden="true" focusable="false">
       {/* Lifted a little so the picks never cover the places. */}
-      <g transform="translate(0 -12)">
+      <g class="art" transform="translate(0 -12)">
       {/* The ground all three places stand on. */}
-      <path class="ground" d="M 0 214 C 50 222 90 206 132 214 M 252 234 C 310 226 360 238 400 228" />
+      <path class="ground" d="M 0 214 C 50 222 90 206 132 214 M 252 229 C 310 222 360 233 400 224" />
 
       <g data-seg="ski">
         <g class="scene">
-          <path class="far" d="M 56 58 L 92 20 L 106 36 L 118 28 L 160 92" />
-          <path class="snowcap" d="M 79 34 L 86 33 L 91 39 L 97 32 L 103 37 M 112 33 L 119 38 L 125 36" />
+          <path class="far" d="M 56 58 L 92 24 L 106 38 L 118 28 L 160 92" />
+          <path class="snowcap" d="M 79 36 L 86 36 L 91 41 L 97 35 L 103 40 M 112 33 L 119 38 L 125 36" />
           <path class="snow" d="M 0 46 L 18 36 L 42 54 C 88 84 112 128 150 192 C 110 214 50 204 0 214 Z" />
           <path class="edge" d="M 0 46 L 18 36 L 42 54 C 88 84 112 128 150 192" />
           <path class="pine" d={`${pine(17, 182, 36)} ${pine(36, 200, 26)} ${pine(122, 134, 24)}`} />
@@ -78,7 +78,7 @@ const pine = (x: number, y: number, h: number) =>
         </g>
         <path class="rail" d={LINE.hike} />
         <path class="draw" pathLength="100" d={LINE.hike} />
-        <g data-traveller transform="translate(334 112)">
+        <g data-traveller transform="translate(370 140) scale(-1 1)">
           <g transform="scale(1.1)">
             <path class="pack" d="M -2 -21 C -10 -22 -11 -11 -5 -9 L -1 -10 Z" />
             <path class="figure" d="M -6 0 L -1 -10 L 5 -6 L 7 0 M -1 -10 L 1 -21" />
@@ -116,14 +116,24 @@ const pine = (x: number, y: number, h: number) =>
   svg *:not(.draw) {
     vector-effect: non-scaling-stroke;
   }
-  [data-seg] {
+  /* The other two places recede; their travellers less, so they stay readable. */
+  [data-seg] > * {
     opacity: 0.5;
     transition: opacity var(--dur-1) var(--ease-out);
   }
-  [data-active='ski'] [data-seg='ski'],
-  [data-active='tennis'] [data-seg='tennis'],
-  [data-active='hike'] [data-seg='hike'] {
+  [data-seg] > [data-traveller] {
+    opacity: 0.8;
+  }
+  [data-seg] > .draw.twin {
+    opacity: 0.25;
+  }
+  [data-active='ski'] [data-seg='ski'] > *,
+  [data-active='tennis'] [data-seg='tennis'] > *,
+  [data-active='hike'] [data-seg='hike'] > * {
     opacity: 1;
+  }
+  [data-active='ski'] [data-seg='ski'] > .draw.twin {
+    opacity: 0.45;
   }
   .ground,
   .far {
@@ -165,9 +175,6 @@ const pine = (x: number, y: number, h: number) =>
     /* In drawing units: non-scaling strokes would break the dash that draws the line. */
     stroke-width: 1.7;
     stroke-dasharray: 100 100;
-  }
-  .draw.twin {
-    opacity: 0.45;
   }
   .figure {
     stroke-width: 3.5;
@@ -224,6 +231,10 @@ const pine = (x: number, y: number, h: number) =>
     .picks {
       bottom: var(--space-1);
       padding: 2px;
+    }
+    /* Narrow panels: lift the drawing further, so the picks clear the court and the ground. */
+    .art {
+      transform: translateY(-22px);
     }
   }
   .picks[hidden] {

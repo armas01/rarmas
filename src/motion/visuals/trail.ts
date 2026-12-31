@@ -41,7 +41,8 @@ function pose(segment: Segment, t: number, lengthAtX: (x: number) => number): Po
       at: lengthAtX(x),
       transform: (path, total) => {
         const p = path.getPointAtLength(lengthAtX(x) * total);
-        const squash = Math.max(0, (p.y - 196) / 10);
+        // Squash on impact only: the ball that has come to rest is round.
+        const squash = t < 1 ? Math.max(0, (p.y - 196) / 10) : 0;
         return `translate(${p.x} ${p.y}) scale(${1 + squash * 0.35} ${1 - squash * 0.3})`;
       },
     };
@@ -69,7 +70,7 @@ const trail: MotionModule = (el) => {
     const root = el.querySelector(`[data-seg="${segment}"]`)!;
     const draw = Array.from(root.querySelectorAll<SVGPathElement>('.draw'));
     const traveller = root.querySelector('[data-traveller]')!;
-    return { draw, traveller, rest: traveller.getAttribute('transform') ?? '' };
+    return { draw, traveller };
   };
   const pieces = { ski: piece('ski'), tennis: piece('tennis'), hike: piece('hike') };
   const racket = el.querySelector('[data-part="racket"]');
@@ -98,7 +99,7 @@ const trail: MotionModule = (el) => {
 
   const render = () => {
     const { draw, traveller } = pieces[current];
-    const t = Math.min(1, time / SECONDS[current]);
+    const t = Math.max(0, Math.min(1, time / SECONDS[current]));
     const now = pose(current, t, lengthAtX);
     for (const path of draw) path.style.strokeDashoffset = String(100 - now.at * 100);
     traveller.setAttribute('transform', now.transform(draw[0], draw[0].getTotalLength()));
@@ -109,7 +110,8 @@ const trail: MotionModule = (el) => {
     if (t >= 1) running = false;
   };
   const loop = (now: number) => {
-    time += Math.min(0.05, (now - previous) / 1000);
+    // A frame's timestamp can be earlier than the moment the loop was started.
+    time += Math.max(0, Math.min(0.05, (now - previous) / 1000));
     previous = now;
     render();
     if (running) frame = requestAnimationFrame(loop);
@@ -126,9 +128,8 @@ const trail: MotionModule = (el) => {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.pick === segment));
   };
   const play = (segment: Segment) => {
-    const left = pieces[current];
-    for (const path of left.draw) path.style.strokeDashoffset = '0';
-    left.traveller.setAttribute('transform', left.rest);
+    // The line left behind is shown whole; its traveller stays where it got to.
+    for (const path of pieces[current].draw) path.style.strokeDashoffset = '0';
     racket?.removeAttribute('transform');
     current = segment;
     time = 0;

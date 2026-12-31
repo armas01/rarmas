@@ -27,7 +27,7 @@ export const L2 = 84;
 /** The gripper hangs level: the gripping point is always this far below the wrist. */
 const DROP = 30;
 /** Where the gripping point may go. The bottom is the height of a part standing on the bench. */
-const WORK = { left: 150, right: 300, top: 108, bottom: 220 };
+const WORK = { left: 150, right: 300, top: 116, bottom: 220 };
 /** Half distance between the fingers: open, around the part, shut on nothing. */
 const GAP = { open: 15, part: 10, shut: 3 };
 
@@ -59,7 +59,12 @@ export function armFrame(tool: Point) {
     y: n(centre.y - radius * Math.sin(angle) + 3),
   });
 
+  // The elbow angle reads off the upper side of the upper arm; too small an angle shows none.
+  const bend = Math.abs(deg(elbow));
+
   return {
+    /** The gripping point the fingers really have, also when the target is out of reach. */
+    tool: { x: wrist.x, y: wrist.y + DROP },
     upper: `translate(${SHOULDER.x} ${SHOULDER.y}) rotate(${-deg(shoulder)})`,
     fore: `translate(${n(joint.x)} ${n(joint.y)}) rotate(${-deg(fore)})`,
     elbow: `translate(${n(joint.x)} ${n(joint.y)})`,
@@ -78,8 +83,8 @@ export function armFrame(tool: Point) {
     // Kept below the reference line, clear of the upper arm.
     shoulderLabel: { x: SHOULDER.x + 40, y: SHOULDER.y + 14, text: `${Math.round(deg(shoulder))}°` },
     elbowLabel: {
-      ...label(joint, 40, shoulder + elbow / 2),
-      text: `${Math.round(Math.abs(deg(elbow)))}°`,
+      ...label(joint, 40, shoulder + Math.PI / 2),
+      text: bend < 8 ? '' : `${Math.round(bend)}°`,
     },
   };
 }
@@ -122,12 +127,22 @@ const arm: MotionModule = (el) => {
   let target = { ...pos };
   const piece = { x: 262, y: WORK.bottom, fall: 0 };
   let closed = false;
+  /** What the button's name says: only the user's own actions change it, never the idle loop. */
+  let named = false;
+  /** Where the held part sits relative to the fingers; eases to nothing after a grab. */
+  let slip = { x: 0, y: 0 };
+  let press = { x: 0, y: 0, touch: false, dragging: false };
   let holding = false;
   let gap = GAP.open;
   let lastInput = -Infinity;
   let steps: Step[] = [];
   let step = 0;
   let spent = 0;
+
+  const rename = () => {
+    named = closed;
+    button.textContent = (named ? el.dataset.labelRelease : el.dataset.labelGrip) ?? '';
+  };
 
   const draw = () => {
     const f = armFrame(pos);
@@ -152,11 +167,9 @@ const arm: MotionModule = (el) => {
     set('finger-left', 'transform', `translate(${n(-gap)} 0)`);
     set('finger-right', 'transform', `translate(${n(gap)} 0)`);
     set('piece', 'transform', `translate(${n(piece.x)} ${n(piece.y)})`);
-    set('shadow', 'transform', `translate(${n(pos.x)} 0)`);
+    set('shadow', 'transform', `translate(${n(f.tool.x)} 0)`);
     el.dataset.holding = String(holding);
     el.dataset.grip = closed ? 'closed' : 'open';
-    const name = (closed ? el.dataset.labelRelease : el.dataset.labelGrip) ?? '';
-    if (button.textContent !== name) button.textContent = name;
   };
 
   const autoplay = (dt: number) => {
@@ -177,7 +190,8 @@ const arm: MotionModule = (el) => {
   };
 
   const tick = (dt: number, now: number) => {
-    if (now - lastInput > RESUME_AFTER) autoplay(dt);
+    // Nothing moves by itself under a keyboard user's hands.
+    if (document.activeElement !== button && now - lastInput > RESUME_AFTER) autoplay(dt);
     // A damped spring with a speed limit: the lag and settle of a servo.
     for (const axis of ['x', 'y'] as const) {
       vel[axis] += (70 * (target[axis] - pos[axis]) - 15.5 * vel[axis]) * dt;
@@ -191,12 +205,16 @@ const arm: MotionModule = (el) => {
     gap += clamp(wanted - gap, -55 * dt, 55 * dt);
     if (!closed) holding = false;
     else if (!holding && gap <= GAP.part + 0.5 && gap > GAP.shut + 1) {
-      holding = Math.hypot(piece.x - pos.x, piece.y - pos.y) < 15;
+      const { tool } = armFrame(pos);
+      slip = { x: piece.x - tool.x, y: piece.y - tool.y };
+      holding = Math.hypot(slip.x, slip.y) < 15;
     }
     if (holding) {
-      const ease = Math.min(1, dt * 14);
-      piece.x += (pos.x - piece.x) * ease;
-      piece.y += (pos.y - piece.y) * ease;
+      const { tool } = armFrame(pos);
+      const keep = Math.max(0, 1 - dt * 14);
+      slip = { x: slip.x * keep, y: slip.y * keep };
+      piece.x = tool.x + slip.x;
+      piece.y = tool.y + slip.y;
       piece.fall = 0;
     } else if (piece.y < WORK.bottom || piece.fall < 0) {
       piece.fall += 900 * dt;
@@ -213,7 +231,8 @@ const arm: MotionModule = (el) => {
   let previous = 0;
   let onScreen = false;
   const loop = (now: number) => {
-    tick(Math.min(0.032, (now - previous) / 1000 || 0.016), now);
+    // A frame's timestamp can be earlier than the moment the loop was started.
+    tick(Math.max(0, Math.min(0.032, (now - previous) / 1000)), now);
     previous = now;
     frame = requestAnimationFrame(loop);
   };
@@ -235,6 +254,8 @@ const arm: MotionModule = (el) => {
     lastInput = performance.now();
     steps = [];
     step = 0;
+    // The loop may have left the jaws otherwise than the name says.
+    if (named !== closed) rename();
   };
   const aim = (x: number, y: number) => {
     target = { x: clamp(x, WORK.left, WORK.right), y: clamp(y, WORK.top, WORK.bottom) };
@@ -249,10 +270,30 @@ const arm: MotionModule = (el) => {
   const toggle = () => {
     takeOver();
     closed = !closed;
+    rename();
     draw();
   };
+  const travelled = (e: MouseEvent) => Math.hypot(e.clientX - press.x, e.clientY - press.y);
+  const onDown = (e: PointerEvent) => {
+    press = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', dragging: false };
+    // A finger coming down may be the start of a page scroll: wait to see where it goes.
+    if (!press.touch) point(e);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      // Only a sideways start is a drag of the arm; up and down belongs to the page.
+      const across = Math.abs(e.clientX - press.x);
+      press.dragging ||= across > 8 && across > Math.abs(e.clientY - press.y);
+      if (!press.dragging) return;
+    }
+    point(e);
+  };
   const onClick = (e: MouseEvent) => {
-    if (!button.contains(e.target as Node)) point(e);
+    if (!button.contains(e.target as Node)) {
+      // The end of a drag is not a tap. (detail is 0 for clicks made without a pointer.)
+      if (e.detail && travelled(e) > 8) return;
+      point(e);
+    }
     toggle();
   };
   const onKey = (e: KeyboardEvent) => {
@@ -268,23 +309,27 @@ const arm: MotionModule = (el) => {
     takeOver();
     aim(target.x + move[0], target.y + move[1]);
   };
-  el.addEventListener('pointermove', point);
-  el.addEventListener('pointerdown', point);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerdown', onDown);
   el.addEventListener('click', onClick);
   button.addEventListener('keydown', onKey);
   button.addEventListener('focus', takeOver);
+  // Leaving the button starts the wait again.
+  button.addEventListener('blur', takeOver);
   button.hidden = false;
+  rename();
   draw();
 
   return () => {
     cancelAnimationFrame(frame);
     io.disconnect();
     document.removeEventListener('visibilitychange', sync);
-    el.removeEventListener('pointermove', point);
-    el.removeEventListener('pointerdown', point);
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerdown', onDown);
     el.removeEventListener('click', onClick);
     button.removeEventListener('keydown', onKey);
     button.removeEventListener('focus', takeOver);
+    button.removeEventListener('blur', takeOver);
     button.hidden = true;
   };
 };

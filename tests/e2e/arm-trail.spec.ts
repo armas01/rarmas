@@ -74,6 +74,72 @@ test('a closed gripper carries the printed part', async ({ page }) => {
   await expect.poll(async () => Number((await spot())!.match(/[-\d.]+/g)![1])).toBeLessThan(150);
 });
 
+test('a part carried to the top right stays in the gripper', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  const button = panel.getByRole('button');
+  const spot = async () => {
+    const t = await panel.locator('[data-part="piece"]').getAttribute('transform');
+    const [x, y] = t!.match(/[-\d.]+/g)!.map(Number);
+    return { x, y };
+  };
+  await panel.hover({ position: await at(panel, 300, 150) });
+  if ((await button.textContent()) === 'Open gripper') await button.click();
+  await page.waitForTimeout(900);
+  const part = await spot();
+  await panel.click({ position: await at(panel, part.x, part.y) });
+  await expect(panel).toHaveAttribute('data-holding', 'true');
+  await panel.hover({ position: await at(panel, 398, 90) });
+  await page.waitForTimeout(1500);
+  const [p, w] = [await spot(), await wrist(panel)];
+  expect(Math.hypot(p.x - w.x, p.y - (w.y + 30))).toBeLessThan(1);
+});
+
+test('the arm never acts while its button has focus', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  const button = panel.getByRole('button');
+  await button.focus();
+  const name = await button.textContent();
+  const grip = await panel.getAttribute('data-grip');
+  await page.waitForTimeout(1000);
+  const before = await wrist(panel);
+  await page.waitForTimeout(5000);
+  expect(await button.textContent()).toBe(name);
+  expect(await panel.getAttribute('data-grip')).toBe(grip);
+  const after = await wrist(panel);
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+});
+
+test('the idle loop leaves the button name alone', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 8000 });
+  expect(await panel.getByRole('button').textContent()).toBe('Close gripper');
+});
+
+test('releasing a drag does not toggle the gripper', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  const box = (await panel.locator('svg').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6);
+  const name = await panel.getByRole('button').textContent();
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  expect(await panel.getByRole('button').textContent()).toBe(name);
+});
+
+test('a finished skier stays put when another line is picked', async ({ page }) => {
+  const panel = await open(page, 'adventure');
+  const draw = panel.locator('[data-seg="ski"] .draw').first();
+  await expect
+    .poll(() => draw.evaluate((el) => (el as SVGPathElement).style.strokeDashoffset), {
+      timeout: 8000,
+    })
+    .toBe('0');
+  const skier = panel.locator('[data-seg="ski"] [data-traveller]');
+  const end = await skier.getAttribute('transform');
+  await panel.getByRole('button', { name: 'Tennis' }).click();
+  expect(await skier.getAttribute('transform')).toBe(end);
+});
+
 test('the arm moves on its own when nobody is pointing at it', async ({ page }) => {
   const panel = await open(page, 'robotics');
   const first = await wrist(panel);
@@ -124,7 +190,7 @@ test.describe('touch, 320 px', () => {
     const arm = await open(page, 'robotics', '/es/');
     const button = arm.getByRole('button');
     await arm.tap({ position: await at(arm, 250, 160) });
-    await expect(button).toHaveText(/pinza/);
+    await expect(button).toHaveText('Abrir pinza');
     expect(await arm.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
 
     const trail = page.locator('#adventure .visual');
@@ -139,6 +205,50 @@ test.describe('touch, 320 px', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+});
+
+test.describe('touch scroll and small screens', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+
+  test('a swipe that scrolls the page leaves the arm alone', async ({ page }) => {
+    const panel = await open(page, 'robotics');
+    await panel.getByRole('button').focus(); // holds the idle loop still
+    await page.waitForTimeout(900);
+    const before = await wrist(panel);
+    const scroll = await page.evaluate(() => scrollY);
+    const box = (await panel.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const x = box.x + box.width * 0.8;
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    await touch('touchStart', box.y + box.height * 0.8);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', box.y + box.height * 0.8 - i * 15);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
+    await page.waitForTimeout(700);
+    const after = await wrist(panel);
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  });
+
+  test('the Spanish button stays clear of the arm and the picks clear of the court', async ({ page }) => {
+    const panel = await open(page, 'robotics', '/es/');
+    await panel.hover({ position: await at(panel, 230, 1) });
+    await page.waitForTimeout(1500);
+    const button = (await panel.getByRole('button').boundingBox())!;
+    const joint = (await panel.locator('[data-part="wrist"] circle').first().boundingBox())!;
+    expect(joint.y).toBeGreaterThanOrEqual(button.y + button.height);
+
+    const trail = page.locator('#adventure .visual');
+    await trail.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const picks = (await trail.getByRole('group').boundingBox())!;
+    for (const part of ['.court', '.ground']) {
+      const drawn = (await trail.locator(part).boundingBox())!;
+      expect(picks.y - (drawn.y + drawn.height)).toBeGreaterThanOrEqual(6);
+    }
   });
 });
 
