@@ -14,12 +14,13 @@ const { chapter } = Astro.props;
 const layout = {
   orion: { box: [10, 8, 136, 196], fit: [24, 24, 106, 150] },
   crux: { box: [158, 28, 96, 136], fit: [178, 46, 56, 86] },
-  scorpius: { box: [260, 8, 134, 190], fit: [271, 26, 112, 138] },
+  scorpius: { box: [260, 8, 134, 190], fit: [275, 26, 112, 138] },
 } as const;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-const figures = (['crux', 'orion', 'scorpius'] as const).map((key) => {
+// Left to right as on screen, which makes it the tab order too
+const figures = (['orion', 'crux', 'scorpius'] as const).map((key) => {
   const c: Constellation = constellations[key];
   const { box, fit } = layout[key];
   const flat = Object.entries(c.stars).map(([name, star]) => ({
@@ -51,16 +52,22 @@ const figures = (['crux', 'orion', 'scorpius'] as const).map((key) => {
       const trimA = Math.min(a.r + 2, len * 0.26) / len;
       const trimB = Math.min(b.r + 2, len * 0.26) / len;
       return {
-        x1: round(a.x + (b.x - a.x) * trimA),
-        y1: round(a.y + (b.y - a.y) * trimA),
-        x2: round(b.x - (b.x - a.x) * trimB),
-        y2: round(b.y - (b.y - a.y) * trimB),
+        ends: {
+          x1: round(a.x + (b.x - a.x) * trimA),
+          y1: round(a.y + (b.y - a.y) * trimA),
+          x2: round(b.x - (b.x - a.x) * trimB),
+          y2: round(b.y - (b.y - a.y) * trimB),
+        },
+        // The corner of the line's box that sits on its first star: it grows from there
+        origin: `${a.x > b.x ? '100%' : '0%'} ${a.y > b.y ? '100%' : '0%'}`,
       };
     }),
   );
   const bottom = Math.max(...stars.map((p) => p.y + p.r));
-  // Scorpius leans: its name sits under the claws, not under the empty middle of its box
-  const centreX = key === 'scorpius' ? by.get('Dschubba')!.x : fit[0] + fit[2] / 2;
+  // The Cross's name leans left, away from the claws of Scorpius
+  const centreX = fit[0] + fit[2] / 2 - (key === 'crux' ? 12 : 0);
+  // Scorpius leans: its name sits beside the claws, clear of the Cross's name on narrow screens
+  const gap = key === 'scorpius' ? -5 : 7;
   return {
     key,
     label: chapter.labels[key],
@@ -70,7 +77,7 @@ const figures = (['crux', 'orion', 'scorpius'] as const).map((key) => {
     step: round(1.5 / segments.length),
     name: {
       left: `${round(((centreX - box[0]) / box[2]) * 100)}%`,
-      top: `${round(((bottom + 7 - box[1]) / box[3]) * 100)}%`,
+      top: `${round(((bottom + gap - box[1]) / box[3]) * 100)}%`,
     },
   };
 });
@@ -230,9 +237,14 @@ const milkyWay = [
           style={`left:${f.box[0] / 4}%;top:${f.box[1] / 3}%;width:${f.box[2] / 4}%;height:${f.box[3] / 3}%;--step:${f.step}s`}
         >
           <svg viewBox={f.box.join(' ')} aria-hidden="true">
+            <g class="guide">
+              {f.segments.map((l) => (
+                <line {...l.ends} />
+              ))}
+            </g>
             <g class="lines">
               {f.segments.map((l, i) => (
-                <line {...l} pathLength="1" style={`--i:${i}`} />
+                <line {...l.ends} style={`--i:${i};transform-origin:${l.origin}`} />
               ))}
             </g>
             <g class="stars">
@@ -358,14 +370,19 @@ const milkyWay = [
     transform: scale(1);
   }
 
-  /* Without the script every figure is inked. Drawn units: about 1.75 px on screen. */
-  .lines line {
+  /* Screen pixels at every panel size, a touch heavier than the 1.75 px of the scenery */
+  .constellation line {
     stroke: hsl(232 95% 80%);
-    stroke-width: 1.1;
+    stroke-width: 1.9px;
     stroke-linecap: round;
-    stroke-dasharray: 1 1;
-    stroke-dashoffset: 0;
-    opacity: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  /* Without the script every figure is inked and no guide is needed */
+  .guide {
+    display: none;
+  }
+  .lines line {
+    transform-box: fill-box;
   }
   .name {
     position: absolute;
@@ -380,43 +397,56 @@ const milkyWay = [
     pointer-events: none;
   }
 
-  /* With it, one figure at a time: lines run star to star, then the name arrives. */
-  [data-live] .lines line {
-    stroke-dashoffset: 1;
-    opacity: 0;
-    transition:
-      opacity var(--dur-1) linear,
-      stroke-dashoffset 0s linear var(--dur-1);
+  /* With it, one figure is inked at a time; the others stay as faint guides with dim names. */
+  [data-live] .guide {
+    display: inline;
+    opacity: 0.24;
   }
-  [data-live] .constellation[aria-pressed='true'] line {
-    stroke-dashoffset: 0;
-    opacity: 1;
-    transition:
-      opacity 0s linear calc(var(--i) * var(--step)),
-      stroke-dashoffset var(--step) cubic-bezier(0.35, 0, 0.25, 1) calc(var(--i) * var(--step));
+  [data-live] .lines line {
+    opacity: 0;
+    transform: scale(0);
   }
   [data-live] .name {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px);
-    transition:
-      opacity var(--dur-1) var(--ease-out),
-      transform var(--dur-1) var(--ease-out);
+    opacity: 0.58;
+  }
+  [data-live] .constellation[aria-pressed='true'] line {
+    opacity: 1;
+    transform: scale(1);
   }
   [data-live] .constellation[aria-pressed='true'] .name {
     opacity: 1;
-    transform: translateX(-50%);
-    transition-delay: 1.45s;
+  }
+  [data-live] .constellation:is(:hover, :focus-visible) .guide {
+    opacity: 0.42;
+  }
+  [data-live] .constellation:is(:hover, :focus-visible) .name {
+    opacity: 1;
   }
 
-  @media (max-width: 600px) {
-    .lines line {
-      stroke-width: 1.5;
-    }
+  /* Set a frame after data-live, so the figures do not visibly fade when the script arrives.
+     Lines run star to star, then the name lights up. */
+  [data-ready] .guide,
+  [data-ready] .name {
+    transition: opacity var(--dur-1) var(--ease-out);
   }
+  [data-ready] .lines line {
+    transition:
+      opacity var(--dur-1) linear,
+      transform 0s linear var(--dur-1);
+  }
+  [data-ready] .constellation[aria-pressed='true'] line {
+    transition:
+      opacity 0s linear calc(var(--i) * var(--step)),
+      transform var(--step) cubic-bezier(0.35, 0, 0.25, 1) calc(var(--i) * var(--step));
+  }
+  [data-ready] .constellation[aria-pressed='true'] .name {
+    transition-delay: 1.45s;
+  }
+  [data-ready] .constellation:is(:hover, :focus-visible) .name {
+    transition-delay: 0s;
+  }
+
   @media (max-width: 480px) {
-    .lines line {
-      stroke-width: 1.7;
-    }
     .name {
       font-size: 0.75rem;
     }
