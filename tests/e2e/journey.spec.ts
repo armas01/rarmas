@@ -131,7 +131,8 @@ async function worstContrast(page: Page, scope: string) {
       range.selectNodeContents(node);
       for (const r of range.getClientRects()) {
         const x = Math.max(0, r.x);
-        const y = Math.max(0, r.y);
+        // Text sliding under the bar is on its way out, not being read.
+        const y = Math.max(document.querySelector('header')!.getBoundingClientRect().bottom, r.y);
         const w = Math.min(innerWidth, r.right) - x;
         const h = Math.min(innerHeight, r.bottom) - y;
         const size = parseFloat(style.fontSize);
@@ -189,7 +190,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(backdrop(page)).toHaveAttribute('data-ready', '');
-    for (const id of ['top', 'strategy', 'agents', 'timeline', 'beyond', 'projects', 'contact']) {
+    for (const id of ['top', 'strategy', 'agents', 'robotics', 'path', 'projects', 'photos', 'contact']) {
       for (const block of ['start', 'end'] as const) {
         await page.evaluate(
           ([id, block]) =>

@@ -187,8 +187,9 @@ const layers = [0, 1, 2] as const;
   .backdrop[data-ready]:is([data-at='night'], [data-at='dawn']) .rider {
     opacity: 1;
   }
+  /* Not on the Path, which has a bike of its own. */
   @media (min-width: 900px) {
-    .backdrop[data-ready] .rider {
+    .backdrop[data-ready]:not([data-at='ember']) .rider {
       opacity: 0.3;
     }
   }
