@@ -28,6 +28,7 @@ const { id, theme = 'dark', labelledby, scene, aliases = [] } = Astro.props;
   }
   .section[data-scene] {
     position: relative;
+    padding-block: clamp(80px, 10vw, 128px);
     background: none;
   }
   .alias {

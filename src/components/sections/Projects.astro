@@ -41,14 +41,13 @@ const picks = ['ski', 'tennis', 'hike'] as const;
                   .join(' · ')}
               </span>
             </p>
-            {/* The whole line is the button; it is only there once the script is. */}
+            {/* The whole line is the button. It is there before its code, or the Tab key would jump over it. */}
             <button
               type="button"
               data-pick={pick}
               aria-pressed="false"
               aria-labelledby={`line-${pick}`}
               aria-describedby={`line-${pick}-body`}
-              hidden
             />
           </div>
         ))}
@@ -262,7 +261,7 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     background: transparent;
     cursor: pointer;
   }
-  .line button[hidden] {
+  :global(html:not(.js-motion)) .line button {
     display: none;
   }
   .line button:focus-visible {

@@ -38,7 +38,7 @@ describe('trail', () => {
       ['ski', 'tennis', 'hike']
         .map((s) => `<g data-seg="${s}"><path class="draw"></path><g data-traveller></g></g>`)
         .join('') +
-      '</svg><div role="group"><button data-pick="ski" hidden></button></div>';
+      '</svg><div role="group"><button data-pick="ski"></button></div>';
     for (const path of el.querySelectorAll('path')) {
       Object.assign(path, {
         getTotalLength: () => 100,
@@ -51,11 +51,9 @@ describe('trail', () => {
     expect(line.style.strokeDashoffset).toBe('100');
 
     const button = el.querySelector('button')!;
-    expect(button.hidden).toBe(false);
     button.click();
     expect(el.dataset.chosen).toBe('ski');
     stop();
     expect(el.dataset.chosen).toBeUndefined();
-    expect(button.hidden).toBe(true);
   });
 });

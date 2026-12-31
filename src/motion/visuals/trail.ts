@@ -179,7 +179,6 @@ const trail: MotionModule = (el) => {
   io.observe(panel);
   document.addEventListener('visibilitychange', sync);
   group.addEventListener('click', onClick);
-  for (const b of buttons) b.hidden = false;
   el.setAttribute('data-ready', '');
 
   return () => {
@@ -188,7 +187,6 @@ const trail: MotionModule = (el) => {
     document.removeEventListener('visibilitychange', sync);
     group.removeEventListener('click', onClick);
     choose(null);
-    for (const b of buttons) b.hidden = true;
     el.removeAttribute('data-ready');
   };
 };
