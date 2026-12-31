@@ -1,0 +1,325 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import Footer from '../components/layout/Footer.astro';
+import { items, ui, GROUPS, type Locale } from '../content/ai-designing';
+const locale: Locale = Astro.currentLocale === 'es' ? 'es' : 'en';
+const t = ui[locale];
+const groups = GROUPS.map((id) => ({
+  id,
+  ...t.groups[id],
+  items: items.filter((i) => i.group === id),
+}));
+const all = t.countAll.replace('{total}', String(items.length));
+---
+
+<BaseLayout title={t.pageTitle} description={t.description} image="/og/ai-designing.png" motion="card">
+  <Navbar view="sub" />
+  <main id="main">
+    <div class="shell library" data-library data-locale={locale}>
+      <header class="intro">
+        <p class="eyebrow">{t.eyebrow}</p>
+        <h1 class="h2">{t.title}</h1>
+        <p class="lede">{t.intro}</p>
+        <p class="total">
+          <b class="gradient-text">{items.length}</b> {t.total}
+        </p>
+      </header>
+
+      {/* The owner's project checklist mounts here; it stays empty, and takes no space, for visitors. */}
+      <div data-checklist></div>
+
+      <div data-sentinel aria-hidden="true"></div>
+      <div class="toolbar" data-toolbar role="search" aria-label={t.toolbar}>
+        <div class="search">
+          <label for="library-search" class="visually-hidden">
+            {t.search}
+          </label>
+          <input
+            id="library-search"
+            type="search"
+            placeholder={t.placeholder}
+            autocomplete="off"
+            enterkeyhint="search"
+          />
+          <p class="count" role="status" data-count data-all={t.countAll} data-some={t.countSome}>
+            {all}
+          </p>
+        </div>
+        <div class="filters" role="group" aria-label={t.filter}>
+          <button type="button" data-group="" aria-pressed="true">
+            {t.all} <span data-n>{items.length}</span>
+          </button>
+          {groups.map((g) => (
+            <button type="button" data-group={g.id} aria-pressed="false">
+              {g.name} <span data-n>{g.items.length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="results" data-results>
+        <div class="empty" data-empty hidden>
+          <p>{t.empty}</p>
+          <button type="button" data-clear>
+            {t.clear}
+          </button>
+        </div>
+        {groups.map((g) => (
+          <section data-section={g.id} aria-labelledby={`group-${g.id}`}>
+            <h2 id={`group-${g.id}`}>{g.name}</h2>
+            <p class="note">{g.note}</p>
+            <ul class={g.id === 'principles' ? 'cards' : 'list'}>
+              {g.items.map((i) => (
+                <li data-item={i.id}>
+                  <h3>{i.title[locale]}</h3>
+                  <p>{i.body[locale]}</p>
+                  {i.demo && <div class="demo" data-demo={i.demo} />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+    <noscript>
+      <style is:inline>
+        [data-toolbar],
+        [data-demo] {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<script>
+  import { initLibrary, loadDemos } from '../scripts/ai-designing/library';
+  const root = document.querySelector<HTMLElement>('[data-library]');
+  if (root) {
+    initLibrary(root);
+    loadDemos(root);
+  }
+</script>
+
+<style>
+  .library {
+    padding-top: calc(var(--nav-h) + var(--space-7));
+    padding-bottom: var(--space-9);
+  }
+  .intro {
+    padding-bottom: var(--space-6);
+  }
+  h1 {
+    margin-block: var(--space-2) var(--space-4);
+  }
+  .lede {
+    max-width: 58ch;
+    color: var(--muted);
+    font-size: 1.1875rem;
+  }
+  .total {
+    margin-top: var(--space-4);
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .total b {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: var(--tracking-display);
+  }
+
+  .toolbar {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 20;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    transition: top var(--dur-3) var(--ease-out);
+  }
+  /* Once stuck, hide what would otherwise scroll by around the floating navbar. */
+  .toolbar[data-stuck]::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100% 0;
+    height: var(--nav-h);
+    background: var(--bg);
+  }
+  /* The navbar slides away when scrolling down: the toolbar takes its place. */
+  :global(header[data-nav][data-hidden] ~ main) .toolbar {
+    top: 0;
+  }
+  .search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+  }
+  input {
+    flex: 1 1 200px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+  }
+  input::placeholder {
+    color: var(--muted);
+  }
+  .count {
+    font-size: 0.875rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .filters {
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding: var(--space-1);
+    scrollbar-width: none;
+  }
+  button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--muted);
+  }
+  button span {
+    margin-left: var(--space-1);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  button[aria-pressed='true'] {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
+  }
+  button[aria-pressed='true'] span {
+    color: var(--bg);
+  }
+
+  .results {
+    scroll-margin-top: calc(var(--nav-h) + 128px);
+    min-height: 60vh;
+  }
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
+    padding-block: var(--space-9);
+    color: var(--muted);
+  }
+  section {
+    padding-top: var(--space-8);
+  }
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .note {
+    max-width: 60ch;
+    margin-block: var(--space-2) var(--space-5);
+    color: var(--muted);
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  li p {
+    margin-top: var(--space-2);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .cards {
+    gap: var(--space-4);
+  }
+  .cards li {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2);
+    background: var(--surface);
+  }
+  .list {
+    column-gap: var(--space-7);
+  }
+  .list li {
+    padding-block: var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+  @media (min-width: 640px) {
+    .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 860px) {
+    .list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1080px) {
+    .cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 479px) {
+    .cards li {
+      padding: var(--space-4);
+    }
+  }
+
+  /* Demo stages sit at the foot of their card and show a skeleton until their code arrives. */
+  .demo {
+    display: flex;
+    justify-content: center;
+    height: 164px;
+    margin-top: auto;
+    padding-top: var(--space-5);
+  }
+  .demo:not([data-ready])::before {
+    content: '';
+    width: 100%;
+    max-width: 240px;
+    height: 140px;
+    border-radius: var(--radius-1);
+    background: linear-gradient(100deg, var(--surface-2) 40%, #26262a 50%, var(--surface-2) 60%) 0 0 / 300%
+      100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+</style>
