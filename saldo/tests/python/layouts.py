@@ -1,0 +1,202 @@
+"""Statements with invented figures, laid out like the real ones."""
+
+
+def at(*cells):
+    """A line with each text ending (n > 0) or starting (n <= 0) at a column."""
+    line = ''
+    for col, text in cells:
+        start = -col if col <= 0 else col - len(text)
+        line = line.ljust(start) + text
+    return line
+
+
+SANTANDER_ACCOUNT = '\n'.join([
+    at((-8, 'ANA SOTO PRUEBA'), (-101, 'CTA CTE PESO')),
+    at((-101, '0-000-11-22334-4'), (-120, '012 12345678')),
+    at((-101, 'CARTOLA'), (-117, 'DESDE'), (-133, 'HASTA'), (-148, 'PAGINA')),
+    at((-106, '42'), (-115, '01/12/2026'), (-131, '09/12/2026'), (-149, '1 de  1')),
+    at((-26, 'DETALLE DE MOVIMIENTOS'), (-119, 'SALDOS DIARIOS')),
+    at((-1, 'FECHA'), (-12, 'SUCURSAL'), (-50, 'DESCRIPCION'), (98, 'N° DCTO'), (118, 'CHEQUES Y OTROS'), (144, 'DEPOSITOS Y OTROS'), (164, 'SALDO')),
+    at((-108, 'CARGOS'), (-133, 'ABONOS')),
+    at((-0, '02/12'), (-8, 'O.Gerencia'), (-24, '0123456789 TRANSFERENCIA DE    JUAN ROJAS'), (144, '1.250.000')),
+    at((-0, '05/12'), (-8, 'O.Gerencia'), (-24, '0123456789 Transf a cuenta otro banco'), (120, '1.200.000'), (172, '60.000')),
+    at((-20, 'Resumen de Comisiones')),
+    '  INFORMACION DE CUENTA CORRIENTE',
+    at((-8, 'SALDO INICIAL'), (-29, 'DEPOSITOS'), (-48, 'OTROS ABONOS'), (-70, 'CHEQUES'), (-90, 'OTROS CARGOS'), (-115, 'IMPUESTOS'), (-141, 'SALDO FINAL')),
+    at((21, '10.000'), (38, '0'), (60, '1.250.000'), (77, '0'), (102, '1.200.000'), (124, '0'), (152, '60.000')),
+    '  INFORMACION DE LINEA DE CREDITO',
+])
+
+CHILE_ACCOUNT = '\n'.join([
+    at((-60, 'Estado de Cuenta')),
+    at((-60, 'CUENTA CORRIENTE')),
+    at((-0, 'SR(A)(ES)'), (-90, 'LINEA DE CREDITO')),
+    at((-0, 'Ana Soto Prueba'), (-90, 'APROBADO'), (-110, ':          500.000')),
+    at((-0, 'EJECUTIVO DE CUENTA           :  Luis Rojas'), (-70, 'N° DE CUENTA       :  001002233344         MONEDA           :  PESOS')),
+    at((-0, 'TELEFONO'), (-30, ':  0'), (-70, 'DESDE'), (-88, ':  30/10/2026           HASTA'), (-125, ':  30/11/2026')),
+    at((-0, 'FECHA'), (-16, 'DETALLE DE TRANSACCION'), (-63, 'SUCURSAL'), (89, 'N° DOCTO'), (107, 'MONTO CHEQUES'), (131, 'MONTO DEPOSITOS'), (155, 'SALDO')),
+    at((-0, 'DIA/MES'), (106, 'O CARGOS'), (130, 'O ABONOS')),
+    at((-1, '30/10'), (-10, 'SALDO INICIAL'), (162, '10.500'), (-300, 'A')),
+    at((-1, '05/11'), (-10, 'PRIMA SEGURO PROTECCION *'), (-60, 'CENTRAL'), (114, '500'), (162, '10.000'), (-300, 'A')),
+    at((-1, '25/11'), (-10, 'CARGO POR PAGO TC'), (-60, 'INTERNET'), (115, '30.000'), (-300, 'A')),
+    at((-1, '25/11'), (-10, 'TRASPASO DE:ANA SOTO PRUEBA'), (-60, 'INTERNET'), (137, '40.000'), (-300, 'A')),
+    at((-1, '30/11'), (-10, 'SALDO FINAL'), (162, '20.000'), (-300, 'A')),
+    at((-11, 'RETENCION A 1 DIA'), (-71, 'RETENCION A MAS DE 1 DIA'), (-121, 'SALDO DISPONIBLE A LA FECHA')),
+])
+
+CHILE_LINE = '\n'.join([
+    at((-0, '12345678901234567890'), (-60, 'Estado de Cuenta')),
+    at((-0, 'SR(A)(ES)'), (-60, 'LINEA DE CREDITO')),
+    at((-0, 'Ana Soto Prueba'), (-90, 'VENCIMIENTO'), (-110, ':'), (-130, 'INDEFINIDO')),
+    at((-90, 'MONTO APROBADO   :'), (-130, '500.000')),
+    at((-90, 'MONTO UTILIZADO     :'), (-130, '20.000')),
+    at((-0, 'EJECUTIVO DE CUENTA :           Luis Rojas'), (-70, 'N° DE CUENTA  :      001002235566'), (-130, 'MONEDA          : PESOS')),
+    at((-0, 'TELEFONO'), (-30, ':0'), (-70, 'DESDE'), (-88, ':30/10/2026'), (-115, 'HASTA'), (-130, ':30/11/2026')),
+    at((-0, 'FECHA'), (-16, 'DETALLE DE TRANSACCION'), (-63, 'SUCURSAL'), (89, 'N° DOCTO'), (107, 'MONTO CHEQUES'), (131, 'MONTO DEPOSITOS'), (155, 'SALDO')),
+    at((-1, '30/10'), (-12, 'SALDO INICIAL'), (162, '480.000'), (-300, 'A')),
+    at((-1, '30/11'), (-12, 'SALDO FINAL'), (162, '480.000'), (-300, 'A')),
+])
+
+BICE_ACCOUNT = '\n'.join([
+    at((-0, '01/11'), (-16, 'Saldo Inicial'), (116, '100.000,00')),
+    at((-0, '02/11'), (-16, 'Cargos Seguro por Linea Cred. Cta.'), (79, '1.500,00'), (116, '98.500,00')),
+    at((-16, 'Credito Linea Cred. Pact.')),
+    at((-0, '05/11 12345678'), (-16, 'Abono por transferencia de JUAN ROJAS'), (97, '200.000,00')),
+    at((-16, 'DIAZ Rut 11.111.111-1 desde Santander')),
+    at((-16, 'el 05/11/2026 a las 10:15')),
+    at((-0, '05/11 12345679'), (-16, 'Transferencia de Ana Soto Prueba Rut'), (79, '98.000,00'), (116, '200.500,00')),
+    at((-16, '12.345.678-5 desde Banco BICE a Comercio Rut')),
+    '=== page 2',
+    at((-0, '27/11 12345680'), (-16, 'Cargo por abono/pago de tarjeta de crédito'), (79, '150.500,00'), (116, '50.000,00')),
+    at((-16, 'terminada en 0000, a través del canal')),
+])
+
+PREX_ACCOUNT = '\n'.join([
+    at((-40, 'CARTOLA MENSUAL DE MOVIMIENTOS')),
+    at((-0, ' Emisión'), (-20, '01/12/2026'), (-60, 'N° de Cartola'), (-90, '20')),
+    at((-0, ' N° Cuenta Prex'), (-20, '12349876'), (-60, 'Desde      01/11/2026'), (-100, 'Hasta     30/11/2026')),
+    'Moneda: Pesos chilenos          Saldo inicial: 90',
+    at((-3, 'Fecha'), (-30, 'Descripción'), (-70, 'Tipo de          Entradas         Salidas')),
+    at((-3, '05/11/2026'), (-30, 'Carga de saldo'), (-70, 'Abono'), (95, '5.000')),
+    at((-3, '08/11/2026'), (-30, 'TIENDA DOS'), (-70, 'Compra'), (111, '1.090')),
+    at((-3, 'Total Entradas'), (-60, '5.000')),
+    at((-3, 'Total Salidas'), (-60, '1.090')),
+    at((-3, 'Saldo Disponible (*)'), (-60, '4.000')),
+])
+
+TENPO_ACCOUNT = '\n'.join([
+    at((-40, 'CARTOLA MENSUAL DE MOVIMIENTOS')),
+    at((-0, 'Emisión'), (-20, '01/12/2026'), (-60, 'Cartola'), (-90, '11')),
+    at((-0, 'Tarjeta Mastercard'), (-20, '512345XXXXXX4321'), (-60, 'Desde'), (-90, '01/11/2026')),
+    at((-0, 'Moneda'), (-20, 'Pesos chilenos'), (-60, 'Hasta'), (-90, '30/11/2026')),
+    at((-1, 'Fecha'), (-20, 'Descripción'), (-60, 'Tipo'), (90, 'Cargos'), (110, 'Abonos')),
+    at((-1, '05/11/2026'), (-20, 'Transferencia recibida'), (-60, 'Abono'), (110, '$ 9.000')),
+    at((-1, '09/11/2026'), (-20, 'KIOSCO TRES'), (-60, 'Compra'), (90, '$ 2.500')),
+    at((-40, 'Total cargos'), (-65, 'Total abonos'), (-90, 'Saldo disponible (*)')),
+    at((-40, '$ 2.500'), (-65, '$ 9.000'), (-90, '$ 7.100')),
+])
+
+COPEC_ACCOUNT = '\n'.join([
+    at((-40, 'CARTOLA MENSUAL DE MOVIMIENTOS')),
+    at((-5, 'Correo'), (-30, 'ana@example.cl'), (-70, 'Periodo Cartola         Desde      01-11-2026')),
+    at((-5, 'Número de Cuenta'), (-30, 'XXXXXXX7788'), (-94, 'Hasta      30-11-2026')),
+    at((-1, 'Detalle de movimientos'), (-120, 'Saldo Inicial')),
+    at((-122, '$1.000')),
+    at((-4, 'Fecha'), (-25, 'Descripción'), (90, 'Cargos'), (110, 'Abonos'), (130, 'Saldo')),
+    at((-4, '03-11-2026'), (-25, 'Carga'), (110, '$20.000'), (130, '$21.000')),
+    at((-4, '04-11-2026'), (-25, 'Combustible'), (90, '$15.000'), (130, '$6.000')),
+    at((-84, 'Total Cargos'), (-104, 'Total Abonos'), (-124, 'Saldo Final')),
+    at((-84, '$15.000'), (-104, '$20.000'), (-124, '$6.000')),
+])
+
+SANTANDER_CARD = '\n'.join([
+    at((-60, 'ESTADO DE CUENTA EN MONEDA NACIONAL DE TARJETA DE CRÉDITO')),
+    at((-0, 'Nº DE TARJETA DE CRÉDITO'), (-50, 'XXXX XXXX XXXX 0000'), (-90, 'WORLDMEMBER VISA')),
+    'FECHA ESTADO DE CUENTA',
+    at((-40, 'CUPO TOTAL         CUPO UTILIZADO         CUPO DISPONIBLE'), (-120, 'CAE PREPAGO')),
+    at((-0, 'CUPO TOTAL'), (-40, '$ 1.000.000'), (-60, '$ 200.000'), (-85, '$ 800.000')),
+    at((-0, 'CUPO TOTAL AVANCE EN EFECTIVO'), (-40, '$ 0'), (-60, '$ 0'), (-85, '$ 0'), (-120, '2,99 %')),
+    at((-1, 'CAE se calcula sobre un supuesto'), (-80, 'PERÍODO FACTURADO          21/11/2026  20/12/2026')),
+    at((-80, 'PAGAR HASTA'), (-110, '05/01/2027')),
+    at((-0, '1.PERÍODO ANTERIOR'), (-60, 'DESDE'), (-80, 'HASTA')),
+    at((-0, 'PERÍODO DE FACTURACIÓN ANTERIOR'), (-60, '21/10/2026'), (-80, '20/11/2026')),
+    at((-0, 'MONTO FACTURADO A PAGAR (PERÍODO ANTERIOR)'), (-80, '$ 90.000')),
+    at((-0, 'MONTO PAGADO PERÍODO ANTERIOR'), (-80, '$ -90.000')),
+    ' 2.PERÍODO ACTUAL',
+    at((-50, '1. TOTAL OPERACIONES'), (-120, '$ 110.000')),
+    at((-50, 'MOVIMIENTOS TARJETA XXXX-0000'), (-120, '$ 110.000')),
+    at((-0, 'Santiago'), (-18, '22/11/2026 Com Mantencion Tarjeta'), (-120, '$900')),
+    at((-18, '01/12/2026 MONTO CANCELADO'), (-120, '$ -90.000')),
+    at((-0, 'LAS CONDES'), (-18, '02/12/2026 MERPAGO*TIENDAUNO'), (-120, '$45.990')),
+    at((-0, 'SANTIAGO'), (-18, '03/12/2026 MUEBLERIA NORTE'), (-80, '$120.000'), (-95, '$120.000'), (-105, '01/03'), (-120, '$40.000')),
+    '=== page 2',
+    at((-0, 'SANTIAGO'), (-18, '04/12/2026 SUCURSAL 12 CENTRO'), (-120, '$33.110')),
+    at((-50, '3. CARGOS, COMISIONES, IMPUESTOS Y ABONOS'), (-120, '$ -10.000')),
+    at((-0, 'LAS CONDES'), (-18, '05/12/2026 NOTA DE CREDITO'), (-120, '$-10.000')),
+    at((-50, '4. INFORMACION COMPRAS EN CUOTAS EN EL PERIODO'), (-120, '$ 0')),
+    ' III.     INFORMACIÓN DE PAGO',
+    at((-0, 'MONTO TOTAL FACTURADO A PAGAR'), (-60, '$ 110.000         EVOLUCION MONTOS FACTURADOS Y PAGADOS')),
+    at((-0, 'PRÓXIMO PERÍODO DE FACTURACIÓN'), (-60, '21/12/2026    20/01/2027')),
+])
+
+CHILE_CARD = '\n'.join([
+    at((-60, 'ESTADO DE CUENTA NACIONAL DE TARJETA DE CRÉDITO')),
+    at((-1, 'N° DE TARJETA DE CRÉDITO'), (-50, 'XXXX XXX1  2345  0000')),
+    at((-1, 'FECHA ESTADO DE CUENTA'), (-50, '23/12/2026')),
+    at((-40, 'CUPO TOTAL'), (-60, 'CUPO UTILIZADO'), (-80, 'CUPO DISPONIBLE'), (-110, 'CAE PREPAGO')),
+    at((-2, 'CUPO TOTAL'), (-40, '$'), (60, '2.000.000   $'), (80, '0  $'), (105, '2.000.000')),
+    at((-2, 'CAE se calcula'), (-80, 'PERÍODO FACTURADO'), (-110, '24/11/2026    23/12/2026')),
+    at((-80, 'PAGAR HASTA'), (-110, '08/01/2027')),
+    at((-2, 'PERÍODO DE FACTURACIÓN ANTERIOR'), (-60, '24/10/2026'), (-80, '23/11/2026')),
+    at((-2, 'MONTO FACTURADO A PAGAR (PERÍODO ANTERIOR)'), (-70, 'A     $'), (100, '11.900')),
+    '  2.  PERÍODO ACTUAL',
+    at((-50, '1.TOTAL OPERACIONES')),
+    at((-17, '25/11/26    123456789012     MONTO CANCELADO'), (-80, '$'), (100, '-11.900 $'), (118, '-11.900 01/01'), (-125, '$'), (140, '-11.900')),
+    at((-30, 'TOTAL PAGOS A LA CUENTA'), (-100, 'B   $'), (140, '-11.900')),
+    '   III. INFORMACIÓN DE PAGO',
+    at((-2, 'MONTO TOTAL FACTURADO A PAGAR ('), (-40, 'A+B+C+D+E+F          +G  )  $'), (90, '0')),
+    '=== page 3',
+    at((-60, 'ESTADO DE CUENTA INTERNACIONAL DE TARJETA DE CREDITO')),
+    at((-2, 'CUPO TOTAL'), (-40, 'US$'), (60, '1.000,00   US$'), (80, '-10,00   US$'), (105, '1.000,00')),
+    at((-20, '01/12/2026  TIENDA EXTERIOR'), (-80, 'US$'), (100, '12,00')),
+])
+
+CMR_CARD = '\n'.join([
+    at((-0, 'N° de Contrato:'), (-40, '512345******0000')),
+    at((-60, '· Pagar hasta'), (-100, '10/11/2026')),
+    at((-60, '· Monto total facturado a pagar'), (-110, '15.000')),
+    at((-52, 'Cupo Total    Cupo Utilizado  Cupo Disponible')),
+    at((-0, 'Cupo Total*'), (60, '3.000.000'), (84, '15.000'), (105, '2.985.000')),
+    at((-0, 'Cupo Compras'), (60, '3.000.000'), (84, '15.000'), (105, '2.985.000')),
+    at((-0, 'Tasa Interés Vigente'), (-40, '2,99%'), (-80, 'Período Facturado'), (-110, '25/09/2026'), (-130, '24/10/2026')),
+    'II. DETALLE',
+    at((-0, 'Período de Facturación anterior'), (-60, '25/08/2026'), (-80, '24/09/2026')),
+    at((-0, 'Monto facturado o a pagar período anterior'), (-90, '100.000')),
+    at((-0, '2.1 Total Operaciones')),
+    'COMPRAS NACIONALES',
+    at((-2, 'S/I'), (-36, '02/10/2026     FERRETERIA SUR'), (-121, 'T'), (150, '15.000'), (175, '15.000'), (187, '01/01'), (200, '15.000')),
+    ' 2.3 Cargos, Comisiones, Impuestos y Abonos',
+    at((-2, 'S/I'), (-36, '05/10/2026     Pago Tarjeta Cmr'), (-121, 'T'), (150, '-100.000'), (187, '01/01')),
+    '  III. INFORMACIÓN DE PAGO',
+    at((-1, 'Monto Total Facturado a Pagar'), (-60, '15.000')),
+])
+
+TENPO_CARD = '\n'.join([
+    at((-60, 'ESTADO DE CUENTA DE TARJETA DE CRÉDITO')),
+    at((-0, 'Nombre del Titular'), (-54, 'N° Tarjeta de Crédito Digital'), (-107, 'N° Tarjeta de Crédito Física'), (-161, 'Fecha Estado de Cuenta')),
+    at((-0, 'ANA SOTO PRUEBA'), (-54, '5123xxxxxxxx1111'), (-107, '5123xxxxxxxx2222'), (-161, '20/12/2026')),
+    at((-2, 'Cupo'), (-28, 'Cupo Total'), (-64, 'Cupo Utilizado'), (-109, 'Cupo Disponible')),
+    at((-3, 'Cupo Total'), (-27, '$1.500.000'), (-63, '$112.500'), (-109, '$1.387.500')),
+    at((-10, 'Periodo Facturado'), (-60, '21/11/2026           20/12/2026')),
+    at((-10, 'Pagar Hasta'), (-60, '05/01/2027')),
+    'II. Detalle',
+    at((-0, 'Periodo de Facturación Anterior'), (-60, '21/10/2026'), (-80, '20/11/2026')),
+    at((-0, 'Monto Facturado (o a pagar) Período Anterior (A)'), (-80, '$0'), (-110, 'text')),
+    ' 2. Periodo Actual',
+    at((-0, '1. Total Operaciones'), (-100, '(B) $112.500')),
+    at((-0, 'text'), (-17, '18/12/2026        COPEC CENTRO SANTIAGO'), (94, 'Digital'), (117, '$112.500'), (151, '$112.500'), (174, '01/01'), (202, '$112.500')),
+    at((-35, 'CL')),
+    at((-0, 'Total de compras Nacionales'), (-100, '$112.500')),
+    '  III. Información de Pago',
+    at((-2, 'Monto Total Facturado (o a Pagar) (A+B+C+D)'), (-80, '$112.500')),
+])

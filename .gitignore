@@ -6,3 +6,7 @@ src/generated/linkedin.json
 .sites-runtime/
 test-results/
 playwright-report/
+
+# Saldo is built by npm run build:saldo
+public/saldo/
+__pycache__/

@@ -1,0 +1,63 @@
+"""A Gmail message to a Message, and whether it really comes from the bank."""
+import base64
+import re
+from . import banks
+from .model import File, Message
+from .text import flat
+
+CHILE = -3 * 3600
+
+
+def _parts(p):
+    yield p
+    for child in p.get('parts') or []:
+        yield from _parts(child)
+
+
+def _decode(data):
+    return base64.urlsafe_b64decode(data + '=' * (-len(data) % 4)).decode('utf-8', 'replace')
+
+
+def _aligned(found, domain):
+    """Same rule as DMARC: one is the other, or a subdomain of it, within one bank."""
+    return found == domain or (banks.for_domain(found) is not None and banks.for_domain(found) == banks.for_domain(domain))
+
+
+def genuine(headers, domain):
+    if not banks.for_domain(domain):
+        return False
+    # Gmail puts its own verdict first. Anything below it could have been written by the sender.
+    auth = next((h['value'] for h in headers if h['name'].lower() == 'authentication-results'), '').lower()
+    if not re.match(r'\s*mx\.google\.com\s*;', auth):
+        return False
+    verdict = re.search(r'\bdmarc=(\w+)', auth)
+    if verdict:
+        source = re.search(r'\bheader\.from=([\w.-]+)', auth[verdict.start():])
+        return verdict[1] == 'pass' and bool(source) and _aligned(source[1], domain)
+    signed = re.findall(r'\bdkim=pass\b[^;]*?\bheader\.[di]=@?([\w.-]+)', auth)
+    signed += re.findall(r'\bspf=pass\b[^;]*?\bsmtp\.mailfrom=(?:[^\s;@]*@)?([\w.-]+)', auth)
+    return any(_aligned(d, domain) for d in signed)
+
+
+def parse_message(raw):
+    """None when the message is too broken to read."""
+    try:
+        payload, headers = raw['payload'], raw['payload']['headers']
+        def header(name):
+            return next((h['value'] for h in headers if h['name'].lower() == name), '')
+        address = re.search(r'@([a-z0-9.-]+)>?\s*$', header('from').lower())
+        domain = address[1] if address else ''
+        texts, plain, files = [], [], []
+        for p in _parts(payload):
+            body, mime, name = p.get('body') or {}, p.get('mimeType', ''), p.get('filename') or ''
+            if mime == 'text/html' and body.get('data') and not name:
+                texts.append(_decode(body['data']))
+            elif mime == 'text/plain' and body.get('data') and not name:
+                plain.append(_decode(body['data']))
+            elif name.lower().endswith('.pdf') or mime == 'application/pdf':
+                files.append(File(len(files), name, int(body.get('size') or 0), body.get('attachmentId') or ''))
+        return Message(id=raw['id'], bank=banks.for_domain(domain), domain=domain, subject=flat(header('subject')),
+                       day=(int(raw['internalDate']) // 1000 + CHILE) // 86400,
+                       text=flat(' '.join(texts or plain)), genuine=genuine(headers, domain), files=files)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
