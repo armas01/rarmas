@@ -1,13 +1,6 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
-import {
-  ROAD,
-  REST_T,
-  sampleRoad,
-  roadEdges,
-  bikePose,
-  bikeFrame,
-} from '../../motion/visuals/road';
+import { ROAD, REST_T, sampleRoad, roadEdges, bikePose, bikeFrame } from '../../motion/visuals/road';
 import type { Content } from '../../content/schema';
 
 interface Props {
@@ -98,7 +91,9 @@ const WHEELS = [
       <g class="post">
         <path d="M350 478 V448" />
         <rect x="328" y="426" width="44" height="23" rx="3" />
-        <text x="350" y="442">KM 38</text>
+        <text x="350" y="442">
+          KM 38
+        </text>
       </g>
 
       <g class="bike" data-bike transform={frame.transform}>
@@ -147,11 +142,23 @@ const WHEELS = [
           <path class="lamp" d="M50 -108 L64 -101 L52 -98 Z" />
 
           <g data-rider transform={frame.rider}>
-            <path class="rider" d="M-42 -100 C-22 -110 6 -108 18 -98 C22 -90 18 -82 14 -76 L5 -48 L19 -40 V-33 H-9 L-8 -48 L-2 -77 C-12 -83 -32 -82 -42 -90 Z" />
+            <path
+              class="rider"
+              d="M-42 -100 C-22 -110 6 -108 18 -98 C22 -90 18 -82 14 -76 L5 -48 L19 -40 V-33 H-9 L-8 -48 L-2 -77 C-12 -83 -32 -82 -42 -90 Z"
+            />
             <path class="ink" d="M-2 -77 L14 -76 M-8 -48 L5 -48" />
-            <path class="rider" d="M-45 -97 C-46 -120 -32 -143 -12 -150 C2 -153 12 -143 8 -132 C2 -118 -12 -112 -18 -97 Z" />
-            <path class="rider" d="M-12 -143 C2 -142 9 -130 15 -122 L28 -126 L31 -116 L11 -110 C2 -114 -8 -126 -18 -134 Z" />
-            <path class="helmet" d="M-13 -164 C-13 -182 8 -189 20 -177 L36 -171 L22 -167 C28 -160 26 -150 17 -147 C4 -142 -11 -148 -13 -164 Z" />
+            <path
+              class="rider"
+              d="M-45 -97 C-46 -120 -32 -143 -12 -150 C2 -153 12 -143 8 -132 C2 -118 -12 -112 -18 -97 Z"
+            />
+            <path
+              class="rider"
+              d="M-12 -143 C2 -142 9 -130 15 -122 L28 -126 L31 -116 L11 -110 C2 -114 -8 -126 -18 -134 Z"
+            />
+            <path
+              class="helmet"
+              d="M-13 -164 C-13 -182 8 -189 20 -177 L36 -171 L22 -167 C28 -160 26 -150 17 -147 C4 -142 -11 -148 -13 -164 Z"
+            />
             <path class="visor" d="M5 -172 C14 -174 21 -169 23 -162 L8 -159 Z" />
           </g>
 
@@ -313,7 +320,7 @@ const WHEELS = [
   /* Phones: a larger bike and bolder road, so both still read. */
   @media (max-width: 599px) {
     .bike-size {
-      transform: scale(1.35);
+      transform: scale(1.08);
     }
     .far,
     .snow,

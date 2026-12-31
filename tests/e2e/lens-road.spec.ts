@@ -29,14 +29,80 @@ test('the lens follows the pointer and goes back to rest', async ({ page }) => {
   await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
 });
 
+test('the arrow keys move the lens and Home brings it back', async ({ page }) => {
+  await openLens(page);
+  const rest = await ringCentre(page);
+  const steer = lens(page).getByRole('application', { name: /Move the lens/ });
+  await steer.focus();
+  await expect(steer).toHaveCSS('outline-style', 'solid');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x - 0.32, 1);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await ringCentre(page)).y).toBeLessThan(rest.y - 0.04);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  await page.keyboard.press('Home');
+  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
+});
+
+test('a vertical swipe leaves the lens alone, a sideways drag moves it', async ({ page }) => {
+  await openLens(page);
+  const rest = await ringCentre(page);
+  const drag = (dx: number, dy: number) =>
+    lens(page).evaluate(
+      (el, [dx, dy]) => {
+        const box = el.getBoundingClientRect();
+        const fire = (type: string, k: number) =>
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              pointerType: 'touch',
+              bubbles: true,
+              clientX: box.x + box.width * 0.4 + dx * k,
+              clientY: box.y + box.height * 0.4 + dy * k,
+            }),
+          );
+        fire('pointerdown', 0);
+        fire('pointermove', 0.3);
+        fire('pointermove', 1);
+        fire('pointercancel', 1);
+      },
+      [dx, dy],
+    );
+  await drag(4, 60);
+  await page.waitForTimeout(900);
+  expect((await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
+  await drag(-60, 8);
+  await expect.poll(async () => (await ringCentre(page)).x).toBeLessThan(rest.x - 0.2);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+])
+  test(`the ring stays whole and clear of the slider at f/16, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openLens(page);
+    await lens(page).locator('input').fill('6');
+    await page.waitForTimeout(900);
+    const panel = (await lens(page).boundingBox())!;
+    const control = (await lens(page).locator('[data-control]').boundingBox())!;
+    const ring = (await lens(page).locator('[data-ring]').boundingBox())!;
+    expect(ring.y).toBeGreaterThanOrEqual(panel.y - 1);
+    expect(ring.y + ring.height).toBeLessThanOrEqual(control.y + 1);
+  });
+
 test('the aperture works with the arrow keys and announces the stop', async ({ page }) => {
   await openLens(page);
   const slider = page.getByRole('slider', { name: 'Aperture' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'f/2.8');
   const clip = () =>
-    lens(page).locator('[data-sharp]').evaluate((el) => (el as HTMLElement).style.clipPath);
+    lens(page)
+      .locator('[data-sharp]')
+      .evaluate((el) => (el as HTMLElement).style.clipPath);
   const blur = () =>
-    lens(page).locator('[data-blur]').evaluate((el) => (el as HTMLElement).style.filter);
+    lens(page)
+      .locator('[data-blur]')
+      .evaluate((el) => (el as HTMLElement).style.filter);
   const [clipBefore, blurBefore] = [await clip(), await blur()];
   await slider.focus();
   await page.keyboard.press('ArrowRight');

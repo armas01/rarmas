@@ -17,8 +17,7 @@ describe('aperture', () => {
   });
   it('still shows more of the sharp scene through the closed iris', () => {
     const visible = (f: number) => apertureToView(f).radius * bladeOpening(f);
-    for (let i = 1; i < STOPS.length; i++)
-      expect(visible(STOPS[i])).toBeGreaterThan(visible(STOPS[i - 1]));
+    for (let i = 1; i < STOPS.length; i++) expect(visible(STOPS[i])).toBeGreaterThan(visible(STOPS[i - 1]));
   });
   it('clamps outside f/1.8 to f/16', () => {
     expect(apertureToView(1)).toEqual(apertureToView(1.8));

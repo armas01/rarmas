@@ -16,7 +16,10 @@ const curve = (side: 1 | -1, r = 100) =>
 
 describe('bikePose', () => {
   it('follows the path and reports its heading', () => {
-    const pose = bikePose(fake(100, (s) => [s, 10]), 0.5);
+    const pose = bikePose(
+      fake(100, (s) => [s, 10]),
+      0.5,
+    );
     expect(pose).toMatchObject({ x: 50, y: 10, angle: 0, lean: 0 });
   });
   it('leans opposite ways in right and left curves', () => {
@@ -49,6 +52,24 @@ describe('the bike on the road', () => {
       facings.add(frame.facing);
     }
     expect(facings).toEqual(new Set([1, -1])); // the hairpins turn it round
+  });
+  it('levels out while it turns round, and takes the turn it is given', () => {
+    const climbing = { x: 0, y: 300, angle: -89, lean: 0 };
+    expect(Math.abs(bikeFrame(climbing).pitch)).toBeLessThan(1);
+    expect(bikeFrame({ ...climbing, angle: -10 }).pitch).toBeCloseTo(-10);
+    // half way through the eased turn it is narrow, but never flat
+    expect(bikeFrame(climbing, 0).sx).toBeCloseTo(0.12);
+    expect(bikeFrame(climbing, -0.5).sx).toBe(-0.5);
+    expect(bikeFrame({ ...climbing, angle: -10 }).sx).toBe(1);
+  });
+  it('stays inside the picture all along the road', () => {
+    for (let t = 0.07; t <= 0.97; t += 0.005) {
+      const pose = bikePose(path, t);
+      // 110 units from the contact point to either end, 1.08 larger on phones
+      const half = 110 * bikeFrame(pose).scale * 1.08;
+      expect(pose.x - half).toBeGreaterThan(-12);
+      expect(pose.x + half).toBeLessThan(806);
+    }
   });
   it('gets smaller as the road goes into the distance', () => {
     expect(bikeFrame(bikePose(path, 1)).scale).toBeLessThan(bikeFrame(bikePose(path, 0.05)).scale);

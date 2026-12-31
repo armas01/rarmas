@@ -1,12 +1,6 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
-import {
-  STOPS,
-  STOP_ANGLE,
-  REST,
-  apertureToView,
-  bladePath,
-} from '../../motion/visuals/lens';
+import { STOPS, STOP_ANGLE, REST, apertureToView, bladePath } from '../../motion/visuals/lens';
 import type { Content } from '../../content/schema';
 
 interface Props {
@@ -92,25 +86,40 @@ const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
           />
           <path class="shore" d="M-60 498 C58 484 132 520 212 560 C244 576 266 592 282 660 H-60 Z" />
 
-          <g transform="translate(-183 -160) scale(1.35)">
-          <g class="araucaria">
-            <path class="solid" d="M599 458 L603.5 338 H608.5 L613 458 Z" />
-            <path
-              class="solid"
-              d="M558 350 C560 330 580 318 606 316 C632 318 652 330 654 350 C647 343 638 343 633 350 C627 341 617 341 613 349 C608 343 603 343 599 349 C595 341 585 341 579 350 C574 343 565 343 558 350 Z"
-            />
-            <path
-              class="solid"
-              d="M604 368 C588 374 574 370 566 362 C558 362 554 352 560 346 C566 343 570 350 570 354 C578 362 592 362 604 358 Z M608 368 C624 374 638 370 646 362 C654 362 658 352 652 346 C646 343 642 350 642 354 C634 362 620 362 608 358 Z M604 394 C592 400 580 398 574 390 C566 390 563 381 569 376 C575 373 578 379 579 383 C586 388 596 388 604 384 Z M608 394 C620 400 632 398 638 390 C646 390 649 381 643 376 C637 373 634 379 633 383 C626 388 616 388 608 384 Z"
-            />
+          <g transform="translate(-104.4 -91.6) scale(1.2)">
+            <g class="araucaria" transform="translate(-16 0)">
+              <path class="solid" d="M599 458 L603.5 338 H608.5 L613 458 Z" />
+              <path
+                class="solid"
+                d="M558 350 C560 330 580 318 606 316 C632 318 652 330 654 350 C647 343 638 343 633 350 C627 341 617 341 613 349 C608 343 603 343 599 349 C595 341 585 341 579 350 C574 343 565 343 558 350 Z"
+              />
+              <path
+                class="solid"
+                d="M604 368 C588 374 574 370 566 362 C558 362 554 352 560 346 C566 343 570 350 570 354 C578 362 592 362 604 358 Z M608 368 C624 374 638 370 646 362 C654 362 658 352 652 346 C646 343 642 350 642 354 C634 362 620 362 608 358 Z M604 394 C592 400 580 398 574 390 C566 390 563 381 569 376 C575 373 578 379 579 383 C586 388 596 388 604 384 Z M608 394 C620 400 632 398 638 390 C646 390 649 381 643 376 C637 373 634 379 633 383 C626 388 616 388 608 384 Z"
+              />
+            </g>
+
+            <g class="hut">
+              <path class="solid" d="M492 458 V428 L522 406 L552 428 V458 Z" />
+              <path class="line" d="M480 436 L522 402 L564 436 M538 414 V400 H547 V422" />
+              <rect class="window" x="501" y="434" width="15" height="13" />
+              <path class="line" d="M527 458 V437 H542 V458" />
+            </g>
+            <path class="line fine smoke" d="M543 394 c-8 -8 4 -14 -5 -23 c-8 -8 1 -14 -8 -22" />
+            <g class="hiker" transform="translate(8 -6)">
+              <circle class="solid" cx="466" cy="432" r="4.5" />
+              <path
+                class="line"
+                d="M466 437 L464 450 L459 462 M464 450 L470 461 M465 440 L474 446 L477 462"
+              />
+              <path class="solid" d="M462 438 h-7 v11 h7 Z" />
+            </g>
           </g>
 
-          <g class="hut">
-            <path class="solid" d="M492 458 V428 L522 406 L552 428 V458 Z" />
-            <path class="line" d="M480 436 L522 402 L564 436 M538 414 V400 H547 V422" />
-            <rect class="window" x="501" y="434" width="15" height="13" />
-            <path class="line" d="M527 458 V437 H542 V458" />
-          </g>
+          <g class="canoe">
+            <path class="solid" d="M268 482 Q306 500 346 481 Q308 488 268 482 Z" />
+            <circle class="solid" cx="306" cy="464" r="4" />
+            <path class="line" d="M306 468 L305 484 M292 458 L324 492 M255 494 H286 M330 494 H362" />
           </g>
 
           {sharp && (
@@ -132,28 +141,18 @@ const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
                 class="line fine pines"
                 d="M10 344 l5 -15 l5 15 M28 352 l6 -18 l6 18 M50 362 l5 -14 l5 14 M70 374 l6 -18 l6 18 M96 382 l4 -12 l4 12 M116 388 l5 -15 l5 15 M140 394 l4 -12 l4 12 M668 382 l5 -15 l5 15 M690 372 l6 -18 l6 18 M712 362 l5 -15 l5 15 M736 352 l6 -19 l6 19 M762 344 l5 -15 l5 15 M786 338 l6 -18 l6 18"
               />
-              <g transform="translate(-183 -160) scale(1.35)">
+              <g transform="translate(-104.4 -91.6) scale(1.2)">
                 <path
                   class="line fine"
+                  transform="translate(-16 0)"
                   d="M568 336 l4 -7 l4 7 M584 329 l4 -8 l4 8 M602 327 l4 -8 l4 8 M620 329 l4 -8 l4 8 M636 336 l4 -7 l4 7 M603 436 l6 -5 M603 418 l6 -5 M603 404 l6 -5"
                 />
-              <path
-                class="line fine"
-                d="M497 428 V458 M521 412 V430 M547 428 V458 M508.5 434 V447 M501 440.5 H516 M490 428 L522 410 L554 428 M538 448 h.5 M486 458 H558 M556 452 a3 3 0 1 0 .1 0 M563 452 a3 3 0 1 0 .1 0 M559.5 446 a3 3 0 1 0 .1 0"
-              />
-              <path class="line fine smoke" d="M543 394 c-8 -8 8 -14 0 -23 c-7 -8 6 -14 2 -22" />
-              <g class="hiker">
-                <circle class="solid" cx="466" cy="432" r="4.5" />
-                <path class="line" d="M466 437 L464 450 L459 462 M464 450 L470 461 M465 440 L474 446 L477 462" />
-                <path class="solid" d="M462 438 h-7 v11 h7 Z" />
-              </g>
+                <path
+                  class="line fine"
+                  d="M497 428 V458 M521 412 V430 M547 428 V458 M508.5 434 V447 M501 440.5 H516 M490 428 L522 410 L554 428 M538 448 h.5 M486 458 H558 M556 452 a3 3 0 1 0 .1 0 M563 452 a3 3 0 1 0 .1 0 M559.5 446 a3 3 0 1 0 .1 0"
+                />
               </g>
               <path class="line fine path" d="M476 466 C500 478 540 470 566 484 C596 500 640 494 700 520" />
-              <g class="canoe">
-                <path class="solid" d="M268 482 Q306 500 346 481 Q308 488 268 482 Z" />
-                <circle class="solid" cx="306" cy="464" r="4" />
-                <path class="line" d="M306 468 L305 484 M292 458 L324 492 M255 494 H286 M330 494 H362" />
-              </g>
               <path
                 class="line fine"
                 d="M40 560 q-4 -26 -14 -38 M48 562 q2 -30 -2 -46 M58 564 q6 -24 18 -34 M150 586 q-3 -20 -12 -30 M160 588 q4 -22 14 -30 M700 556 q-4 -22 -13 -32 M712 558 q3 -24 12 -34 M470 488 h14 M560 494 q8 -6 16 0 M620 476 q10 -7 20 0"
@@ -178,12 +177,17 @@ const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
         ))}
         <g class="marks" data-marks style={`transform:rotate(${-INDEX * STOP_ANGLE}deg)`}>
           {STOPS.map((f, i) => (
-            <text transform={`rotate(${i * STOP_ANGLE})`} y="-106">{f}</text>
+            <text transform={`rotate(${i * STOP_ANGLE})`} y="-106">
+              {f}
+            </text>
           ))}
         </g>
         <path class="index" d="M-5 -135 H5 L0 -125 Z" />
       </svg>
     </div>
+
+    {/* Arrow keys move the lens; only there once the script is. */}
+    <div class="steer" data-steer tabindex="0" role="application" aria-label={chapter.hint}></div>
 
     <div class="control" data-control>
       <span aria-hidden="true">{chapter.labels.aperture}</span>
@@ -296,7 +300,7 @@ const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
     stroke-linejoin: round;
   }
   .blades {
-    fill: hsl(258 12% 19% / 0.96);
+    fill: hsl(258 14% 16% / 0.4);
     stroke: hsl(265 30% 82% / 0.65);
     stroke-width: 1.25;
   }
@@ -327,6 +331,26 @@ const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
   }
   .index {
     fill: hsl(265 90% 72%);
+  }
+
+  .steer {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .steer:focus-visible {
+    outline: 2px solid hsl(265 90% 80%);
+    outline-offset: -4px;
+  }
+  .visual[data-ready] .steer {
+    display: block;
+  }
+  /* Narrow frames: the picture sits higher, so its subject clears the aperture control. */
+  .visual[data-compact] .scene {
+    top: -44px;
+    bottom: -6px;
   }
 
   .control {
