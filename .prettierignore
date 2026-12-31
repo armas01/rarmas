@@ -9,3 +9,4 @@ scripts/sync-*.mjs
 docs
 .superpowers
 .ice
+public/saldo/
