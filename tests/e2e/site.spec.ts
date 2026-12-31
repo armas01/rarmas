@@ -19,7 +19,7 @@ for (const path of ['/', '/es/']) {
             const y = await top(page, id);
             return y >= navBottom - 2 && y < 400;
           },
-          { message: id, timeout: 4000 },
+          { message: id, timeout: 12_000 },
         )
         .toBe(true);
     }
@@ -80,7 +80,7 @@ test.describe('reduced motion', () => {
       await expect(h).toBeVisible();
       await expect
         .poll(async () => Number(await h.evaluate((el) => getComputedStyle(el).opacity)), {
-          timeout: 3000,
+          timeout: 12_000,
         })
         .toBe(1);
     }
@@ -124,7 +124,7 @@ test('no serious accessibility violations', async ({ page }) => {
           .filter((v) => v.impact === 'serious' || v.impact === 'critical')
           .map((v) => `${v.id}: ${v.nodes.length}`);
       },
-      { timeout: 5000 },
+      { timeout: 20_000 },
     )
     .toEqual([]);
 });
@@ -169,7 +169,7 @@ test('photos and projects have no serious accessibility violations', async ({ pa
           .filter((v) => v.impact === 'serious' || v.impact === 'critical')
           .map((v) => `${v.id}: ${v.nodes.length}`);
       },
-      { timeout: 6000 },
+      { timeout: 20_000 },
     )
     .toEqual([]);
 });

@@ -22,8 +22,9 @@ const spots = [
   { x: 26, y: 14 },
   { x: 40, y: 44 },
 ];
-// Where you met: level with its neighbour, so the line stays clear of the name written under it.
-const met = { x: 86, y: 42 };
+// Where you met: about level with its neighbour, so the line stays clear of the name written under it, and the
+// longest names stay clear of the one below.
+const met = { x: 86, y: 32 };
 
 const line = (layer: 0 | 1, from: number) =>
   Array.from({ length: 61 }, (_, i) => {
@@ -272,6 +273,13 @@ const ridges = [line(0, 0.34), line(1, 0.2)];
     font-weight: 700;
     line-height: 1.15;
   }
+  /* Smallest phones: two lines at most. The greeting above has the whole name. */
+  @container (max-width: 340px) {
+    .met {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
   .sky:not([data-met]) :is(.link4, .new, .met) {
     display: none;
   }
@@ -347,11 +355,13 @@ const ridges = [line(0, 0.34), line(1, 0.2)];
     }
   }
   .tagline {
+    /* Clear of the turn button. */
+    max-width: calc(100% - 52px);
+    text-wrap: balance;
     font-size: clamp(0.71875rem, 3.3cqi, 1rem);
     font-weight: 600;
     line-height: 1.35;
     color: color-mix(in srgb, var(--accent-a) 55%, #fff);
-    text-wrap: balance;
   }
   .loc {
     font-size: clamp(0.625rem, 2.5cqi, 0.75rem);

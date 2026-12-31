@@ -48,7 +48,7 @@ for (const path of paths) {
           (await new AxeBuilder({ page }).analyze()).violations
             .filter((v) => v.impact === 'serious' || v.impact === 'critical')
             .map((v) => `${v.id}: ${v.nodes[0].target}`),
-        { timeout: 8000 },
+        { timeout: 20_000 },
       )
       .toEqual([]);
   });

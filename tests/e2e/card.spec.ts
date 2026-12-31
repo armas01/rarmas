@@ -228,6 +228,23 @@ test.describe('where you met', () => {
     });
 });
 
+for (const path of ['/card/', '/es/card/'])
+  for (const width of [320, 390])
+    test(`the tagline stays clear of the turn button on ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const gap = await page.evaluate(() => {
+        const words = document.createRange();
+        words.selectNodeContents(document.querySelector('.tagline')!);
+        const button = document.querySelector('[data-turn]')!.getBoundingClientRect();
+        // Sideways room, for every line of it that reaches down to the button.
+        const beside = [...words.getClientRects()].filter((line) => line.bottom > button.top);
+        return Math.min(...beside.map((line) => button.left - line.right), 99);
+      });
+      expect(gap).toBeGreaterThan(2);
+    });
+
 test.describe('turning the card over', () => {
   const sides = (page: Page) => [page.locator('[data-face="front"]'), page.locator('[data-face="back"]')];
   async function showing(page: Page, back: boolean) {
