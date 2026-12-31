@@ -16,7 +16,7 @@ const enc = encodeURIComponent(email);
         <h2 id="email-menu-title">{t.title}</h2>
         <p class="addr">{email}</p>
       </div>
-      <button class="x" value="close" aria-label={t.close}>
+      <button class="x hit" value="close" aria-label={t.close}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18"></path>
         </svg>
@@ -151,11 +151,6 @@ const enc = encodeURIComponent(email);
   }
   .opt:hover {
     border-color: var(--muted);
-  }
-  .opt:focus-visible,
-  .x:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
   }
   .status {
     min-height: 1.2em;

@@ -114,7 +114,7 @@
   ],
   "about": {
     "eyebrow": "About",
-    "body": "I'm an industrial engineer from PUC Chile with a soft spot for robots and night skies. By day I work on strategy and planning at Uber Eats, building with AI agents so more of my time goes to the decisions that matter. The rest of this page is about what I do when nobody's asking.",
+    "body": "I'm an industrial engineer from PUC Chile with a soft spot for robots and night skies. By day I work on strategy and planning at Uber Eats, building with AI agents so more of my time goes to the decisions that matter. Further down, beyond the CV, is what I do when nobody's asking.",
     "portrait": {
       "src": null,
       "alt": "Portrait of Rodo Armas"
@@ -125,9 +125,9 @@
     "title": "Where ideas become real",
     "projects": [
       {
-        "tag": "Strategy · Work in progress",
+        "tag": "Strategy",
         "title": "Strategy & Planning at Uber Eats",
-        "summary": "Planning and growth questions across Latin America, from diagnosis to decision. Full story coming soon.",
+        "summary": "Planning and growth questions across Latin America, from diagnosis to decision.",
         "href": "#timeline",
         "cta": "See the timeline"
       },
@@ -165,9 +165,9 @@
       },
       {
         "date": "2022 - 2025",
-        "role": "Lead Teaching Assistant",
+        "role": "Teaching Assistant, later Lead",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Led the Manufacturing Processes TA team; taught software, optimization, calculus and programming."
+        "body": "Taught software, optimization, calculus and programming; led the Manufacturing Processes team from July 2024."
       },
       {
         "date": "2021 - 2026",
@@ -189,7 +189,7 @@
       "label": "rodoarmas@gmail.com",
       "href": "mailto:rodoarmas@gmail.com"
     },
-    "footerNote": "Built in Santiago. Photos are my own."
+    "footerNote": "Built in Santiago."
   },
   "ui": {
     "skip": "Skip to content",
@@ -219,7 +219,6 @@
     "moreAboutMe": "More about me",
     "proSite": "Professional site",
     "printQr": "Print-ready QR:",
-    "linkToShare": "Link to share",
     "account": "Sign in",
     "privacy": "Privacy"
   },
@@ -464,11 +463,11 @@
     "sections": [
       {
         "title": "What is counted",
-        "body": "When you open the Professional page or the Card, save my contact or use a share button, the site records that it happened, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language."
+        "body": "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language."
       },
       {
         "title": "What is never counted",
-        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors, and your language choice is remembered only in your own browser. Like any website, the services that host it keep their own technical logs of requests."
+        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors, and your language choice is remembered only in your own browser. The Card keeps a copy of itself in your browser so it opens without signal. Like any website, the services that host it keep their own technical logs of requests."
       },
       {
         "title": "How to opt out",

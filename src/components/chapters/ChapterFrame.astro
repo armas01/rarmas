@@ -74,6 +74,7 @@ const titleId = `${chapter.id}-title`;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-4);
+    container-type: inline-size;
   }
   h3 {
     font-size: clamp(1.75rem, 3.6vw, 3rem);
@@ -100,5 +101,21 @@ const titleId = `${chapter.id}-title`;
     margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
+  }
+  /* Three slots: one row of three, or where that is too narrow for the labels, a wide one over two. */
+  .photos:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @container (max-width: 25rem) {
+    .photos:has(> :nth-child(3)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .photos > :first-child:nth-last-child(3) {
+      grid-column: 1 / -1;
+    }
+    /* PhotoSlot sets its ratio inline. */
+    .photos > :first-child:nth-last-child(3) > :global(.slot) {
+      aspect-ratio: 16 / 10 !important;
+    }
   }
 </style>

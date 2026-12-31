@@ -5,6 +5,12 @@ export const counter: MotionModule = (el, { gsap, options }) => {
   const suffix = options.suffix ?? '';
   if (!Number.isFinite(to)) return;
   const finalText = to + suffix;
+  // The code can arrive after the number has been read (slow line): never take it back to zero.
+  const box = el.getBoundingClientRect();
+  if (box.height && box.top < window.innerHeight) {
+    el.dataset.motionState = 'done';
+    return;
+  }
   el.textContent = '0' + suffix;
   const state = { v: 0 };
   const tween = gsap.to(state, {

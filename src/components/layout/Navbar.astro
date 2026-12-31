@@ -21,13 +21,19 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
 
 <header class:list={['nav', { compact }]} data-nav data-state="top">
   <div class="nav-inner">
-    <a href={compact ? '/' : home || '#top'} class="nav-brand">
+    {/* Labelled: at some widths the name is hidden and only the picture is left. */}
+    <a href={compact ? views[0].href : home || '#top'} class="nav-brand hit" aria-label="Rodo Armas">
       <img src="/logo.png" alt="" width="32" height="32" />
       <span>Rodo Armas</span>
     </a>
     <nav aria-label={content.ui.viewNav} class="view-switch">
       {views.map((v, i) => (
-        <a href={v.href} aria-current={i === activeView ? 'page' : undefined} aria-label={v.label}>
+        <a
+          class="hit"
+          href={v.href}
+          aria-current={i === activeView ? 'page' : undefined}
+          aria-label={v.label}
+        >
           <span class="full">{v.label}</span>
           <span class="short" aria-hidden="true">
             {v.short}
@@ -44,7 +50,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       </nav>
     )}
     <a
-      class="lang"
+      class="lang hit"
       href={langHref}
       hreflang={otherLang}
       lang={otherLang}
@@ -67,7 +73,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       </div>
     )}
     {!compact && (
-      <button class="nav-toggle" aria-expanded="false" aria-controls="mobile-menu" type="button">
+      <button class="nav-toggle hit" aria-expanded="false" aria-controls="mobile-menu" type="button">
         <span class="visually-hidden">{content.ui.menu}</span>
         <span class="burger" aria-hidden="true">
           <i></i>
@@ -139,7 +145,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   }
   .nav-inner {
     position: relative;
-    z-index: 2;
+    z-index: 3;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -198,7 +204,6 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     display: none;
   }
   .lang {
-    position: relative;
     display: inline-grid;
     place-items: center;
     min-width: 40px;
@@ -212,22 +217,8 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     color: var(--muted);
     white-space: nowrap;
   }
-  /* Invisible hit area: at least 44px without making the control look bigger. */
-  .lang::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 44px);
-    height: max(100%, 44px);
-    transform: translate(-50%, -50%);
-  }
   .lang:hover {
     color: var(--text);
-  }
-  .lang:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
   }
   .account {
     display: inline-flex;
@@ -246,10 +237,6 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   }
   .account:hover {
     color: var(--text);
-  }
-  .account:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
   }
   .account svg {
     width: 20px;
@@ -302,10 +289,6 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     color: var(--bg);
     background: var(--text);
   }
-  .view-switch a:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
   .nav-links a {
     white-space: nowrap;
   }
@@ -345,13 +328,6 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   .nav-links a:hover,
   .nav-links a[aria-current='true'] {
     color: var(--text);
-  }
-  .nav-links a:focus-visible,
-  .nav-toggle:focus-visible,
-  .nav-brand:focus-visible,
-  .overlay-links a:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
   }
   .nav-indicator {
     position: absolute;
@@ -489,6 +465,14 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   }
   :global(html.menu-open) {
     overflow: hidden;
+  }
+  /* On short screens the menu scrolls: it passes behind an opaque strip, not through the bar. */
+  :global(html.menu-open) .nav::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--bg);
   }
   @media (max-width: 767px) {
     .nav-links,

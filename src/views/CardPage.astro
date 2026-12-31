@@ -17,6 +17,7 @@ const qrSvg = await QRCode.toString(`${cardUrl}?src=qr`, {
   color: { dark: '#0a0a0b', light: '#ffffff' },
 });
 const email = site.identity.email;
+const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
 ---
 
 <BaseLayout title={cardMeta.title} description={cardMeta.description} image="/og/card.png" motion="card">
@@ -35,6 +36,7 @@ const email = site.identity.email;
     })();
   </script>}
   <Navbar view="card" />
+  {/* public/card/sw.js recognises this page by `data-card`: it saves no other answer as the card. */}
   <main
     id="main"
     class="card-page"
@@ -138,7 +140,7 @@ const email = site.identity.email;
       <form method="dialog" class="sheet-inner" data-share-form>
         <div class="sheet-head">
           <h2 id="share-title">{card.shareTitle}</h2>
-          <button class="x" value="close" aria-label={card.close}>
+          <button class="x hit" value="close" aria-label={card.close}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18"></path>
             </svg>
@@ -185,10 +187,10 @@ const email = site.identity.email;
         ></textarea>
         <p class="dl">
           {content.ui.printQr}
-          <button type="button" data-qr-dl="svg">
+          <button type="button" class="hit" data-qr-dl="svg">
             SVG
           </button>
-          <button type="button" data-qr-dl="png">
+          <button type="button" class="hit" data-qr-dl="png">
             PNG
           </button>
         </p>
@@ -228,16 +230,21 @@ const email = site.identity.email;
       </button>
     </p>
 
-    <nav class="more" aria-label={content.ui.moreAboutMe}>
-      <a href={content.nav.views[0].href}>
-        {content.ui.proSite} <span aria-hidden="true">→</span>
-      </a>
-      {site.links.cvUrl && (
-        <a href={site.links.cvUrl} target="_blank" rel="noreferrer">
-          {card.cv} <span aria-hidden="true">↓</span>
+    <div class="foot">
+      <nav class="more" aria-label={content.ui.moreAboutMe}>
+        <a class="hit" href={content.nav.views[0].href}>
+          {content.ui.proSite} <span aria-hidden="true">→</span>
         </a>
-      )}
-    </nav>
+        {site.links.cvUrl && (
+          <a class="hit" href={site.links.cvUrl} target="_blank" rel="noreferrer">
+            {card.cv} <span aria-hidden="true">↓</span>
+          </a>
+        )}
+      </nav>
+      <a class="hit privacy" href={privacyHref}>
+        {content.ui.privacy}
+      </a>
+    </div>
   </main>
 </BaseLayout>
 
@@ -460,12 +467,6 @@ const email = site.identity.email;
     color: var(--bg);
     border-color: transparent;
   }
-  .act:focus-visible,
-  .links a:focus-visible,
-  .more a:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
   .act svg,
   .links svg {
     width: 20px;
@@ -503,8 +504,15 @@ const email = site.identity.email;
   .links a:hover {
     background: var(--surface-2);
   }
-  .more {
+  .foot {
     position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3) var(--space-5);
+  }
+  .more {
     display: flex;
     gap: var(--space-5);
     font-size: 0.875rem;
@@ -516,6 +524,16 @@ const email = site.identity.email;
     padding: 4px;
   }
   .more a:hover {
+    color: var(--text);
+  }
+  .privacy {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 4px;
+  }
+  .privacy:hover {
     color: var(--text);
   }
 
@@ -602,12 +620,6 @@ const email = site.identity.email;
     font-size: 1rem;
     font-weight: 500;
   }
-  .field input:focus-visible,
-  .link:focus-visible,
-  .x:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
   .preview {
     display: grid;
     gap: 8px;
@@ -675,10 +687,6 @@ const email = site.identity.email;
     padding: 4px;
     border-radius: 6px;
   }
-  .owner-chip button:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
   .link {
     font-size: 0.875rem;
     color: var(--muted);
@@ -737,11 +745,6 @@ const email = site.identity.email;
   .range button[aria-pressed='true'] {
     background: var(--text);
     color: var(--bg);
-  }
-  .dl button:focus-visible,
-  .range button:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
   }
   .admin {
     position: relative;

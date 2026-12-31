@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const views: [string, string[]][] = [
@@ -350,3 +350,230 @@ test('chapter visuals are wider than their text on desktop, on alternating sides
     expect(media.x < text.x).toBe(i % 2 === 0);
   }
 });
+
+// ---------------------------------------------------------------- keyboard
+
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+
+for (const width of [768, 1280])
+  test(`tabbing through the Professional page reaches every control in order at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      const seen: Element[] = [];
+      Object.assign(window, { seen });
+      document.addEventListener('focusin', (e) => seen.push(e.target as Element));
+    });
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(80); // a quick human, not a machine
+      if (await page.evaluate(() => !!document.activeElement?.closest('footer .privacy'))) break;
+    }
+    const { reached, all } = await page.evaluate((selector) => {
+      const name = (el: Element) =>
+        `${el.closest('[id]')?.id ?? ''}:${el.tagName}:${(el.getAttribute('aria-label') ?? el.textContent)!.replace(/\s+/g, ' ').trim()}`;
+      const controls = [...document.querySelectorAll<HTMLElement>(selector)].filter(
+        (el) => el.tabIndex >= 0 && el.checkVisibility({ visibilityProperty: true }),
+      );
+      return {
+        reached: (window as unknown as { seen: Element[] }).seen.map(name),
+        all: controls.map(name),
+      };
+    }, FOCUSABLE);
+    expect(all.join()).toContain('robotics:BUTTON:Close gripper');
+    expect(all.join()).toContain('adventure:BUTTON:Hike');
+    expect(reached).toEqual(all);
+  });
+
+/** Tabs `steps` times and lists the controls that got focus without a ring anyone can see. */
+async function unringed(page: Page, steps: number) {
+  const bad = new Set<string>();
+  for (let i = 0; i < steps; i++) {
+    await page.keyboard.press('Tab');
+    const found = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const ringed = (node: Element) => {
+        const s = getComputedStyle(node);
+        return (
+          s.outlineStyle !== 'none' &&
+          parseFloat(s.outlineWidth) >= 2 &&
+          !/, 0\)$|^transparent$/.test(s.outlineColor)
+        );
+      };
+      // Some controls draw the ring on a part of themselves, or on the label beside them.
+      const ok =
+        ringed(el) ||
+        [...el.querySelectorAll('*')].some(ringed) ||
+        (!!el.nextElementSibling && el.matches('input') && ringed(el.nextElementSibling));
+      return ok ? null : `${el.tagName} ${el.className} ${el.textContent!.trim().slice(0, 30)}`;
+    });
+    if (found) bad.add(found);
+  }
+  return [...bad];
+}
+
+for (const path of ['/', '/card/', '/ai-designing/'])
+  test(`every control shows a focus ring on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const steps = await page.locator(FOCUSABLE).count();
+    expect(await unringed(page, steps + 2)).toEqual([]);
+  });
+
+test('the dialogs show a focus ring too', async ({ page }) => {
+  await page.goto('/card/');
+  await page.locator('[data-share-sheet]').evaluate((d: HTMLDialogElement) => d.showModal());
+  expect(await unringed(page, 10)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.goto('/');
+  await page.locator('#contact a[href^="mailto:"]').click();
+  expect(await unringed(page, 7)).toEqual([]);
+});
+
+// ---------------------------------------------------------------- final fixes
+
+for (const prefix of ['', '/es'])
+  test(`CV and privacy links on ${prefix}/card/ stay on this host`, async ({ page }) => {
+    await page.goto(`${prefix}/card/`);
+    await expect(page.locator('main .more a[href="/cv/Rodo-Armas-CV.pdf"]')).toBeVisible();
+    await expect(page.locator(`main a[href="${prefix}/privacy/"]`)).toBeVisible();
+    await page.goto(`${prefix}/`);
+    await expect(page.locator('a[href="/cv/Rodo-Armas-CV.pdf"]')).toHaveCount(2);
+  });
+
+/** Whether a finger 21px from the middle, in any direction, still lands on the control. */
+async function expectTouchTarget(control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await expect
+    .poll(
+      () =>
+        control.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          return [
+            [0, -21],
+            [0, 21],
+            [-21, 0],
+            [21, 0],
+          ].filter(([dx, dy]) => !el.contains(document.elementFromPoint(x + dx, y + dy)));
+        }),
+      { message: String(control) },
+    )
+    .toEqual([]);
+}
+
+test('small controls have 44px touch targets on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/card/');
+  for (const sel of ['.nav-brand', '.view-switch a', '.lang', 'main .more a', 'main .privacy'])
+    for (const control of await page.locator(sel).all()) await expectTouchTarget(control);
+  await page.locator('[data-share-sheet]').evaluate((d: HTMLDialogElement) => d.showModal());
+  for (const sel of ['.sheet .x', '[data-qr-dl="svg"]', '[data-qr-dl="png"]'])
+    await expectTouchTarget(page.locator(sel));
+  await page.goto('/');
+  for (const sel of ['.nav-brand', '.nav-toggle']) await expectTouchTarget(page.locator(sel));
+  await expectTouchTarget(page.locator('footer .brand'));
+  await page.locator('#contact a[href^="mailto:"]').click();
+  await expectTouchTarget(page.locator('[data-email-menu] .x'));
+});
+
+test('the logo link keeps its name when the text is hidden', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const [path, home] of [
+    ['/', '#top'],
+    ['/card/', '/'],
+    ['/es/card/', '/es/'],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('header').getByRole('link', { name: 'Rodo Armas' })).toHaveAttribute(
+      'href',
+      home,
+    );
+  }
+});
+
+test('the bar is opaque while the phone menu is open', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/');
+  await page.locator('.nav-toggle').click();
+  const backing = await page.locator('header[data-nav]').evaluate((el) => {
+    const s = getComputedStyle(el, '::before');
+    return { color: s.backgroundColor, height: parseFloat(s.height) };
+  });
+  expect(backing.color).toBe('rgb(10, 10, 11)');
+  expect(backing.height).toBeGreaterThanOrEqual(58);
+});
+
+test('a nav click lands a section where a direct link does', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const top = (id: string) => page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
+  for (const id of ['work', 'timeline', 'beyond']) {
+    await page.goto(`/#${id}`);
+    await expect.poll(() => top(id), { message: `direct ${id}` }).toBeCloseTo(88, -1);
+    const direct = await top(id);
+    await page.goto('/');
+    await page.locator(`header .nav-links a[href="#${id}"]`).click();
+    await expect.poll(async () => Math.abs((await top(id)) - direct), { message: id }).toBeLessThan(4);
+  }
+});
+
+for (const [path, label] of [
+  ['/', 'Portrait of Rodo Armas (Photo coming soon)'],
+  ['/es/', 'Retrato de Rodo Armas (Foto próximamente)'],
+])
+  test(`the portrait placeholder is labelled in the page language on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('.portrait [role="img"]')).toHaveAttribute('aria-label', label);
+  });
+
+test('a counter that is already on screen never drops back to zero', async ({ page }) => {
+  let release = () => {};
+  const slow = new Promise<void>((done) => (release = done));
+  await page.route(/\/_astro\/counter\..*\.js$/, async (route) => {
+    await slow;
+    await route.continue();
+  });
+  await page.goto('/');
+  const number = page.locator('#stats [data-motion="counter"]').nth(2);
+  await number.scrollIntoViewIfNeeded();
+  await expect(number).toHaveText('36h');
+  await number.evaluate((el) => {
+    const texts: string[] = [];
+    Object.assign(window, { texts });
+    new MutationObserver(() => texts.push(el.textContent!)).observe(el, { childList: true });
+  });
+  release();
+  await expect(number).toHaveAttribute('data-motion-state', 'done');
+  expect(await page.evaluate(() => (window as unknown as { texts: string[] }).texts)).toEqual([]);
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [960, 800],
+  [1360, 850],
+])
+  test(`no chapter photo slot is left alone on a row at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/es/');
+    const short = await page.locator('#beyond .photos').evaluateAll((lists) =>
+      lists.flatMap((list) => {
+        const rows = new Map<number, number[]>();
+        for (const item of list.children) {
+          const box = (item as HTMLElement).getBoundingClientRect();
+          const row = Math.round((item as HTMLElement).offsetTop);
+          rows.set(row, [...(rows.get(row) ?? []), box.width]);
+        }
+        // Three slots: every row spans the list. Two slots share one row.
+        if (list.children.length === 2) return rows.size === 1 ? [] : [list.closest('article')!.id];
+        const full = (list as HTMLElement).offsetWidth;
+        return [...rows.values()].every((w) => w.reduce((a, b) => a + b, 0) > full - 40)
+          ? []
+          : [list.closest('article')!.id];
+      }),
+    );
+    expect(short).toEqual([]);
+  });
