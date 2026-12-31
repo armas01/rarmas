@@ -4,7 +4,8 @@ async function open(page: Page, path = '/') {
   await page.goto(path);
   const panel = page.locator('#robotics .visual');
   await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await expect(panel.getByRole('button').first()).toBeVisible();
+  // The button is there before its code: the arm is ready once it says how its gripper is.
+  await expect(panel).toHaveAttribute('data-grip', /open|closed/, { timeout: 15_000 });
   return panel;
 }
 
@@ -113,6 +114,11 @@ for (const end of ['pointercancel', 'blur'])
   test(`a press that ends in ${end} does not decide a later click`, async ({ page }) => {
     const panel = await open(page);
     const button = panel.getByRole('button');
+    // Keyboard focus holds the idle loop still; a tap opens the jaws if it had shut them.
+    await button.focus();
+    if ((await panel.getAttribute('data-grip')) === 'closed')
+      await panel.locator('svg').dispatchEvent('click');
+    await expect(panel).toHaveAttribute('data-grip', 'open');
     // A press that gets no click, then the jaws close by a tap on the drawing.
     await button.dispatchEvent('pointerdown');
     await button.dispatchEvent(end);

@@ -245,11 +245,11 @@ test.describe('turning the card over', () => {
     const turn = page.getByRole('button', { name: 'Turn the card over' });
     const size = (await turn.boundingBox())!;
     expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(43.5);
-    await expect(page.getByRole('heading', { name: 'Ask me about' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Ask me', exact: true })).toBeHidden();
     await settled(page);
     await page.locator('[data-flip]').click({ position: { x: 40, y: 100 } });
     await showing(page, true);
-    await expect(page.getByRole('heading', { name: 'Ask me about' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ask me', exact: true })).toBeVisible();
     await expect(page.locator('.asks li')).toHaveCount(3);
     await turn.focus();
     await page.keyboard.press('Enter');

@@ -22,8 +22,8 @@ const spots = [
   { x: 26, y: 14 },
   { x: 40, y: 44 },
 ];
-// Where you met.
-const met = { x: 86, y: 14 };
+// Where you met: level with its neighbour, so the line stays clear of the name written under it.
+const met = { x: 86, y: 42 };
 
 const line = (layer: 0 | 1, from: number) =>
   Array.from({ length: 61 }, (_, i) => {
@@ -91,7 +91,7 @@ const ridges = [line(0, 0.34), line(1, 0.2)];
     </div>
     <button class="turn" type="button" data-turn aria-label={card.turn} aria-pressed="false" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.700M20 4v4.700h-4.700M20 12a8 8 0 0 1-13.700 5.600L4 15.300M4 20v-4.700h4.700" />
+        <path d="M4 8h11a4.500 4.500 0 0 1 0 9H8M11 13.500 7.500 17l3.500 3.500" />
       </svg>
     </button>
   </div>
