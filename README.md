@@ -51,7 +51,7 @@ To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL edi
 
 **A project that is not public yet.** Add it while signed in, from AI Designing. It is stored only in the database; do not write its name in this repository.
 
-**CV.** Edit `scripts/cv/cv.json`, run `npm run cv`, then open `public/cv/Rodo-Armas-CV.pdf` and check it is still one page. The file is public: no phone number and no internal company figures.
+**CV.** To update it, replace `public/cv/Rodo-Armas-CV.pdf` with the new PDF, keeping the file name so existing links work. It is served exactly as supplied.
 
 **Link previews.** After changing headlines or the card, run `npm run og`.
 

@@ -57,5 +57,14 @@ end $$;
 set local role anon;
 select pg_temp.debe_fallar($q$insert into public.card_events (kind) values ('view')$q$);
 reset role;
+
+-- Daily cap: older events in the last day count too
+delete from public.card_events;
+alter table public.card_events disable trigger limite;
+insert into public.card_events (kind, at) select 'view', now() - interval '2 hours' from generate_series(1, 2000);
+alter table public.card_events enable trigger limite;
+set local role anon;
+select pg_temp.debe_fallar($q$insert into public.card_events (kind) values ('view')$q$);
+reset role;
 select 'all assertions passed' as result;
 rollback;

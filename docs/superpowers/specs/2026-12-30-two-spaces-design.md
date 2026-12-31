@@ -50,7 +50,8 @@ when it is Rodo (`rodoarmas@gmail.com`), and only then, admin features appear.
 - National #1 score, PTU 2021. Lead TA, Manufacturing Processes, Jul 2024 to Dec 2025; TA Mar 2022 to Jul 2025.
 - Finalist, BCG Case Competition and Banco Itaú Trading Challenge. Platanus Hack: AI finance assistant in 36 hours.
 - Big Sur Lodge, California, Dec 2024 to Mar 2025. Drummer in a rock band.
-- Never on the site or in the downloadable CV: Uber dollar figures, the phone number.
+- Never on the pages: Uber dollar figures, the phone number. The downloadable CV is the PDF Rodo supplied, unchanged
+  (his decision, 2026-12-30).
 - The LinkedIn post quoted on the page keeps its original wording ("Coordinator"): it is a quotation.
 
 ## The Professional page
