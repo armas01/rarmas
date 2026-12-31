@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import Footer from '../components/layout/Footer.astro';
+import { getContent } from '../content/schema';
+import site from '../data/site.json';
+const { privacy } = getContent(Astro.currentLocale);
+const { email } = site.identity;
+---
+
+<BaseLayout title={`${privacy.title} · Rodo Armas`} description={privacy.intro}>
+  <Navbar view="sub" />
+  <main id="main" class="privacy">
+    <div class="shell">
+      <div class="column">
+        <h1 class="h2">{privacy.title}</h1>
+        <p class="intro">{privacy.intro}</p>
+        {privacy.sections.map((s) => (
+          <section>
+            <h2>{s.title}</h2>
+            <p>
+              {s.body.split(email).map((part, i) => [i > 0 && <a href={`mailto:${email}`}>{email}</a>, part])}
+            </p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<style>
+  .privacy {
+    padding-block: calc(var(--nav-h) + var(--space-9)) var(--space-9);
+  }
+  .column {
+    max-width: 64ch;
+  }
+  .intro {
+    margin-top: var(--space-5);
+    font-size: 1.25rem;
+    color: var(--muted);
+  }
+  section {
+    margin-top: var(--space-7);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  section p {
+    margin-top: var(--space-2);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  section a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

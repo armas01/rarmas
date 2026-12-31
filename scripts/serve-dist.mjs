@@ -21,6 +21,8 @@ const types = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.xml': 'application/xml',
+  '.pdf': 'application/pdf',
+  '.vcf': 'text/vcard; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
 };
 

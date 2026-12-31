@@ -2,6 +2,7 @@
 // Uses Playwright's Chromium (set PW_CHROMIUM to a custom executable if needed).
 import { chromium } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 const load = (f) => readFile(new URL(`../src/content/${f}`, import.meta.url), 'utf8').then(JSON.parse);
 const langs = [
@@ -10,7 +11,7 @@ const langs = [
     await load('content.json'),
     {
       pro: 'Strategy & Planning · Uber Eats · AI agents',
-      life: 'Photography · Robotics · Ski, tennis & adventure',
+      ai: 'Principles, checks and habits for AI-built products',
     },
   ],
   [
@@ -18,7 +19,7 @@ const langs = [
     await load('content.es.json'),
     {
       pro: 'Strategy & Planning · Uber Eats · Agentes de IA',
-      life: 'Fotografía · Robótica · Ski, tenis y aventura',
+      ai: 'Principios, controles y hábitos para productos hechos con IA',
     },
   ],
 ];
@@ -36,7 +37,7 @@ const views = langs.flatMap(([suffix, content, subs]) => {
   const prefix = suffix ? 'rarmas.cl/es' : 'rarmas.cl';
   return [
     { file: `pro${suffix}`, eyebrow: prefix, title: content.hero.headline, sub: subs.pro },
-    { file: `life${suffix}`, eyebrow: `${prefix}/life`, title: content.lifeHero.headline, sub: subs.life },
+    { file: `ai-designing${suffix}`, eyebrow: `${prefix}/ai-designing`, title: 'AI Designing', sub: subs.ai },
     {
       file: `card${suffix}`,
       eyebrow: `${prefix}/card`,
@@ -70,7 +71,7 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 for (const v of views) {
   await page.setContent(html(v));
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: new URL(`../public/og/${v.file}.png`, import.meta.url).pathname });
+  await page.screenshot({ path: fileURLToPath(new URL(`../public/og/${v.file}.png`, import.meta.url)) });
   console.log(`og/${v.file}.png`);
 }
 await browser.close();
