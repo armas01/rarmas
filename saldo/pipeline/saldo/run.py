@@ -2,7 +2,7 @@
 import json
 import re
 from .alerts import MARKETING, read_alert
-from .banks import DOMAINS
+from .banks import DOMAINS, LEFT_OUT
 from .ledger import build
 from .mail import parse_message
 from .model import Message, pack, unpack_movement, unpack_statement
@@ -27,22 +27,22 @@ class Run:
         self.knew_rut = bool(book.get('knew_rut', True))
         if rut and not self.knew_rut:
             self.last = None  # what was read without it may have missed your own transfers
-        self.movements = {m['key']: unpack_movement(m) for m in facts.get('movements', [])}
-        self.statements = {s['ref']: unpack_statement(s) for s in facts.get('statements', [])}
-        self.pending = dict(facts.get('pending', {}))
+        self.movements = {m['key']: unpack_movement(m) for m in facts.get('movements', []) if m['bank'] not in LEFT_OUT}
+        self.statements = {s['ref']: unpack_statement(s) for s in facts.get('statements', []) if s['bank'] not in LEFT_OUT}
+        self.pending = {k: about for k, about in facts.get('pending', {}).items() if about['bank'] not in LEFT_OUT}
         self.searched = False
         self.files, self.alerts, self.read_with = {}, {}, rut
 
     def query(self):
         self.searched = True
         since = to_date(min(self.last, self.today) - OVERLAP if self.last else self.today - FIRST_DAYS)
-        senders = ' '.join(f'from:{d}' for d in DOMAINS)
+        senders = ' '.join(f'from:{d}' for d, bank in DOMAINS.items() if bank not in LEFT_OUT or bank == 'mercado')
         return (f'after:{since:%Y/%m/%d} -in:spam -in:trash {{{senders}}} {{{" ".join("subject:" + s for s in SUBJECTS)}}} '
                 '-from:comunicaciones.santander.cl -from:comercial.bancochile.cl -from:r.mercadopago.cl')
 
     def read(self, m):
         try:
-            return read_alert(m, self.rut)
+            return [x for x in read_alert(m, self.rut) if x.bank not in LEFT_OUT]
         except (ValueError, IndexError, TypeError, AttributeError):
             return []  # one odd email must not stop the others
 
@@ -58,7 +58,7 @@ class Run:
         for x in made:
             self.movements[x.key] = x
         which = rule(m.text)
-        if m.files and re.search(STATEMENT, clean(m.subject)):
+        if m.files and m.bank not in LEFT_OUT and re.search(STATEMENT, clean(m.subject)):
             for f in m.files:
                 self.files[f'{m.id}:{f.index}'] = {'bank': m.bank, 'domain': m.domain, 'subject': m.subject, 'day': m.day, 'rule': which}
             return json.dumps({'is': 'statement', 'bank': m.bank, 'day': m.day, 'files': [{'index': f.index, 'attachment': f.attachment, 'size': f.size} for f in m.files]})
@@ -66,7 +66,7 @@ class Run:
 
     def know(self, ref, bank, day):
         """A PDF saved in an earlier update. It opened then, with one of the three passwords banks make from the RUT."""
-        if ref not in self.files and ref not in self.pending:
+        if ref not in self.files and ref not in self.pending and bank not in LEFT_OUT:
             self.files[ref] = {'bank': bank, 'domain': '', 'subject': '', 'day': day, 'rule': 'any'}
 
     def lines(self, data, about, typed):
@@ -83,7 +83,7 @@ class Run:
         ref = f'{id}:{index}'
         about = self.files.get(ref) or self.pending.get(ref)
         if not about:
-            return json.dumps({'state': 'unknown'})
+            return json.dumps({'state': 'skipped'})
         data = bytes(data.to_py()) if hasattr(data, 'to_py') else bytes(data)
         needs_rut = not typed and about['rule'] and not self.rut
         try:

@@ -13,6 +13,9 @@ DOMAINS = {
     'fintual.cl': 'fintual', 'fintual.com': 'fintual',
 }
 
+# Accounts the owner chose to leave out. Mercado Pago's receipts are still read: they name the shop of a purchase made with another bank's card.
+LEFT_OUT = ('copec', 'prex', 'mercado')
+
 
 def for_domain(domain):
     for known, bank in DOMAINS.items():

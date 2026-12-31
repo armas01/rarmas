@@ -22,6 +22,7 @@ statements = [
     ('EstadodeCuenta@cmr.cl', 'Información CMR Mastercard Premium Vencimiento 10 Noviembre 2026', 'tu RUT sin puntos y sin el dígito verificador.', D(28, 10), L.CMR_CARD, BODY),
     ('cartola@copecpay.cl', 'Cartola Mensual', 'tu Rut sin guión ni dígito verificador.', D(3), L.COPEC_ACCOUNT, BODY),
     ('no-reply@prexcard.cl', 'Estado de cuenta Prex', 'tu RUT como clave, sin guión ni dígito verificador.', D(8), L.PREX_ACCOUNT, 'otra-clave'),
+    ('no-reply@tenpo.cl', 'Este es tu estado de cuenta en Tenpo', 'tu RUT (sin dígito verificador)', D(8), L.TENPO_ACCOUNT, 'otra-clave'),
     ('biceinversiones@info.bice.cl', 'Cartola Mensual BICE Inversiones', 'tu rut sin puntos ni digito verificador.', D(11), 'Cartola consolidada\nFondos mutuos', BODY),
 ]
 alerts = [

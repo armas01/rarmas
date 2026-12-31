@@ -105,6 +105,42 @@ class Files(unittest.TestCase):
         self.assertNotIn('12345678', json.dumps(book))
 
 
+class LeftOut(unittest.TestCase):
+    PREX = mail('no-reply@prexcard.cl', 'Estado de cuenta Prex', RULE, id='p1', files=['c.pdf'])
+
+    def test_their_statements_are_not_opened(self):
+        run = Run('{}', TODAY, RUT)
+        for sender in ('no-reply@prexcard.cl', 'cartola@copecpay.cl', 'info@mercadopago.cl'):
+            answer = json.loads(run.message(json.dumps(mail(sender, 'Cartola Mensual', RULE, files=['c.pdf']))))
+            self.assertEqual((answer['is'], answer['files']), ('other', []))
+        self.assertNotIn('from:prexcard.cl', run.query())
+        self.assertNotIn('from:copecpay.cl', run.query())
+
+    def test_a_receipt_still_names_the_shop_but_makes_no_account(self):
+        run = Run('{}', TODAY, RUT)
+        run.message(json.dumps(mail(*RECEIPT, when=TODAY, id='r1')))
+        run.message(json.dumps(mail('info@mercadopago.cl', 'Pago aprobado en OTRA', 'Pagaste $ 1.000 Dinero disponible', when=TODAY, id='r2')))
+        run.message(json.dumps(mail('info@mercadopago.cl', '¡Enviamos tu transferencia!', 'Ya enviamos tu transferencia de $ 2.300 Datos del beneficiario Nombre: Ana Entidad: BICE Número de cuenta: 11223344', when=TODAY, id='r3')))
+        book = json.loads(run.finish('{}'))
+        self.assertEqual([a['key'] for a in book['accounts']], ['santander:card:0000'])
+        self.assertEqual([m['shop'] for m in book['movements']], ['TIENDA UNO'])
+
+    def test_what_earlier_updates_saved_goes_too(self):
+        from saldo.model import pack
+        from saldo.statements import read_statement
+        from saldo.mail import parse_message
+        s = read_statement(layouts.PREX_ACCOUNT.splitlines(), parse_message(self.PREX))
+        s.ref = 'p1:0'
+        about = {'bank': 'copec', 'domain': '', 'subject': '', 'day': 1, 'rule': 'body'}
+        before = {'version': 1, 'read': TODAY, 'links': {}, 'facts': {'movements': [], 'statements': [pack(s)], 'pending': {'k1:0': about}}}
+        run = Run(json.dumps(before), TODAY, RUT)
+        self.assertEqual(json.loads(run.file('k1', 0, b'%PDF'))['state'], 'skipped')
+        run.know('k2:0', 'prex', 1)
+        self.assertEqual(json.loads(run.file('k2', 0, b'%PDF'))['state'], 'skipped')
+        book = json.loads(run.finish('{}'))
+        self.assertEqual((book['accounts'], book['movements'], book['waiting']), ([], [], []))
+
+
 class SavedBefore(unittest.TestCase):
     def test_a_saved_pdf_can_be_read_again_without_its_email(self):
         for password in ('12345678', '123456785', '5678'):
@@ -148,7 +184,7 @@ class Messages(unittest.TestCase):
     def test_what_to_ask_gmail(self):
         q = Run('{}', TODAY, RUT).query()
         self.assertIn('after:2026/06/24', q)
-        for word in ('from:santander.cl', 'from:prexcard.cl', 'subject:cartola', 'subject:pago'):
+        for word in ('from:santander.cl', 'from:tenpo.cl', 'subject:cartola', 'subject:pago'):
             self.assertIn(word, q)
         self.assertIn('after:2026/12/17', Run(json.dumps({'version': 1, 'read': TODAY}), TODAY, RUT).query())
 

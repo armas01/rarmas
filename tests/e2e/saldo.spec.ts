@@ -71,8 +71,8 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await fakeGmail(context);
   await open(page);
   await fullRun(page);
-  await expect(page.locator('.steps')).toContainText('19 found, 1 rejected as not genuine');
-  await expect(page.locator('.steps')).toContainText('11 of 13 opened');
+  await expect(page.locator('.steps')).toContainText('20 found, 1 rejected as not genuine');
+  await expect(page.locator('.steps')).toContainText('10 of 12 opened');
   await expect(page.locator('.notes')).toContainText('2 statements need a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:card:0000')).toContainText('$792.500 left');
@@ -82,6 +82,8 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
   await expect(tile(page, 'bice:card:7070')).toContainText('No balance yet');
   await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
+  for (const left of ['copec', 'prex', 'mercado'])
+    await expect(page.locator(`[data-account^="${left}"]`)).toHaveCount(0);
   const art = tile(page, 'santander:card:0000').locator('img');
   await expect.poll(() => art.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
@@ -116,7 +118,7 @@ test('a password typed in opens a statement that stayed locked', async ({ page, 
   await form.getByRole('button').click();
   await expect(page.locator('.notes')).toContainText('One statement needs a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await expect(tile(page, 'prex:prepaid:9876')).toContainText('$4.000');
+  await expect(tile(page, 'tenpo:prepaid:4321')).toContainText('$7.100');
 });
 
 test('when Google access expires halfway it reconnects and carries on', async ({ page, context }) => {

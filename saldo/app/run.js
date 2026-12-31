@@ -162,7 +162,7 @@ export function createRun({
   }
 
   async function open() {
-    const all = [...files.values()];
+    let all = [...files.values()];
     const text = () => `${all.filter((f) => f.state === 'opened').length} of ${all.length} opened`;
     if (all.length) show(2, { text: text() });
     for (const file of all) {
@@ -183,6 +183,12 @@ export function createRun({
         continue;
       }
       let state = await openOne(file);
+      if (state === 'skipped') {
+        // It belongs to an account you left out.
+        files.delete(file.ref);
+        all = [...files.values()];
+        continue;
+      }
       if (state === 'rut' && !asked) {
         asked = true;
         show(2, { text: 'Your RUT opens these statements' });

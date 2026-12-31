@@ -93,6 +93,7 @@ Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not c
 **A new kind of bank email:** add a reader and a line to `KINDS` in `alerts.py`, with a test in `test_alerts.py`.
 **A new bank:** add it to `banks/__init__.py` and `app/banks.js`.
 **A new statement:** add a layout to `layouts.py` with invented figures, its test, and the reader in `statements.py` or `card.py`.
+**An account to leave out:** add its bank to `LEFT_OUT` in `banks/__init__.py`. Its statements are not opened and it does not appear.
 When reading improves, raise `VERSION` in `run.py`: the next update then starts over. After changing layouts run `node saldo/tests/make-mailbox.mjs`.
 
 Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.

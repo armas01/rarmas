@@ -325,3 +325,15 @@ test('saved statements it could not read before are tried again, without repeati
   await now.run.go();
   assert.match(now.run.steps[2].text, /1 of 1 opened/);
 });
+
+test('a saved statement of an account left out is not counted or mentioned', async () => {
+  const s = setup({
+    waiting: [{ ref: 'old:0', bank: 'prex', day: 5, unread: true }],
+    stored: async () => new Uint8Array([1]),
+  });
+  s.deps.engine.file = async (id) =>
+    id === 'old' ? { state: 'skipped' } : { state: 'opened', bank: 'santander' };
+  await s.run.go();
+  assert.match(s.run.steps[2].text, /1 of 1 opened/);
+  assert.deepEqual(s.run.notes, []);
+});
