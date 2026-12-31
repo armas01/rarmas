@@ -21,7 +21,7 @@ function fakeSb(opts: { session?: object | null; sessionError?: unknown; rpc?: R
 
 const signedIn = () => {
   localStorage.setItem(AUTH_KEY, '{}');
-  localStorage.setItem('card:owner', '1');
+  localStorage.setItem('card:owner:2', '1');
 };
 
 beforeEach(() => {
@@ -101,7 +101,7 @@ describe('verifyOwner', () => {
     const { sb, rpc, signOut } = fakeSb({ rpc: rpcOk(true) });
     expect(await verifyOwner(sb)).toBe('owner');
     expect(rpc).toHaveBeenCalledWith('soy_dueno');
-    expect(localStorage.getItem('card:owner')).toBe('1');
+    expect(localStorage.getItem('card:owner:2')).toBe('1');
     expect(signOut).not.toHaveBeenCalled();
   });
 
@@ -116,7 +116,7 @@ describe('verifyOwner', () => {
     const { sb, signOut } = fakeSb(opts);
     expect(await verifyOwner(sb)).toBe('denied');
     expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
-    expect(localStorage.getItem('card:owner')).toBeNull();
+    expect(localStorage.getItem('card:owner:2')).toBeNull();
     expect(localStorage.getItem(AUTH_KEY)).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe('verifyOwner', () => {
     const { sb, signOut } = fakeSb(opts);
     expect(await verifyOwner(sb)).toBe('offline');
     expect(signOut).not.toHaveBeenCalled();
-    expect(localStorage.getItem('card:owner')).toBe('1');
+    expect(localStorage.getItem('card:owner:2')).toBe('1');
     expect(localStorage.getItem(AUTH_KEY)).toBe('{}');
   });
 
@@ -150,7 +150,7 @@ describe('verifyOwner', () => {
       }),
     );
     expect(await verifyOwner(fakeSb({ rpc }).sb)).not.toBe('owner');
-    expect(localStorage.getItem('card:owner')).toBeNull();
+    expect(localStorage.getItem('card:owner:2')).toBeNull();
   });
 
   it('does not check ownership without a live session', async () => {
@@ -169,7 +169,7 @@ describe('verifyOwner', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await result).toBe('offline');
     expect(signOut).not.toHaveBeenCalled();
-    expect(localStorage.getItem('card:owner')).toBe('1');
+    expect(localStorage.getItem('card:owner:2')).toBe('1');
   });
 });
 
@@ -220,7 +220,7 @@ describe('startOwnerMode', () => {
     signedIn();
     await start('offline');
     expect(document.querySelector('[data-owner-bar]')).toBeNull();
-    expect(localStorage.getItem('card:owner')).toBe('1');
+    expect(localStorage.getItem('card:owner:2')).toBe('1');
     expect(labels()).toEqual(['Sign out', 'Sign out']);
   });
 });
@@ -236,7 +236,7 @@ describe('an expired session being refreshed', () => {
     vi.stubGlobal('fetch', vi.fn(fetcher));
     const expired = { access_token: 'a', refresh_token: 'r', expires_at: 1, user: { id: 'u' } };
     localStorage.setItem(AUTH_KEY, JSON.stringify(expired));
-    localStorage.setItem('card:owner', '1');
+    localStorage.setItem('card:owner:2', '1');
     const { getClient, verifyOwner } = await import('../../src/scripts/owner/client');
     const verdict = verifyOwner(getClient());
     await vi.advanceTimersByTimeAsync(60_000);
@@ -250,7 +250,7 @@ describe('an expired session being refreshed', () => {
   it('is denied when the server rejects the token', async () => {
     const body = { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' };
     expect(await run(answer(400, JSON.stringify(body)))).toBe('denied');
-    expect(localStorage.getItem('card:owner')).toBeNull();
+    expect(localStorage.getItem('card:owner:2')).toBeNull();
   });
 
   it.each([
@@ -263,7 +263,7 @@ describe('an expired session being refreshed', () => {
     ['no signal', () => Promise.reject(new TypeError('Failed to fetch'))],
   ])('is offline and keeps card:owner on %s', async (_, fetcher) => {
     expect(await run(fetcher)).toBe('offline');
-    expect(localStorage.getItem('card:owner')).toBe('1');
+    expect(localStorage.getItem('card:owner:2')).toBe('1');
   });
 });
 
@@ -305,7 +305,7 @@ describe('a session that disappears under an open page', () => {
     storage(AUTH_KEY);
     restore(true);
     localStorage.removeItem(AUTH_KEY);
-    storage('card:owner');
+    storage('card:owner:2');
     expect(win.location.reload).not.toHaveBeenCalled();
     expect(shown()).toBe(true);
   });
@@ -376,7 +376,7 @@ describe('sign in and out', () => {
     sessionStorage.setItem(RETURN_KEY, '/es/');
     await out(window);
     expect(localStorage.getItem(AUTH_KEY)).toBeNull();
-    expect(localStorage.getItem('card:owner')).toBeNull();
+    expect(localStorage.getItem('card:owner:2')).toBeNull();
     expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
   });
 });

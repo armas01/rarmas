@@ -42,7 +42,7 @@ test('the owner sees the bar', async ({ page }) => {
   await expect(bar(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-is-owner', '');
   await expect(account(page)).toHaveAccessibleName('Sign out');
-  expect(await stored(page, 'card:owner')).toBe('1');
+  expect(await stored(page, 'card:owner:2')).toBe('1');
 });
 
 test('a forged session gets nothing', async ({ page }) => {
@@ -51,7 +51,7 @@ test('a forged session gets nothing', async ({ page }) => {
   await expect.poll(() => stored(page, AUTH_KEY)).toBeNull();
   await expect(bar(page)).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-is-owner', '');
-  expect(await stored(page, 'card:owner')).toBeNull();
+  expect(await stored(page, 'card:owner:2')).toBeNull();
 });
 
 test('returns to the page where sign-in started', async ({ page, baseURL }) => {
@@ -70,7 +70,7 @@ test('returns to the page where sign-in started', async ({ page, baseURL }) => {
   await expect(bar(page)).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('owner:return'))).toBeNull();
   // Already remembered on arrival, so the Card's tools are there on the first visit back.
-  expect(await stored(page, 'card:owner')).toBe('1');
+  expect(await stored(page, 'card:owner:2')).toBe('1');
 });
 
 test('a denied sign-in is told so on the door and cannot redirect later', async ({ page }) => {
@@ -89,7 +89,7 @@ for (const [fault, verdict] of [
   ['a timeout', 'hang'],
 ] as const) {
   test(`${fault} keeps card:owner`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+    await page.addInitScript(() => localStorage.setItem('card:owner:2', '1'));
     await seedSession(page);
     await mockSupabase(page, typeof verdict === 'number' ? verdict : true);
     if (verdict === 'hang') await page.route(`${cfg.url}/rest/v1/rpc/soy_dueno`, () => {});
@@ -100,7 +100,7 @@ for (const [fault, verdict] of [
     await expect(account(page)).toHaveAccessibleName('Sign out');
     await page.waitForTimeout(verdict === 'hang' ? 9_000 : 1_000);
     await expect(bar(page)).toHaveCount(0);
-    expect(await stored(page, 'card:owner')).toBe('1');
+    expect(await stored(page, 'card:owner:2')).toBe('1');
     expect(await stored(page, AUTH_KEY)).not.toBeNull();
   });
 }
@@ -115,7 +115,7 @@ for (const from of ['the bar', 'the account button']) {
     await reloaded;
     await expect(bar(page)).toHaveCount(0);
     expect(await stored(page, AUTH_KEY)).toBeNull();
-    expect(await stored(page, 'card:owner')).toBeNull();
+    expect(await stored(page, 'card:owner:2')).toBeNull();
   });
 }
 
@@ -210,14 +210,14 @@ test('if the login code fails to load, the device is kept and only sign-in blame
   page,
 }) => {
   await page.route('**/_astro/mode.*.js', (route) => route.abort());
-  await page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+  await page.addInitScript(() => localStorage.setItem('card:owner:2', '1'));
   await seedSession(page);
   await page.goto('/', { waitUntil: 'networkidle' });
   await account(page).click();
   await expect(account(page)).toBeEnabled();
   await expect(account(page)).toBeFocused();
   await expect(page.locator('[data-account-msg]')).toBeEmpty();
-  expect(await stored(page, 'card:owner')).toBe('1');
+  expect(await stored(page, 'card:owner:2')).toBe('1');
   await page.evaluate((key) => localStorage.removeItem(key), AUTH_KEY);
   await account(page).click();
   await expect(page.locator('[data-account-msg]')).toHaveText("Couldn't open Google. Try again.");

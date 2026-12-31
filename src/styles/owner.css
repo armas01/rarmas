@@ -1,6 +1,6 @@
 /* The owner's bar. Injected by owner mode, so visitors never download it. */
 html[data-is-owner] {
-  --owner-bar-h: calc(44px + 2 * var(--space-1) + env(safe-area-inset-bottom));
+  --owner-bar-h: calc(44px + 2 * var(--space-1) + 1px + env(safe-area-inset-bottom)); /* 1px: its border */
 }
 /* Keyboard focus and #links stop above the bar. */
 html[data-is-owner] {

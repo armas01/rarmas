@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
 import { asOwner, mockSupabase, reply } from './helpers/owner';
 import cfg from '../../src/data/privado.json' with { type: 'json' };
 import { AUTH_KEY } from '../../src/scripts/owner/session';
@@ -23,7 +25,7 @@ async function mockStats(page: Page, status = 200) {
   return asked;
 }
 
-const flagDevice = (page: Page) => page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+const flagDevice = (page: Page) => page.addInitScript(() => localStorage.setItem('card:owner:2', '1'));
 const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
 
 async function expectTools(page: Page, on: boolean) {
@@ -79,7 +81,7 @@ test.describe('card view', () => {
       await expect(page).toHaveURL(/\/card\/\?met=BCG$/);
       await expect(page.locator('[data-greeting]')).toHaveText('Great meeting you at BCG');
       await expectTools(page, false);
-      expect(await stored(page, 'card:owner')).toBeNull();
+      expect(await stored(page, 'card:owner:2')).toBeNull();
       expect(await stored(page, 'card:adminKey')).toBeNull();
     });
 
@@ -88,6 +90,89 @@ test.describe('card view', () => {
     await page.goto('/card/');
     await expect.poll(() => stored(page, 'card:adminKey')).toBeNull();
     await expectTools(page, false);
+  });
+
+  test('a device flagged by the old ?me link gets no tools', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+    await page.goto('/card/');
+    await expect.poll(() => stored(page, 'card:owner')).toBeNull();
+    await expectTools(page, false);
+  });
+
+  // Chromium remembers a failed import for as long as the page lives: a reload is the next chance.
+  test('tools that fail to load are hidden, not left dead', async ({ page }) => {
+    await flagDevice(page);
+    await mockSupabase(page);
+    await page.route(/\/_astro\/card-owner\./, (r) => r.abort());
+    await page.goto('/card/');
+    await page.waitForLoadState('networkidle');
+    await expectTools(page, false);
+    await page.unroute(/\/_astro\/card-owner\./);
+    await page.reload();
+    await expectTools(page, true);
+  });
+
+  for (const late of ['answer', 'failure'])
+    test(`a late ${late} for another period does not replace the chosen one`, async ({ page }) => {
+      await asOwner(page);
+      let settled = 0;
+      await page.route(`${cfg.url}/rest/v1/rpc/card_stats`, async (route) => {
+        if (route.request().method() === 'OPTIONS') return reply(route, {});
+        const { days } = route.request().postDataJSON();
+        const slow = days === 90;
+        if (slow) await new Promise((done) => setTimeout(done, 800));
+        const fails = slow && late === 'failure';
+        await reply(route, { ...STATS, totals: { view: days } }, fails ? 500 : 200);
+        if (slow) settled++;
+      });
+      await page.goto('/card/');
+      const views = page.locator('#stats .tile b').first();
+      await expect(views).toHaveText('30');
+      await page.getByRole('button', { name: '90d' }).click();
+      await page.getByRole('button', { name: '7d' }).click();
+      await expect(views).toHaveText('7');
+      await expect.poll(() => settled).toBe(1);
+      await page.waitForTimeout(300);
+      await expect(views).toHaveText('7');
+      await expect(page.locator('[data-admin-body]')).not.toHaveAttribute('aria-busy');
+    });
+
+  test('a period change without signal says so, and stats retry when it returns', async ({
+    page,
+    context,
+  }) => {
+    await asOwner(page);
+    let down = false;
+    await page.route(`${cfg.url}/rest/v1/rpc/card_stats`, (route) => {
+      if (route.request().method() === 'OPTIONS') return reply(route, {});
+      return down ? route.abort('internetdisconnected') : reply(route, STATS);
+    });
+    await page.goto('/card/');
+    await expect(page.locator('#stats .tile').first()).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByRole('button', { name: '7d' }).click();
+    await expect(page.locator('#stats .admin-msg')).toHaveText("You're offline. Stats need a connection.");
+    down = false;
+    await context.setOffline(false);
+    await expect(page.locator('#stats .tile').first()).toBeVisible();
+  });
+
+  test('a check that failed without signal is retried when it returns', async ({ page, context }) => {
+    await asOwner(page);
+    await mockStats(page);
+    let down = true;
+    await page.route(`${cfg.url}/rest/v1/rpc/soy_dueno`, (route) => {
+      if (route.request().method() === 'OPTIONS') return reply(route, {});
+      return down ? route.abort('internetdisconnected') : reply(route, true);
+    });
+    await flagDevice(page);
+    await page.goto('/card/');
+    await expect(page.locator('#stats .admin-msg')).toHaveText("You're offline. Stats need a connection.");
+    down = false;
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await expect(page.locator('#stats .tile').first()).toBeVisible();
   });
 
   test('has two "more" links: Professional and CV', async ({ page }) => {
@@ -179,7 +264,7 @@ test.describe('card view', () => {
     await expect(flip).not.toHaveAttribute('data-flipped', '');
     await flip.click();
     await expect(flip).not.toHaveAttribute('data-flipped', '');
-    expect(await stored(page, 'card:owner')).toBe('1');
+    expect(await stored(page, 'card:owner:2')).toBe('1');
     expect(await stored(page, AUTH_KEY)).not.toBeNull();
     await page.reload();
     await expectTools(page, true);
@@ -298,46 +383,176 @@ test.describe('card language', () => {
   });
 });
 
-// At an event with no signal. The server is really stopped, so only the service worker can answer.
-test('offline after one online visit: the card opens with sharing and QR', async ({ page, context }) => {
-  const port = Number(process.env.PORT ?? 4321) + 100;
-  const origin = `http://127.0.0.1:${port}`;
-  const server = spawn(process.execPath, ['scripts/serve-dist.mjs'], {
-    env: { ...process.env, PORT: String(port) },
+/**
+ * The built site on its own port, so the service worker can be tried against a server that fails,
+ * stalls, deploys a new version or disappears.
+ */
+async function startSite() {
+  const site = {
+    origin: '',
+    status: 0, // answer everything with this instead
+    slowPage: 0, // ms before the card page is answered
+    deployed: false, // every script and stylesheet gets a new name, as a new build would
+    broken: null as RegExp | null, // files that fail
+    asked: [] as string[],
+    stop: () => {},
+  };
+  const types: Record<string, string> = {
+    html: 'text/html; charset=utf-8',
+    js: 'text/javascript',
+    css: 'text/css',
+    png: 'image/png',
+    woff2: 'font/woff2',
+    vcf: 'text/vcard',
+  };
+  const server = createServer(async (req, res) => {
+    const { pathname } = new URL(req.url!, 'http://site');
+    site.asked.push(pathname);
+    const send = (status: number, body: string | Buffer, type = 'text/plain') =>
+      res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
+    if (site.status) return send(site.status, 'broken');
+    if (site.broken?.test(pathname)) return send(503, 'broken');
+    const file = pathname.endsWith('/') ? `${pathname}index.html` : pathname.replace(/v2(\.(js|css))$/, '$1');
+    const ext = file.split('.').pop()!;
+    try {
+      let body: string | Buffer = await readFile(`dist${file}`);
+      if (site.deployed && ['html', 'js', 'css'].includes(ext))
+        body = body.toString().replace(/(\.[\w-]{8})\.(js|css)(?=["'`)])/g, '$1v2.$2');
+      if (site.slowPage && ext === 'html') await new Promise((done) => setTimeout(done, site.slowPage));
+      send(200, body, types[ext]);
+    } catch {
+      send(404, 'Not found');
+    }
   });
-  try {
-    await new Promise<void>((ready, fail) => {
-      server.stdout.once('data', () => ready());
-      server.once('exit', () => fail(new Error(`no server on ${port}`)));
-    });
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  site.origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  site.stop = () => {
+    server.close();
+    server.closeAllConnections();
+  };
+  return site;
+}
+
+const cacheList = (page: Page) =>
+  page.evaluate(async () => {
+    const keys = await (await caches.open('card-v6:/card/')).keys();
+    return keys.map((r) => new URL(r.url).pathname + new URL(r.url).search).join(' ');
+  });
+const cachedPage = (page: Page) =>
+  page.evaluate(async () => (await (await caches.open('card-v6:/card/')).match('/card/'))!.text());
+
+test.describe('at an event, with the service worker', () => {
+  let site: Awaited<ReturnType<typeof startSite>>;
+
+  /** One online visit by the signed-in owner. */
+  test.beforeEach(async ({ page }) => {
+    site = await startSite();
     await asOwner(page);
     await mockStats(page);
-    await page.goto(`${origin}/card/`);
+    await page.goto(`${site.origin}/card/?met=BCG`);
     await expect(page.locator('#stats .tile').first()).toBeVisible();
     // The site registers the worker only on https; this is the same worker, registered by hand.
     await page.evaluate(() => navigator.serviceWorker.register('/card/sw.js', { scope: '/card/' }));
-    const cached = () =>
-      page.evaluate(async () => {
-        const keys = await (await caches.open('card-v6:/card/')).keys();
-        return keys.map((r) => new URL(r.url).pathname).join(' ');
-      });
     for (const chunk of [/\/_astro\/card-owner\./, /\/_astro\/mode\./])
-      await expect.poll(cached).toMatch(chunk);
+      await expect.poll(() => cacheList(page)).toMatch(chunk);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  });
+  test.afterEach(() => site.stop());
 
-    server.kill();
+  /** The server is really stopped, so only the service worker can answer. */
+  async function loseSignal(page: Page, path = '/card/') {
+    site.stop();
     await page.unrouteAll();
     await page.route(`${cfg.url}/**`, (r) => r.abort('internetdisconnected'));
-    await context.setOffline(true);
-    await page.reload();
+    await page.context().setOffline(true);
+    await page.goto(`${site.origin}${path}`);
+  }
 
-    await expect(page.locator('#stats .admin-msg')).toHaveText("You're offline. Stats need a connection.");
+  async function sharingAndQrWork(page: Page) {
     await page.locator('[data-share-open]').click();
     await page.getByLabel('Where did you meet? (optional)').fill('BCG Finals');
     await page.locator('[data-share-qr]').click();
     await expect(page.locator('[data-flip]')).toHaveAttribute('data-flipped', '');
     await expect(page.locator('.qr-url')).toHaveText('rarmas.cl/card · BCG Finals');
     await expect(page.locator('.qr svg')).toBeVisible();
+  }
+
+  test('offline after one online visit: the card opens with sharing and QR', async ({ page }) => {
+    await loseSignal(page);
+    await expect(page.locator('#stats .admin-msg')).toHaveText("You're offline. Stats need a connection.");
+    await sharingAndQrWork(page);
+  });
+
+  test('pages are stored without their query, and each link keeps its own greeting', async ({ page }) => {
+    await page.goto(`${site.origin}/card/?met=Other`);
+    await expect(page.locator('[data-greeting]')).toHaveText('Great meeting you at Other');
+    expect(await cacheList(page)).not.toContain('?');
+    await loseSignal(page, '/card/?met=Later');
+    await expect(page.locator('[data-greeting]')).toHaveText('Great meeting you at Later');
+    await page.goto(`${site.origin}/card/`);
+    await expect(page.locator('[data-greeting]')).toBeHidden();
+  });
+
+  for (const status of [503, 404])
+    test(`a ${status} from the server does not replace the saved card or contact`, async ({ page }) => {
+      site.status = status;
+      await page.reload();
+      const vcf = await page.evaluate(() => fetch('/rodo-armas.vcf').then((r) => r.text()));
+      if (status === 503) {
+        await expect(page.locator('.name')).toHaveText('Rodo Armas');
+        expect(vcf).toContain('BEGIN:VCARD');
+      }
+      await loseSignal(page);
+      await sharingAndQrWork(page);
+      const saved = await page.evaluate(() => fetch('/rodo-armas.vcf').then((r) => r.text()));
+      expect(saved).toContain('BEGIN:VCARD');
+    });
+
+  test('on a weak signal the saved card answers after a few seconds', async ({ page }) => {
+    site.slowPage = 20_000;
+    const started = Date.now();
+    await page.reload();
+    await expect(page.locator('[data-share-open]')).toBeVisible();
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  test('a new version that arrives only in part leaves the saved one in place', async ({ page }) => {
+    site.deployed = true;
+    site.broken = /card-owner\..*v2\.js$/;
+    site.asked = [];
+    await page.reload();
+    await expect.poll(() => site.asked.some((p) => site.broken!.test(p))).toBe(true);
+    await page.waitForTimeout(1000);
+    expect(await cachedPage(page)).not.toContain('v2.js');
+    await loseSignal(page);
+    await sharingAndQrWork(page);
+  });
+
+  test('a new version is saved whole, then the old files are dropped', async ({ page }) => {
+    // Too slow to be shown: the saved page answers, and the new one arrives behind it.
+    site.deployed = true;
+    site.slowPage = 4000;
+    await page.reload();
+    await expect.poll(() => cachedPage(page), { timeout: 10_000 }).toContain('v2.js');
+    expect(await cacheList(page)).toMatch(/card-owner\.[\w-]+v2\.js/);
+    expect(await cacheList(page)).toMatch(/mode\.[\w-]+v2\.js/);
+    site.slowPage = 0;
+    await page.reload();
+    await expect.poll(() => cacheList(page)).not.toMatch(/(?<!v2)\.(js|css)( |$)/);
+    await loseSignal(page);
+    await sharingAndQrWork(page);
+  });
+});
+
+test('a visitor saves the card for offline without downloading the owner code', async ({ page }) => {
+  const site = await startSite();
+  try {
+    await page.goto(`${site.origin}/card/`);
+    await page.evaluate(() => navigator.serviceWorker.register('/card/sw.js', { scope: '/card/' }));
+    await expect.poll(() => cacheList(page)).toMatch(/\/_astro\/CardPage\.astro/);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    expect(site.asked.filter((p) => /\/(card-owner|mode|client)\./.test(p))).toEqual([]);
   } finally {
-    server.kill();
+    site.stop();
   }
 });

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import qrcode from 'qrcode-generator';
 import { track } from './track';
-import { hasStoredSession, onOwner, onVerdict } from './owner/session';
+import { announce, hasStoredSession, onOwner, onVerdict } from './owner/session';
 import {
   CARD_URL,
   EVENT_KEY,
@@ -241,23 +241,51 @@ export async function fetchStats(sb: SupabaseClient, days: number): Promise<Stat
 function initStats(doc: Document, win: Window, panel: HTMLElement): void {
   let sb: SupabaseClient | undefined;
   let days = 30;
-  const load = () => sb && void loadStats(doc, panel, sb, days);
-  const say = (text: string) =>
-    panel.querySelector('[data-admin-body]')?.replaceChildren(el(doc, 'p', 'admin-msg', text));
+  let latest = 0; // only the newest request may write to the panel
+  const body = panel.querySelector<HTMLElement>('[data-admin-body]');
+  const say = (text: string) => {
+    latest++;
+    body?.removeAttribute('aria-busy');
+    body?.replaceChildren(el(doc, 'p', 'admin-msg', text));
+  };
+  const offline = "You're offline. Stats need a connection.";
+  const load = async () => {
+    if (!sb || !body) return;
+    const mine = ++latest;
+    body.setAttribute('aria-busy', 'true');
+    let shown: Node[];
+    try {
+      shown = statsView(doc, await fetchStats(sb, days), days);
+    } catch {
+      const text = win.navigator.onLine ? "Couldn't load stats right now." : offline;
+      shown = [el(doc, 'p', 'admin-msg', text)];
+    }
+    if (mine !== latest) return;
+    body.replaceChildren(...shown);
+    body.removeAttribute('aria-busy');
+  };
 
   panel.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((b) =>
     b.addEventListener('click', () => {
       panel.querySelectorAll('[data-range]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       days = Number(b.dataset.range);
-      load();
+      void load();
     }),
   );
 
   if (!hasStoredSession(win)) say('Sign in to see your stats.');
-  onVerdict((v) => v === 'offline' && say("You're offline. Stats need a connection."));
+  onVerdict((v) => v === 'offline' && say(offline));
   onOwner((client) => {
     sb = client;
-    load();
+    void load();
+  });
+  // Signal is back: ask again, first checking who this is if that never got an answer.
+  win.addEventListener('online', async () => {
+    if (sb) return void load();
+    if (!hasStoredSession(win)) return;
+    const { getClient, verifyOwner } = await import('./owner/client');
+    const client = getClient();
+    announce(await verifyOwner(client), client);
   });
 }
 
@@ -268,18 +296,7 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls?: 
   return n;
 }
 
-async function loadStats(doc: Document, panel: HTMLElement, sb: SupabaseClient, days: number) {
-  const body = panel.querySelector<HTMLElement>('[data-admin-body]');
-  if (!body) return;
-  body.setAttribute('aria-busy', 'true');
-  let s: Stats;
-  try {
-    s = await fetchStats(sb, days);
-  } catch {
-    body.replaceChildren(el(doc, 'p', 'admin-msg', "Couldn't load stats right now."));
-    body.removeAttribute('aria-busy');
-    return;
-  }
+function statsView(doc: Document, s: Stats, days: number): Node[] {
   const t = s.totals ?? {};
   const shares = (t.share ?? 0) + (t.copy ?? 0) + (t.whatsapp ?? 0);
   const tiles = el(doc, 'div', 'tiles');
@@ -333,10 +350,9 @@ async function loadStats(doc: Document, panel: HTMLElement, sb: SupabaseClient, 
   table.append(thead, tbody);
 
   const empty = !s.byEvent.length;
-  body.replaceChildren(
+  return [
     tiles,
     srcLine,
     ...(empty ? [el(doc, 'p', 'admin-msg', 'No activity yet in this period.')] : [bars, table]),
-  );
-  body.removeAttribute('aria-busy');
+  ];
 }

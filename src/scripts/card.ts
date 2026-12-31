@@ -2,7 +2,7 @@
 // are only downloaded on the owner's devices.
 import { track } from './track';
 import { onVerdict } from './owner/session';
-import { ADMIN_KEY, OWNER_KEY, cleanEvent, read, write } from './card-shared';
+import { OLD_KEYS, OWNER_KEY, cleanEvent, read, write } from './card-shared';
 
 export { cleanEvent, cardLink, shareMessage } from './card-shared';
 
@@ -12,7 +12,7 @@ export { cleanEvent, cardLink, shareMessage } from './card-shared';
  * are thrown away.
  */
 export function resolveOwner(win: Window): boolean {
-  write(win, ADMIN_KEY, '');
+  OLD_KEYS.forEach((key) => write(win, key, ''));
   const url = new URL(win.location.href);
   const p = url.searchParams;
   if (p.has('admin') || p.has('me')) {
@@ -40,7 +40,12 @@ function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagge
     if (win.location.hash === '#stats') doc.getElementById('stats')?.scrollIntoView();
     tools ??= import('./card-owner').then(
       (m) => m.initOwner(doc, win, root),
-      () => undefined,
+      () => {
+        // Better no tools than dead buttons. The next chance to open them tries again.
+        tools = undefined;
+        show(false);
+        return undefined;
+      },
     );
   };
   const close = () => {

@@ -41,6 +41,7 @@ describe('audience', () => {
     for (const flag of ['?me', '?admin=s3cret', '?admin']) {
       localStorage.clear();
       localStorage.setItem('card:adminKey', 'old');
+      localStorage.setItem('card:owner', '1'); // what the old ?me link left behind
       history.replaceState(null, '', `/card/${flag}&met=BCG&src=qr`);
       expect(resolveOwner(window)).toBe(false);
       expect(location.search).toBe('?met=BCG&src=qr');
@@ -51,8 +52,35 @@ describe('audience', () => {
     const { resolveOwner } = await import('../../src/scripts/card');
     localStorage.clear();
     history.replaceState(null, '', '/card/');
-    localStorage.setItem('card:owner', '1');
+    localStorage.setItem('card:owner:2', '1');
     expect(resolveOwner(window)).toBe(true);
+    localStorage.clear();
+  });
+});
+
+describe('owner tools that fail to load', () => {
+  it('are hidden, and asked for again at the next chance', async () => {
+    vi.resetModules();
+    let tries = 0;
+    const initOwner = vi.fn(() => () => {});
+    vi.doMock('../../src/scripts/card-owner', () => {
+      if (!tries++) throw new Error('no signal');
+      return { initOwner };
+    });
+    localStorage.clear();
+    localStorage.setItem('card:owner:2', '1');
+    history.replaceState(null, '', '/card/');
+    document.body.innerHTML = '<main data-card><button data-owner hidden></button></main>';
+    const { initCard } = await import('../../src/scripts/card');
+    const { announce } = await import('../../src/scripts/owner/session');
+    const button = document.querySelector('button')!;
+    initCard(document, window as unknown as Window & typeof globalThis);
+    await vi.waitFor(() => expect(button.hidden).toBe(true));
+    expect(initOwner).not.toHaveBeenCalled();
+    announce('owner');
+    await vi.waitFor(() => expect(initOwner).toHaveBeenCalledOnce());
+    expect(button.hidden).toBe(false);
+    vi.doUnmock('../../src/scripts/card-owner');
     localStorage.clear();
   });
 });
