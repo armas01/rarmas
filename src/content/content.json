@@ -471,7 +471,7 @@
       },
       {
         "title": "How to opt out",
-        "body": "Turn on Do Not Track or Global Privacy Control in your browser and nothing is counted."
+        "body": "Turn on Do Not Track or Global Privacy Control in your browser and this site counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
       },
       {
         "title": "Signing in",
@@ -479,7 +479,7 @@
       },
       {
         "title": "Who runs this",
-        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and counts are kept in Supabase. Questions: rodoarmas@gmail.com"
+        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and delivered by Cloudflare, which also measures page visits and loading speed, without cookies. This site's own counts are kept in Supabase. Questions: rodoarmas@gmail.com"
       }
     ]
   }

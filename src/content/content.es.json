@@ -471,7 +471,7 @@
       },
       {
         "title": "Cómo no participar",
-        "body": "Activa Do Not Track o Global Privacy Control en tu navegador y no se cuenta nada."
+        "body": "Activa Do Not Track o Global Privacy Control en tu navegador y este sitio no cuenta nada. Las mediciones propias de Cloudflare van aparte; un bloqueador de contenido las detiene."
       },
       {
         "title": "El inicio de sesión",
@@ -479,7 +479,7 @@
       },
       {
         "title": "Quién lo administra",
-        "body": "Rodo Armas, Santiago, Chile. Las páginas están en GitHub Pages y los conteos en Supabase. Preguntas: rodoarmas@gmail.com"
+        "body": "Rodo Armas, Santiago, Chile. Las páginas están en GitHub Pages y las entrega Cloudflare, que además mide las visitas y la velocidad de carga, sin cookies. Los conteos propios de este sitio se guardan en Supabase. Preguntas: rodoarmas@gmail.com"
       }
     ]
   }
