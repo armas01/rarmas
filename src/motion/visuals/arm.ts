@@ -133,7 +133,7 @@ const arm: MotionModule = (el) => {
   let offered: boolean | null = null;
   /** Where the held part sits relative to the fingers; eases to nothing after a grab. */
   let slip = { x: 0, y: 0 };
-  let press = { x: 0, y: 0, touch: false, dragging: false };
+  let press = { x: 0, y: 0, touch: false, dragging: false, moved: false };
   let holding = false;
   let gap = GAP.open;
   let lastInput = -Infinity;
@@ -280,11 +280,14 @@ const arm: MotionModule = (el) => {
   const withdraw = () => {
     offered = null;
   };
-  const travelled = (e: MouseEvent) => Math.hypot(e.clientX - press.x, e.clientY - press.y);
   const onDown = (e: PointerEvent) => {
-    press = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', dragging: false };
+    press = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', dragging: false, moved: false };
     // A finger coming down may be the start of a page scroll: wait to see where it goes.
     if (!press.touch) point(e);
+  };
+  // Measured where the finger lifts: a browser may move the click itself to the nearest target.
+  const onUp = (e: PointerEvent) => {
+    press.moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
   };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'touch') {
@@ -306,7 +309,7 @@ const arm: MotionModule = (el) => {
       return;
     }
     // The end of a drag is not a tap. (detail is 0 for clicks made without a pointer.)
-    if (e.detail && travelled(e) > 8) return;
+    if (e.detail && press.moved) return;
     point(e);
     // A tap on the drawing toggles the jaws as they are seen.
     setJaws(!closed);
@@ -327,6 +330,7 @@ const arm: MotionModule = (el) => {
   };
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointerup', onUp);
   el.addEventListener('click', onClick);
   button.addEventListener('keydown', onKey);
   button.addEventListener('pointerdown', offer);
@@ -345,6 +349,7 @@ const arm: MotionModule = (el) => {
     document.removeEventListener('visibilitychange', sync);
     el.removeEventListener('pointermove', onMove);
     el.removeEventListener('pointerdown', onDown);
+    el.removeEventListener('pointerup', onUp);
     el.removeEventListener('click', onClick);
     button.removeEventListener('keydown', onKey);
     button.removeEventListener('pointerdown', offer);

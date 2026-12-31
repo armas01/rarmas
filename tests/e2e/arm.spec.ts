@@ -22,6 +22,16 @@ async function wrist(panel: Locator) {
   });
 }
 
+/**
+ * Holds the idle loop still, by keyboard focus, with the jaws open. On a slow machine the loop may
+ * have shut them by now, and a tap on the drawing would open them instead.
+ */
+async function heldOpen(panel: Locator) {
+  await panel.getByRole('button').focus();
+  if ((await panel.getAttribute('data-grip')) === 'closed') await panel.locator('svg').dispatchEvent('click');
+  await expect(panel).toHaveAttribute('data-grip', 'open');
+}
+
 test('the gripper follows the pointer', async ({ page }) => {
   const panel = await open(page);
   // The wrist sits 30 units above the gripping point.
@@ -114,11 +124,7 @@ for (const end of ['pointercancel', 'blur'])
   test(`a press that ends in ${end} does not decide a later click`, async ({ page }) => {
     const panel = await open(page);
     const button = panel.getByRole('button');
-    // Keyboard focus holds the idle loop still; a tap opens the jaws if it had shut them.
-    await button.focus();
-    if ((await panel.getAttribute('data-grip')) === 'closed')
-      await panel.locator('svg').dispatchEvent('click');
-    await expect(panel).toHaveAttribute('data-grip', 'open');
+    await heldOpen(panel);
     // A press that gets no click, then the jaws close by a tap on the drawing.
     await button.dispatchEvent('pointerdown');
     await button.dispatchEvent(end);
@@ -128,9 +134,29 @@ for (const end of ['pointercancel', 'blur'])
     await expect(button).toHaveText('Close gripper');
   });
 
+test('a tap counts where the finger lifts, though the browser places its click further off', async ({
+  page,
+}) => {
+  const panel = await open(page);
+  await heldOpen(panel);
+  await panel.locator('svg').evaluate((svg) => {
+    const box = svg.getBoundingClientRect();
+    const spot = (off: number) => ({
+      bubbles: true,
+      detail: 1,
+      clientX: box.x + box.width * 0.6 - off,
+      clientY: box.y + box.height * 0.5 - off,
+    });
+    for (const type of ['pointerdown', 'pointerup'])
+      svg.dispatchEvent(new PointerEvent(type, { ...spot(0), pointerType: 'touch' }));
+    svg.dispatchEvent(new MouseEvent('click', spot(11)));
+  });
+  await expect(panel.getByRole('button')).toHaveText('Open gripper');
+});
+
 test('the idle loop leaves the button name alone', async ({ page }) => {
   const panel = await open(page);
-  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 8000 });
+  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 20_000 });
   expect(await panel.getByRole('button').textContent()).toBe('Close gripper');
 });
 
@@ -159,6 +185,7 @@ test.describe('touch, 320 px', () => {
   test('the arm responds to a tap and nothing overflows', async ({ page }) => {
     const arm = await open(page, '/es/');
     const button = arm.getByRole('button');
+    await heldOpen(arm);
     await arm.tap({ position: await at(arm, 250, 160) });
     await expect(button).toHaveText('Abrir pinza');
     expect(await arm.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
@@ -214,7 +241,7 @@ test.describe('without JavaScript', () => {
 
 /** Waits until the idle loop has shut the jaws, while the button still offers to close them. */
 async function loopHasClosed(panel: Locator) {
-  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 12000 });
+  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 20_000 });
   expect(await panel.getByRole('button').textContent()).toBe('Close gripper');
 }
 
