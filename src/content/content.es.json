@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "Rodo Armas — Estrategia e IA agéntica",
-    "description": "Strategy & Planning Analyst en Uber Eats LatAm. Ingeniero civil industrial UC con major en robótica, construyendo con agentes de IA."
+    "title": "Rodo Armas · Estrategia e IA agéntica",
+    "description": "Strategy & Planning Analyst en Uber Eats e ingeniero de Santiago. Mi trabajo en estrategia y agentes de IA, explicado con una cámara, las estrellas y una moto."
   },
   "cardMeta": {
-    "title": "Rodo Armas — Tarjeta",
+    "title": "Rodo Armas · Tarjeta",
     "description": "Strategy & Planning en Uber Eats. Guarda mi contacto o encuéntrame en LinkedIn e Instagram."
   },
   "nav": {
@@ -49,7 +49,7 @@
   },
   "hero": {
     "headline": "Trazo la ruta y construyo la máquina.",
-    "lede": "Soy Rodo, analista de estrategia en Uber Eats e ingeniero de Santiago. Defino hacia dónde ir y construyo los agentes de IA que ayudan a llegar.",
+    "lede": "Soy Rodo, ingeniero de Santiago y analista de estrategia en Uber Eats. La ruta es nuestro plan para Latinoamérica, la máquina es la IA que construyo para ayudarnos a seguirlo y la moto es por gusto.",
     "primary": {
       "label": "Ver mi trabajo",
       "href": "#strategy"
@@ -78,7 +78,7 @@
     "name": "Rodo Armas",
     "role": "Strategy & Planning Analyst",
     "org": "Uber Eats · LatAm",
-    "tagline": "Estrategia, ingeniería y agentes de IA.",
+    "tagline": "Hago estrategia y construyo agentes de IA.",
     "location": "Santiago, Chile",
     "greeting": "Un gusto conocerte en {event}",
     "save": "Guardar contacto",
@@ -96,17 +96,17 @@
     "whatsapp": "WhatsApp",
     "showEventQr": "Ver QR",
     "close": "Cerrar",
-    "message": "¡Un gusto conocerte en {event}! Aquí está mi tarjeta de contacto:",
-    "messageNoEvent": "Aquí está mi tarjeta de contacto:",
+    "message": "¡Un gusto conocerte en {event}! Te dejo mi tarjeta:",
+    "messageNoEvent": "Te dejo mi tarjeta:",
     "more": "Más…",
     "previewNone": "Tu tarjeta, sin saludo",
     "ownerNote": "Vista de dueño: solo en este dispositivo.",
     "ownerExit": "Verla como visitante",
     "cv": "CV",
-    "askTitle": "Pregúntame por",
+    "askTitle": "Pregúntame",
     "asks": [
-      "La IA que hicimos en 36 horas",
-      "La recepción de un lodge en Big Sur",
+      "Qué alcanzas a crear con IA en 36 horas",
+      "Cómo terminé en un lodge en Big Sur",
       "Por qué Orión se ve al revés desde Chile"
     ],
     "turn": "Dar vuelta la tarjeta",
@@ -116,14 +116,14 @@
   "strategy": {
     "eyebrow": "Estrategia",
     "title": "Decidir qué dejar fuera",
-    "body": "Ayudo a planificar el crecimiento de Uber Eats en Latinoamérica. Se parece a la fotografía: siempre hay demasiado en el cuadro y una sola cosa que importa.",
+    "body": "Ayudo a planificar el crecimiento de Uber Eats en Latinoamérica. Es como sacar una buena foto: siempre hay demasiado en el cuadro, y mejora a medida que le quitas cosas.",
     "hint": "Elige un paso o mueve el lente",
     "aperture": "Apertura",
     "chartAlt": "Ilustración: un gráfico borroso y recargado que se aclara a través del lente de una cámara.",
     "steps": [
       {
-        "title": "Trazar la línea",
-        "body": "Proyecciones y modelos de demanda que dicen dónde esperamos llegar."
+        "title": "Marcar la línea",
+        "body": "Cada mes estimo hasta dónde deberíamos llegar, y construí modelos de demanda para el plan anual."
       },
       {
         "title": "Encontrar la brecha",
@@ -131,38 +131,38 @@
       },
       {
         "title": "Elegir el camino de vuelta",
-        "body": "Dimensiono las opciones, descarto la mayoría y propongo una que valga la pena."
+        "body": "Mido las opciones, descarto la mayoría y propongo una que valga la pena."
       }
     ]
   },
   "agents": {
     "eyebrow": "IA agéntica",
-    "title": "Trazar líneas entre las estrellas",
-    "body": "En Uber Eats las respuestas ya existían, repartidas entre queries, docs, decks y la cabeza de las personas. Construí un servidor MCP que las conecta, para que cualquiera de mi equipo, o su agente de IA, pregunte en lenguaje natural y parta desde lo que ya funciona.",
+    "title": "Unir las estrellas",
+    "body": "En Uber Eats las respuestas ya existían, repartidas entre queries, documentos, presentaciones y la cabeza de cada uno. Construí un servidor de conocimiento (MCP) que las une para los equipos de delivery de Latinoamérica. Ahora una persona, o su agente de IA, pregunta en lenguaje natural y parte desde lo que ya funciona.",
     "hint": "Haz una pregunta para ver qué conecta",
     "hub": "MCP de conocimiento",
-    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Decks", "Skills", "Saber del equipo"],
+    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Presentaciones", "Skills", "Saber del equipo"],
     "questions": [
       {
         "ask": "¿Alguien ya resolvió esto?",
-        "answer": "El agente trae el deck, el doc o la query que ya lo responde. Encontrar, no rehacer.",
+        "answer": "El agente trae la presentación, el documento o la query que ya lo responde, y nadie lo hace dos veces.",
         "links": [0, 2, 3]
       },
       {
         "ask": "¿Quién sabe de esto?",
-        "answer": "Lo que vivía en pocas cabezas ahora lo puede buscar todo el equipo.",
+        "answer": "No necesitas saber a quién preguntarle. Lo que estaba en pocas cabezas ahora lo puede buscar todo el equipo.",
         "links": [5, 2]
       },
       {
         "ask": "¿Cómo lo hacemos acá?",
-        "answer": "Las skills y guías viajan con el agente, así su trabajo sigue la forma de trabajar del equipo.",
+        "answer": "El agente lleva consigo las guías y skills del equipo, así que trabaja como trabaja el equipo.",
         "links": [4, 1, 2]
       }
     ],
     "act": {
       "eyebrow": "De la respuesta a la acción",
-      "title": "Una buena máquina tiene clara su tarea",
-      "body": "Me especialicé en robótica antes de construir agentes de IA, y la lección es la misma: dale una tarea clara, las herramientas correctas y alguien que revise el trabajo.",
+      "title": "Un agente también es un robot",
+      "body": "Me especialicé en robótica antes de construir agentes de IA, y las reglas son las mismas: una tarea clara, buenas herramientas y alguien que revise el trabajo.",
       "hint": "Guía el brazo y presiona para cerrar la pinza",
       "grip": "Cerrar pinza",
       "release": "Abrir pinza"
@@ -171,14 +171,14 @@
   "path": {
     "eyebrow": "Trayectoria",
     "title": "El camino hasta ahora",
-    "body": "Viajar en moto es planificar contando con el clima: eliges una ruta, llevas poco y cambias el plan cuando el camino dice otra cosa. Con la carrera pasa igual.",
+    "body": "Viajar en moto es planificar sabiendo que el clima también opina: eliges una ruta, llevas poco y cambias el plan cuando el camino dice otra cosa. Con la carrera pasa lo mismo.",
     "hint": "Desliza para avanzar",
     "stops": [
       {
         "date": "2021",
         "title": "Puntaje nacional #1",
         "org": "Prueba de admisión universitaria",
-        "body": "Después entré a ingeniería en la UC."
+        "body": "Elegí ingeniería, en la UC."
       },
       {
         "date": "2022 - 2025",
@@ -196,13 +196,13 @@
         "date": "2024 - 2025",
         "title": "Una temporada en Big Sur",
         "org": "Big Sur Lodge, California",
-        "body": "Recepcionista en un lodge, como estudiante de intercambio."
+        "body": "Atendí la recepción, como estudiante de intercambio."
       },
       {
         "date": "2025 - 2026",
         "title": "Competencias y hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Finalista en BCG e Itaú; lancé un MVP con IA en Platanus Hack."
+        "body": "Finalista en el caso de BCG y en el desafío de trading de Itaú. Hice un prototipo con IA, en equipo y en 36 horas."
       },
       {
         "date": "2026",
@@ -214,7 +214,7 @@
         "date": "2025 - Hoy",
         "title": "Strategy & Planning Analyst",
         "org": "Uber Eats",
-        "body": "Analista desde julio de 2026; entré como practicante en 2025."
+        "body": "Entré como practicante en 2025 y me quedé. Analista desde julio de 2026."
       }
     ]
   },
@@ -225,8 +225,8 @@
   },
   "gallery": {
     "eyebrow": "Tiempo libre",
-    "title": "A través de mi lente",
-    "body": "Siempre ando con una cámara. Esto es a lo que apunto.",
+    "title": "Lo que sí entra en la foto",
+    "body": "Siempre ando con una cámara. Estos son dibujos de lo que busco con ella.",
     "cta": {
       "label": "Más en Instagram",
       "href": "https://www.instagram.com/rodo_armass/"
@@ -309,9 +309,9 @@
     "privacy": "Privacidad"
   },
   "projects": {
-    "eyebrow": "Fuera del horario",
-    "title": "Lo que construyo después del trabajo",
-    "body": "Algunos son una bajada rápida, otros van y vuelven, otros son una subida larga.",
+    "eyebrow": "Después del trabajo",
+    "title": "Sigo construyendo",
+    "body": "Cada proyecto tiene su ritmo. Tres de ellos me los enseñó el deporte.",
     "hint": "Elige una línea",
     "labels": {
       "private": "Privado",
@@ -356,7 +356,7 @@
       {
         "id": "ai-designing",
         "name": "AI Designing",
-        "summary": "Los principios de diseño, controles de seguridad y hábitos de ingeniería que quiero que cumpla todo producto hecho con IA.",
+        "summary": "Mi checklist para todo producto hecho con IA: diseño, seguridad e ingeniería.",
         "status": "En línea",
         "href": "/es/ai-designing/",
         "ownerHref": null,
@@ -376,7 +376,7 @@
       {
         "id": "macropad",
         "name": "Macropad",
-        "summary": "Software de configuración para un teclado programable pequeño.",
+        "summary": "Software que le enseña atajos a un teclado pequeño.",
         "status": "Código abierto",
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,

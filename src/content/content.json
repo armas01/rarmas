@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "Rodo Armas — Strategy & agentic AI",
-    "description": "Strategy & Planning Analyst at Uber Eats LatAm. Industrial engineer from PUC Chile with a robotics major, building with AI agents."
+    "title": "Rodo Armas · Strategy & agentic AI",
+    "description": "Strategy & Planning Analyst at Uber Eats and engineer from Santiago. My work in strategy and AI agents, explained with a camera, the stars and a motorcycle."
   },
   "cardMeta": {
-    "title": "Rodo Armas — Card",
+    "title": "Rodo Armas · Card",
     "description": "Strategy & Planning at Uber Eats. Save my contact or find me on LinkedIn and Instagram."
   },
   "nav": {
@@ -49,7 +49,7 @@
   },
   "hero": {
     "headline": "I plan the route, then build the machine.",
-    "lede": "I'm Rodo, a strategy analyst at Uber Eats and an engineer from Santiago. I work out where to go, then build the AI agents that help get there.",
+    "lede": "I'm Rodo, an engineer from Santiago and a strategy analyst at Uber Eats. The route is our plan for Latin America, the machine is the AI I build to help us follow it, and the motorcycle is for fun.",
     "primary": {
       "label": "See my work",
       "href": "#strategy"
@@ -78,7 +78,7 @@
     "name": "Rodo Armas",
     "role": "Strategy & Planning Analyst",
     "org": "Uber Eats · LatAm",
-    "tagline": "Strategy, engineering and AI agents.",
+    "tagline": "I do strategy and build AI agents.",
     "location": "Santiago, Chile",
     "greeting": "Great meeting you at {event}",
     "save": "Save contact",
@@ -103,10 +103,10 @@
     "ownerNote": "Owner view: only on this device.",
     "ownerExit": "See it as a visitor",
     "cv": "CV",
-    "askTitle": "Ask me about",
+    "askTitle": "Ask me",
     "asks": [
-      "The AI I helped build in 36 hours",
-      "Front desk at a lodge in Big Sur",
+      "What you can build with AI in 36 hours",
+      "How I ended up at a lodge in Big Sur",
       "Why Orion looks upside down from Chile"
     ],
     "turn": "Turn the card over",
@@ -116,14 +116,14 @@
   "strategy": {
     "eyebrow": "Strategy",
     "title": "Deciding what to leave out",
-    "body": "I help plan growth for Uber Eats across Latin America. It works like photography: there is always too much in the frame, and one thing that matters.",
+    "body": "I help plan growth for Uber Eats across Latin America. It works like photography: there is always too much in the frame, and the picture gets better as you take things out.",
     "hint": "Pick a step, or move the lens yourself",
     "aperture": "Aperture",
     "chartAlt": "Illustration: a blurred, crowded chart that becomes clear through a camera lens.",
     "steps": [
       {
         "title": "Set the line",
-        "body": "Forecasts and demand models that say where we expect to land."
+        "body": "Every month I forecast where we expect to land, and I built demand models for the yearly plan."
       },
       {
         "title": "Find the gap",
@@ -138,31 +138,31 @@
   "agents": {
     "eyebrow": "Agentic AI",
     "title": "Drawing lines between the stars",
-    "body": "At Uber Eats, the answers were there, scattered across queries, docs, decks and people's heads. I built an MCP server that connects them, so anyone on my team, or their AI agent, can ask in plain language and start from what already works.",
+    "body": "At Uber Eats the answers already existed, scattered across queries, docs, decks and people's heads. I built a knowledge server (MCP) that joins them for delivery teams across Latin America. Now a person, or their AI agent, can ask in plain language and start from what already works.",
     "hint": "Ask a question to see what it connects",
     "hub": "Knowledge MCP",
     "sources": ["Queries", "MCP servers", "Docs & guides", "Decks", "Skills", "Team knowledge"],
     "questions": [
       {
         "ask": "Has anyone solved this before?",
-        "answer": "The agent brings the deck, doc or query that already answers it. Find, don't rebuild.",
+        "answer": "The agent brings back the deck, doc or query that already answers it, so nobody builds it twice.",
         "links": [0, 2, 3]
       },
       {
         "ask": "Who would know about this?",
-        "answer": "What used to live in a few heads can be searched by the whole team.",
+        "answer": "You don't need to know who to ask. What lived in a few heads can now be searched by the whole team.",
         "links": [5, 2]
       },
       {
         "ask": "How do we do this here?",
-        "answer": "Skills and guides travel with the agent, so its work follows how the team works.",
+        "answer": "The agent carries the team's own guides and skills, so it works the way the team does.",
         "links": [4, 1, 2]
       }
     ],
     "act": {
       "eyebrow": "From answers to action",
-      "title": "Good machines know their job",
-      "body": "I specialized in robotics before I built AI agents, and the lesson carries over: give it a clear job, the right tools, and someone who checks the work.",
+      "title": "Agents are robots too",
+      "body": "I specialized in robotics before I built AI agents, and the rules are the same: a clear job, the right tools and someone who checks the work.",
       "hint": "Guide the arm, press to close the gripper",
       "grip": "Close gripper",
       "release": "Open gripper"
@@ -178,7 +178,7 @@
         "date": "2021",
         "title": "National #1 score",
         "org": "University admission test",
-        "body": "Then I started engineering at PUC Chile."
+        "body": "I chose engineering, at PUC Chile."
       },
       {
         "date": "2022 - 2025",
@@ -196,13 +196,13 @@
         "date": "2024 - 2025",
         "title": "A season in Big Sur",
         "org": "Big Sur Lodge, California",
-        "body": "Front desk at a lodge, as an exchange student."
+        "body": "I worked the front desk, as an exchange student."
       },
       {
         "date": "2025 - 2026",
         "title": "Competitions & hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Finalist at BCG and Itaú; shipped an AI MVP at Platanus Hack."
+        "body": "Finalist in BCG's case competition and Itaú's trading challenge. Built an AI prototype with a team in 36 hours."
       },
       {
         "date": "2026",
@@ -214,7 +214,7 @@
         "date": "2025 - Now",
         "title": "Strategy & Planning Analyst",
         "org": "Uber Eats",
-        "body": "Analyst since July 2026, after joining as an intern in 2025."
+        "body": "Came in as an intern in 2025 and stayed. Analyst since July 2026."
       }
     ]
   },
@@ -225,8 +225,8 @@
   },
   "gallery": {
     "eyebrow": "Off the clock",
-    "title": "Through my lens",
-    "body": "I always carry a camera. This is what I point it at.",
+    "title": "What stays in the frame",
+    "body": "I always carry a camera. These are drawings of what I point it at.",
     "cta": {
       "label": "More on Instagram",
       "href": "https://www.instagram.com/rodo_armass/"
@@ -309,9 +309,9 @@
     "privacy": "Privacy"
   },
   "projects": {
-    "eyebrow": "Out of my 9-5",
-    "title": "What I build after hours",
-    "body": "Some are a fast run, some go back and forth, some are a long climb.",
+    "eyebrow": "Outside my 9-5",
+    "title": "I keep building",
+    "body": "Every project has its own pace. Sport taught me three of them.",
     "hint": "Choose a line",
     "labels": {
       "private": "Private",
@@ -356,7 +356,7 @@
       {
         "id": "ai-designing",
         "name": "AI Designing",
-        "summary": "The design principles, safety checks and engineering habits I want every AI-built product to pass.",
+        "summary": "My checklist for every AI-built product: design, safety and engineering.",
         "status": "Live",
         "href": "/ai-designing/",
         "ownerHref": null,
@@ -376,7 +376,7 @@
       {
         "id": "macropad",
         "name": "Macropad",
-        "summary": "Configuration software for a small programmable keypad.",
+        "summary": "Software that teaches a small keypad its shortcuts.",
         "status": "Open source",
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,
