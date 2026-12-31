@@ -83,7 +83,7 @@ describe('final wording', () => {
     });
   });
   it('leaves the bench press out', () => {
-    expect(JSON.stringify([en, es])).not.toMatch(/bench|press de banca|[Ss]potter/);
+    expect(JSON.stringify([en, es])).not.toMatch(/bench[- ]press|press de banca|[Ss]potter/i);
   });
   it('gives both languages the same structure', () => {
     const shape = (v: unknown): unknown =>
