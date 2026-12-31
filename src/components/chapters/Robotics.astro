@@ -1,10 +1,10 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
 import { L1, L2, SHOULDER, armFrame } from '../../motion/visuals/arm';
-import type { Content } from '../../content/schema';
+import type { Chapter } from './legacy';
 
 interface Props {
-  chapter: Content['beyond']['chapters'][number];
+  chapter: Chapter;
 }
 const { chapter } = Astro.props;
 

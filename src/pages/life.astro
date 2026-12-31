@@ -14,13 +14,13 @@ const home = es ? '/es/' : '/';
     <meta name="robots" content="noindex" />
     <link rel="canonical" href={new URL(home, 'https://rarmas.cl')} />
     <script is:inline define:vars={{ home }}>
-      const chapters = { '#photography': 'strategy', '#making': 'robotics' };
-      chapters['#sport'] = chapters['#adventure'] = 'adventure';
-      location.replace(home + '#' + (chapters[location.hash] || 'beyond'));
+      const parts = { '#photography': 'strategy', '#making': 'robotics' };
+      parts['#sport'] = parts['#adventure'] = 'projects';
+      location.replace(home + '#' + (parts[location.hash] || 'photos'));
     </script>
-    <meta http-equiv="refresh" content={`0; url=${home}#beyond`} />
+    <meta http-equiv="refresh" content={`0; url=${home}#photos`} />
   </head>
   <body>
-    <a href={`${home}#beyond`}>{content.beyond.title}</a>
+    <a href={`${home}#photos`}>{content.gallery.title}</a>
   </body>
 </html>

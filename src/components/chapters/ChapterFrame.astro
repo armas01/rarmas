@@ -3,10 +3,10 @@
 // Each chapter passes its own visual in the "visual" slot.
 import PhotoSlot from '../ui/PhotoSlot.astro';
 import Button from '../ui/Button.astro';
-import type { Content } from '../../content/schema';
+import type { Chapter } from './legacy';
 
 interface Props {
-  chapter: Content['beyond']['chapters'][number];
+  chapter: Chapter;
   /** Ambient hue of the chapter. */
   hue: number;
 }

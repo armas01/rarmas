@@ -3,10 +3,10 @@
 // Everything is drawn here at build time; the script only chooses which constellation is inked.
 import ChapterFrame from './ChapterFrame.astro';
 import { constellations, project, type Constellation } from '../../data/stars';
-import type { Content } from '../../content/schema';
+import type { Chapter } from './legacy';
 
 interface Props {
-  chapter: Content['beyond']['chapters'][number];
+  chapter: Chapter;
 }
 const { chapter } = Astro.props;
 

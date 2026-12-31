@@ -31,15 +31,15 @@
       },
       {
         "label": "Trayectoria",
-        "href": "#timeline"
-      },
-      {
-        "label": "Más allá",
-        "href": "#beyond"
+        "href": "#path"
       },
       {
         "label": "Proyectos",
         "href": "#projects"
+      },
+      {
+        "label": "Fotos",
+        "href": "#photos"
       }
     ],
     "cta": {
@@ -56,7 +56,7 @@
     },
     "secondary": {
       "label": "Mi trayectoria",
-      "href": "#timeline"
+      "href": "#path"
     },
     "starsLabel": "Lo que hago",
     "stars": [
@@ -126,33 +126,86 @@
       }
     ]
   },
-  "timeline": {
-    "eyebrow": "Trayectoria",
-    "title": "El camino hasta ahora",
-    "entries": [
+  "agents": {
+    "eyebrow": "IA agéntica",
+    "title": "Trazar líneas entre las estrellas",
+    "body": "En Uber Eats las respuestas ya existían, repartidas entre queries, docs, decks y la cabeza de las personas. Construí un servidor MCP que las conecta, para que cualquiera de mi equipo, o su agente de IA, pregunte en lenguaje natural y parta desde lo que ya funciona.",
+    "hint": "Haz una pregunta para ver qué conecta",
+    "hub": "MCP de conocimiento",
+    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Decks", "Skills", "Saber del equipo"],
+    "questions": [
       {
-        "date": "2025 - Hoy",
-        "role": "Strategy & Planning Analyst",
-        "org": "Uber Eats",
-        "body": "Analyst desde julio de 2026, tras entrar como practicante en 2025."
+        "ask": "¿Alguien ya resolvió esto?",
+        "answer": "El agente trae el deck, el doc o la query que ya lo responde. Encontrar, no rehacer.",
+        "links": [0, 2, 3]
       },
       {
-        "date": "2025 - 2026",
-        "role": "Competencias y hackathons",
-        "org": "BCG · Itaú · Platanus Hack",
-        "body": "Finalista en BCG e Itaú; lancé un MVP con IA en Platanus Hack."
+        "ask": "¿Quién sabe de esto?",
+        "answer": "Lo que vivía en pocas cabezas ahora lo puede buscar todo el equipo.",
+        "links": [5, 2]
+      },
+      {
+        "ask": "¿Cómo lo hacemos acá?",
+        "answer": "Las skills y guías viajan con el agente, así su trabajo sigue la forma de trabajar del equipo.",
+        "links": [4, 1, 2]
+      }
+    ],
+    "act": {
+      "eyebrow": "De la respuesta a la acción",
+      "title": "Una buena máquina conoce su trabajo",
+      "body": "Me especialicé en robótica antes de construir agentes de IA, y la lección es la misma: dale una tarea clara, las herramientas correctas y alguien que revise el trabajo.",
+      "hint": "Guía el brazo y toca para cerrar la pinza",
+      "grip": "Cerrar pinza",
+      "release": "Abrir pinza"
+    }
+  },
+  "path": {
+    "eyebrow": "Trayectoria",
+    "title": "El camino hasta ahora",
+    "body": "Andar en moto de aventura es planificar con clima incluido: eliges una ruta, llevas poco y cambias el plan cuando el camino no está de acuerdo. Una carrera también.",
+    "hint": "Desliza para avanzar",
+    "stops": [
+      {
+        "date": "2021",
+        "title": "Puntaje nacional #1",
+        "org": "Prueba de admisión universitaria",
+        "body": "Después entré a ingeniería en la UC."
       },
       {
         "date": "2022 - 2025",
-        "role": "Ayudante y luego Ayudante Coordinador",
+        "title": "Ayudante y luego Ayudante Coordinador",
         "org": "Pontificia Universidad Católica de Chile",
         "body": "Enseñé software, optimización, cálculo y programación; lideré el equipo de Procesos de Manufactura desde julio de 2024."
       },
       {
-        "date": "2021 - 2026",
-        "role": "Ingeniero civil industrial, diploma en TI",
+        "date": "2024",
+        "title": "Robots y estrellas",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Summa cum laude, top 1%. Robótica con distinción y un certificado en astronomía fundamental."
+        "body": "Especialización en robótica con distinción y un certificado en astronomía fundamental."
+      },
+      {
+        "date": "2024 - 2025",
+        "title": "Una temporada en Big Sur",
+        "org": "Big Sur Lodge, California",
+        "body": "Recepcionista en un lodge, como estudiante de intercambio."
+      },
+      {
+        "date": "2025 - 2026",
+        "title": "Competencias y hackathons",
+        "org": "BCG · Itaú · Platanus Hack",
+        "body": "Finalista en BCG e Itaú; lancé un MVP con IA en Platanus Hack."
+      },
+      {
+        "date": "2026",
+        "title": "Ingeniero civil industrial, diploma en TI",
+        "org": "Pontificia Universidad Católica de Chile",
+        "body": "Summa cum laude, top 1% de mi generación."
+      },
+      {
+        "date": "2025 - Hoy",
+        "title": "Strategy & Planning Analyst",
+        "org": "Uber Eats",
+        "body": "Analyst desde julio de 2026, tras entrar como practicante en 2025."
       }
     ]
   },
@@ -160,6 +213,53 @@
     "eyebrow": "Lo último en LinkedIn",
     "title": "Lo que estoy compartiendo",
     "cta": "Seguir en LinkedIn"
+  },
+  "gallery": {
+    "eyebrow": "Tiempo libre",
+    "title": "A través de mi lente",
+    "body": "Siempre llevo una cámara. Las fotos vienen en camino; mientras tanto, los dibujos guardan su lugar.",
+    "cta": {
+      "label": "Más en Instagram",
+      "href": "https://www.instagram.com/rodo_armass/"
+    },
+    "photos": [
+      {
+        "drawing": "sky",
+        "caption": "Cielo nocturno",
+        "alt": "Dibujo: cielo nocturno",
+        "src": null
+      },
+      {
+        "drawing": "road",
+        "caption": "La ruta",
+        "alt": "Dibujo: la ruta",
+        "src": null
+      },
+      {
+        "drawing": "summit",
+        "caption": "Cumbre",
+        "alt": "Dibujo: cumbre",
+        "src": null
+      },
+      {
+        "drawing": "ski",
+        "caption": "Ski",
+        "alt": "Dibujo: ski",
+        "src": null
+      },
+      {
+        "drawing": "tennis",
+        "caption": "Tenis",
+        "alt": "Dibujo: tenis",
+        "src": null
+      },
+      {
+        "drawing": "workbench",
+        "caption": "Impresión 3D",
+        "alt": "Dibujo: impresión 3D",
+        "src": null
+      }
+    ]
   },
   "contact": {
     "eyebrow": "Contacto",
@@ -186,7 +286,6 @@
     "accountFailed": "No se pudo abrir Google. Prueba de nuevo.",
     "scrollNext": "Ir a la siguiente sección",
     "menu": "Menú",
-    "photoSoon": "Foto próximamente",
     "readOnLinkedIn": "Leer en LinkedIn",
     "postsSoon": "Las nuevas publicaciones aparecerán aquí.",
     "mainNav": "Principal",
@@ -201,154 +300,29 @@
     "account": "Entrar",
     "privacy": "Privacidad"
   },
-  "agents": {
-    "eyebrow": "Agentes IA",
-    "title": "Un puente entre agentes de IA y el conocimiento del equipo",
-    "body": "En mi equipo en Uber Eats, cada análisis partía buscando la query, el deck o la persona correcta. Construí un servidor MCP que conecta nuestros agentes de IA con el conocimiento que el equipo ya tiene, para que cualquiera pregunte en lenguaje natural y parta desde lo que ya funciona.",
-    "left": {
-      "title": "El equipo y sus agentes",
-      "body": "Pregunta en lenguaje natural"
-    },
-    "hub": {
-      "title": "MCP de conocimiento",
-      "body": "Un puente, el contexto del equipo"
-    },
-    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Decks", "Skills", "Conocimiento del equipo"],
-    "points": [
-      {
-        "title": "Encontrar, no rehacer",
-        "body": "Los agentes traen la query, el doc o el deck que ya responde la pregunta."
-      },
-      {
-        "title": "Contexto de manager, para todos",
-        "body": "El know-how que vivía en pocas cabezas ahora es buscable por todo el equipo."
-      },
-      {
-        "title": "Agentes que actúan con contexto",
-        "body": "Skills y guías viajan con el agente, así los resultados siguen cómo trabaja el equipo."
-      }
-    ]
-  },
-  "beyond": {
-    "eyebrow": "Más allá del CV",
-    "title": "Lo que me mantiene curioso",
-    "body": "Algunas cosas que me explican mejor que un cargo. Dale, tócalas.",
-    "chapters": [
-      {
-        "id": "astronomy",
-        "eyebrow": "Astronomía",
-        "title": "Mirar hacia arriba",
-        "body": "Estudié astronomía fundamental junto con la ingeniería. Desde Santiago, Orión cuelga cabeza abajo y la Cruz del Sur muestra el camino.",
-        "hint": "Elige una constelación para dibujarla",
-        "labels": {
-          "crux": "Cruz del Sur",
-          "orion": "Orión",
-          "scorpius": "Escorpión"
-        },
-        "cta": null,
-        "photos": [
-          {
-            "src": null,
-            "alt": "Foto de cielo nocturno próximamente",
-            "caption": "Cielo nocturno"
-          },
-          {
-            "src": null,
-            "alt": "Foto de observatorio próximamente",
-            "caption": "Observatorio"
-          }
-        ]
-      },
-      {
-        "id": "motorcycling",
-        "eyebrow": "Motociclismo",
-        "title": "Por el camino largo",
-        "body": "Andar en moto de aventura es planificar con clima incluido: eliges una ruta, llevas poco y cambias el plan cuando el camino no está de acuerdo.",
-        "hint": "Desliza para avanzar",
-        "labels": {},
-        "cta": null,
-        "photos": [
-          {
-            "src": null,
-            "alt": "Foto de la moto próximamente",
-            "caption": "La moto"
-          },
-          {
-            "src": null,
-            "alt": "Foto de la ruta próximamente",
-            "caption": "La ruta"
-          }
-        ]
-      },
-      {
-        "id": "robotics",
-        "eyebrow": "Robótica y taller",
-        "title": "Cosas que se mueven",
-        "body": "Me especialicé en robótica y lideré el diseño mecánico de un asistente de press de banca que ataja una repetición fallida por menos de US$100. Hoy son sobre todo piezas impresas en 3D y máquinas chicas.",
-        "hint": "Guía el brazo y toca para cerrar la pinza",
-        "labels": {
-          "grip": "Cerrar pinza",
-          "release": "Abrir pinza"
-        },
-        "cta": null,
-        "photos": [
-          {
-            "src": null,
-            "alt": "Foto del asistente de press de banca próximamente",
-            "caption": "Asistente de press de banca"
-          },
-          {
-            "src": null,
-            "alt": "Foto de impresión 3D próximamente",
-            "caption": "Impresión 3D"
-          },
-          {
-            "src": null,
-            "alt": "Foto del taller próximamente",
-            "caption": "Taller"
-          }
-        ]
-      },
-      {
-        "id": "adventure",
-        "eyebrow": "Ski, tenis, trekking",
-        "title": "Allá afuera",
-        "body": "El invierno en la nieve, tenis el resto del año y un sendero cada vez que hay un día libre.",
-        "hint": "Elige una línea",
-        "labels": {
-          "ski": "Ski",
-          "tennis": "Tenis",
-          "hike": "Trekking"
-        },
-        "cta": null,
-        "photos": [
-          {
-            "src": null,
-            "alt": "Foto de ski próximamente",
-            "caption": "Ski"
-          },
-          {
-            "src": null,
-            "alt": "Foto de tenis próximamente",
-            "caption": "Tenis"
-          },
-          {
-            "src": null,
-            "alt": "Foto de cumbre próximamente",
-            "caption": "Cumbre"
-          }
-        ]
-      }
-    ]
-  },
   "projects": {
     "eyebrow": "Fuera del horario",
     "title": "Lo que construyo después del trabajo",
-    "body": "Proyectos personales, cada uno en su propio estado de avance.",
+    "body": "Algunos son una bajada rápida, otros van y vuelven, otros son una subida larga.",
+    "hint": "Elige una línea",
     "labels": {
       "private": "Privado",
       "open": "Abrir",
       "visit": "Visitar"
+    },
+    "lines": {
+      "ski": {
+        "label": "Ski",
+        "body": "Una bajada rápida, de principio a fin"
+      },
+      "tennis": {
+        "label": "Tenis",
+        "body": "Ida y vuelta hasta que quede bien"
+      },
+      "hike": {
+        "label": "Trekking",
+        "body": "Una subida larga, paso a paso"
+      }
     },
     "items": [
       {
@@ -358,11 +332,18 @@
         "status": "En desarrollo",
         "href": null,
         "ownerHref": "/agricultura/",
-        "image": {
-          "src": null,
-          "alt": "Foto de Agricultura próximamente",
-          "caption": ""
-        }
+        "line": "hike",
+        "photo": null
+      },
+      {
+        "id": "saldo",
+        "name": "Saldo",
+        "summary": "Un registro de gastos que corre en tu navegador y cifra todo. Solo tu frase secreta lo abre.",
+        "status": "En desarrollo",
+        "href": "/saldo/",
+        "ownerHref": null,
+        "line": "hike",
+        "photo": null
       },
       {
         "id": "ai-designing",
@@ -371,11 +352,8 @@
         "status": "En línea",
         "href": "/es/ai-designing/",
         "ownerHref": null,
-        "image": {
-          "src": null,
-          "alt": "Foto de AI Designing próximamente",
-          "caption": ""
-        }
+        "line": "tennis",
+        "photo": null
       },
       {
         "id": "lucas",
@@ -384,11 +362,8 @@
         "status": "Prototipo",
         "href": null,
         "ownerHref": null,
-        "image": {
-          "src": null,
-          "alt": "Foto de Lucas próximamente",
-          "caption": ""
-        }
+        "line": "ski",
+        "photo": null
       },
       {
         "id": "macropad",
@@ -397,11 +372,8 @@
         "status": "Código abierto",
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,
-        "image": {
-          "src": null,
-          "alt": "Foto de Macropad próximamente",
-          "caption": ""
-        }
+        "line": "tennis",
+        "photo": null
       }
     ]
   },

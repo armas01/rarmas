@@ -1,0 +1,14 @@
+---
+import Section from '../layout/Section.astro';
+import { getContent } from '../../content/schema';
+const { gallery } = getContent(Astro.currentLocale);
+---
+
+<Section id="photos" scene="dawn" aliases={['beyond']} labelledby="photos-title">
+  <div class="shell">
+    <p class="eyebrow">{gallery.eyebrow}</p>
+    <h2 id="photos-title" class="h2">
+      {gallery.title}
+    </h2>
+  </div>
+</Section>

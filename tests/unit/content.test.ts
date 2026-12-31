@@ -8,7 +8,7 @@ describe('content', () => {
     expect(content.hero.headline.length).toBeGreaterThan(0);
     expect(content.hero.stars).toHaveLength(3);
     expect(content.strategy.steps).toHaveLength(3);
-    expect(content.timeline.entries).toHaveLength(4);
+    expect(content.path.stops).toHaveLength(7);
   });
   it('rejects missing headline', () => {
     const broken = structuredClone(raw) as any;
@@ -20,9 +20,9 @@ describe('content', () => {
     broken.strategy.steps.pop();
     expect(ContentSchema.safeParse(broken).success).toBe(false);
   });
-  it('rejects unknown chapter id', () => {
+  it('rejects a project on an unknown line', () => {
     const broken = structuredClone(raw) as any;
-    broken.beyond.chapters[0].id = 'sparkles';
+    broken.projects.items[0].line = 'surf';
     expect(ContentSchema.safeParse(broken).success).toBe(false);
   });
 });
@@ -42,9 +42,9 @@ describe('locales', () => {
 
 describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
   const c = getContent(locale);
-  it('has two views, the CV role, four chapters and the public projects', () => {
+  it('has two views, the CV role and the public projects', () => {
     expect(c.nav.views.map((v) => v.href)).toEqual(locale === 'es' ? ['/es/', '/es/card/'] : ['/', '/card/']);
-    expect(c.nav.links.map((l) => l.href)).toEqual([
+    expect(c.nav.links.map((l) => l.href)).toEqual(['#strategy', '#agents', '#path', '#projects', '#photos']);
       '#strategy',
       '#agents',
       '#timeline',
@@ -52,18 +52,18 @@ describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
       '#projects',
     ]);
     expect(c.card.role).toBe('Strategy & Planning Analyst');
-    expect(c.beyond.chapters.map((x) => x.id)).toEqual([
-      'astronomy',
-      'motorcycling',
-      'robotics',
-      'adventure',
+    expect(c.projects.items.map((p) => [p.id, p.line])).toEqual([
+      ['agricultura', 'hike'],
+      ['saldo', 'hike'],
+      ['ai-designing', 'tennis'],
+      ['lucas', 'ski'],
+      ['macropad', 'tennis'],
     ]);
-    expect(c.projects.items.map((p) => p.id)).toEqual(['agricultura', 'ai-designing', 'lucas', 'macropad']);
+    expect(c.projects.items[1]).toMatchObject({ href: '/saldo/', ownerHref: null });
     expect(c.projects.items[0]).toMatchObject({ href: null, ownerHref: '/agricultura/' });
   });
   it('publishes no old ranking, dollar figures or phone number', () => {
-    // "$100" (the spotter's cost) is allowed; thousands, millions and billions are not.
-    expect(JSON.stringify(c)).not.toMatch(/931|1[.,]4 ?%|\$ ?\d[\d.,]*\s?[KMB]|\+56/);
+    expect(JSON.stringify(c)).not.toMatch(/931|1[.,]4 ?%|\$ ?\d|\+56/);
   });
 });
 
@@ -79,17 +79,26 @@ describe('final wording', () => {
     expect(es.contact.footerNote).toBe('Hecho en Santiago.');
   });
   it('names the teaching role as the CV does', () => {
-    expect(en.timeline.entries[2]).toMatchObject({
-      role: 'Teaching Assistant, later Lead',
+    expect(en.path.stops[1]).toMatchObject({
+      title: 'Teaching Assistant, later Lead',
       body: 'Taught software, optimization, calculus and programming; led the Manufacturing Processes team from July 2024.',
     });
-    expect(es.timeline.entries[2]).toMatchObject({
-      role: 'Ayudante y luego Ayudante Coordinador',
+    expect(es.path.stops[1]).toMatchObject({
+      title: 'Ayudante y luego Ayudante Coordinador',
       body: 'Enseñé software, optimización, cálculo y programación; lideré el equipo de Procesos de Manufactura desde julio de 2024.',
     });
   });
-  it('uses no English for the spotter in Spanish', () => {
-    expect(JSON.stringify(es)).not.toMatch(/Proyecto de título|[Ss]potter/);
+  it('leaves the bench press out', () => {
+    expect(JSON.stringify([en, es])).not.toMatch(/bench|press de banca|[Ss]potter/);
+  });
+  it('gives both languages the same structure', () => {
+    const shape = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(shape)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)]))
+          : typeof v;
+    expect(shape(es)).toEqual(shape(en));
   });
   it('says what is counted, and that the Card keeps a copy', () => {
     expect(en.privacy.sections[0].body).toBe(

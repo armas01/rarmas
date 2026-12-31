@@ -1,0 +1,14 @@
+---
+import Section from '../layout/Section.astro';
+import { getContent } from '../../content/schema';
+const { path } = getContent(Astro.currentLocale);
+---
+
+<Section id="path" scene="ember" aliases={['timeline', 'motorcycling']} labelledby="path-title">
+  <div class="shell">
+    <p class="eyebrow">{path.eyebrow}</p>
+    <h2 id="path-title" class="h2">
+      {path.title}
+    </h2>
+  </div>
+</Section>

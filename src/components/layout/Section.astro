@@ -7,11 +7,16 @@ interface Props {
   labelledby?: string;
   /** The light of the backdrop while this section is in view. Lets the backdrop through. */
   scene?: Scene;
+  /** Former addresses that still have to land here. */
+  aliases?: string[];
 }
-const { id, theme = 'dark', labelledby, scene } = Astro.props;
+const { id, theme = 'dark', labelledby, scene, aliases = [] } = Astro.props;
 ---
 
 <section id={id} data-theme={theme} data-scene={scene} aria-labelledby={labelledby} class="section">
+  {aliases.map((alias) => (
+    <span id={alias} class="alias" aria-hidden="true"></span>
+  ))}
   <slot />
 </section>
 
@@ -22,6 +27,12 @@ const { id, theme = 'dark', labelledby, scene } = Astro.props;
     color: var(--text);
   }
   .section[data-scene] {
+    position: relative;
     background: none;
+  }
+  .alias {
+    position: absolute;
+    top: 0;
+    scroll-margin-top: calc(var(--nav-h) + 16px);
   }
 </style>

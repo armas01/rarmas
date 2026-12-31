@@ -1,10 +1,10 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
 import { LINE } from '../../motion/visuals/trail';
-import type { Content } from '../../content/schema';
+import type { Chapter } from './legacy';
 
 interface Props {
-  chapter: Content['beyond']['chapters'][number];
+  chapter: Chapter;
 }
 const { chapter } = Astro.props;
 const picks = ['ski', 'tennis', 'hike'] as const;

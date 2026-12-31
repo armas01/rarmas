@@ -7,7 +7,7 @@ const content = getContent(Astro.currentLocale);
 const { projects } = content;
 ---
 
-<Section id="projects" scene="green" labelledby="projects-title">
+<Section id="projects" scene="green" aliases={['adventure']} labelledby="projects-title">
   <div class="shell">
     <p class="eyebrow">{projects.eyebrow}</p>
     <h2 id="projects-title" class="h2 projects-title" data-motion="reveal-words">
@@ -23,7 +23,7 @@ const { projects } = content;
             data-project={p.id}
             data-motion={p.href ? 'tilt' : undefined}
           >
-            <PhotoSlot src={p.image.src} alt={p.image.alt} caption={p.image.caption} ratio="16 / 9" />
+            <PhotoSlot src={p.photo?.src ?? null} alt={p.photo?.alt ?? p.name} ratio="16 / 9" />
             <div class="info">
               <p class="status">{p.status}</p>
               <h3>{p.name}</h3>

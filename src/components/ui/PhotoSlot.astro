@@ -18,7 +18,6 @@ const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
     <img src={src} alt={alt} loading="lazy" decoding="async" />
   ) : (
     <div class="placeholder" role="img" aria-label={alt}>
-      <span>{content.ui.photoSoon}</span>
     </div>
   )}
   {caption && <figcaption>{caption}</figcaption>}

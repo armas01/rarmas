@@ -5,8 +5,9 @@ import es from './content.es.json';
 const Text = z.string().min(1);
 const Link = z.object({ label: Text, href: Text });
 
-const Slot = z.object({ src: Text.nullable(), alt: Text, caption: z.string() });
-const ChapterId = z.enum(['astronomy', 'motorcycling', 'robotics', 'adventure']);
+/** Which kind of effort a project is, drawn as a line on the mountain. */
+const Line = z.enum(['ski', 'tennis', 'hike']);
+const Effort = z.object({ label: Text, body: Text });
 
 const Meta = z.object({ title: Text, description: Text });
 const Hero = z.object({
@@ -72,42 +73,30 @@ export const ContentSchema = z.object({
     eyebrow: Text,
     title: Text,
     body: Text,
-    left: z.object({ title: Text, body: Text }),
-    hub: z.object({ title: Text, body: Text }),
-    sources: z.array(Text).min(3),
-    points: z.array(z.object({ title: Text, body: Text })).length(3),
+    hint: Text,
+    hub: Text,
+    sources: z.array(Text).length(6),
+    // links: indexes into `sources`, the stars this question joins to the hub
+    questions: z
+      .array(z.object({ ask: Text, answer: Text, links: z.array(z.number().int().min(0).max(5)).min(2) }))
+      .length(3),
+    act: z.object({ eyebrow: Text, title: Text, body: Text, hint: Text, grip: Text, release: Text }),
   }),
-  timeline: z.object({
-    eyebrow: Text,
-    title: Text,
-    entries: z.array(z.object({ date: Text, role: Text, org: Text, body: Text })).length(4),
-  }),
-  linkedin: z.object({ eyebrow: Text, title: Text, cta: Text }),
-  // Photo src: a path under public/ (e.g. "/photos/andes.jpg"); null renders a placeholder frame.
-  beyond: z.object({
+  path: z.object({
     eyebrow: Text,
     title: Text,
     body: Text,
-    chapters: z
-      .array(
-        z.object({
-          id: ChapterId,
-          eyebrow: Text,
-          title: Text,
-          body: Text,
-          hint: Text, // how to interact with the visual
-          labels: z.record(z.string(), Text), // visual-specific strings
-          cta: Link.nullable(),
-          photos: z.array(Slot).min(2),
-        }),
-      )
-      .length(4),
+    hint: Text,
+    stops: z.array(z.object({ date: Text, title: Text, org: Text, body: Text })).length(7),
   }),
+  linkedin: z.object({ eyebrow: Text, title: Text, cta: Text }),
   projects: z.object({
     eyebrow: Text,
     title: Text,
     body: Text,
+    hint: Text,
     labels: z.object({ private: Text, open: Text, visit: Text }),
+    lines: z.object({ ski: Effort, tennis: Effort, hike: Effort }),
     items: z
       .array(
         z.object({
@@ -117,10 +106,30 @@ export const ContentSchema = z.object({
           status: Text,
           href: Text.nullable(),
           ownerHref: Text.nullable(),
-          image: Slot,
+          line: Line,
+          // src: a path under public/. Until there is a photo, the card shows its drawing.
+          photo: z.object({ src: Text, alt: Text }).nullable(),
         }),
       )
       .min(4),
+  }),
+  gallery: z.object({
+    eyebrow: Text,
+    title: Text,
+    body: Text,
+    cta: Link,
+    photos: z
+      .array(
+        z.object({
+          drawing: z.enum(['sky', 'road', 'summit', 'ski', 'tennis', 'workbench']),
+          caption: Text,
+          // Describes what is shown: update it together with src.
+          alt: Text,
+          // A path under public/ (e.g. "/photos/andes.jpg"); null shows the drawing.
+          src: Text.nullable(),
+        }),
+      )
+      .length(6),
   }),
   privacy: z.object({
     title: Text,
@@ -131,7 +140,6 @@ export const ContentSchema = z.object({
     skip: Text,
     scrollNext: Text,
     menu: Text,
-    photoSoon: Text,
     readOnLinkedIn: Text,
     postsSoon: Text,
     mainNav: Text,
@@ -162,6 +170,7 @@ export const ContentSchema = z.object({
 });
 
 export type Content = z.infer<typeof ContentSchema>;
+export type Line = z.infer<typeof Line>;
 export const locales = ['en', 'es'] as const;
 export type Locale = (typeof locales)[number];
 
