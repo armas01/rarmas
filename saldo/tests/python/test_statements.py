@@ -109,6 +109,18 @@ class Investments(unittest.TestCase):
         s = read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS_OLD, when=D(7, 7))
         self.assertEqual((s.start, s.end, s.opening, s.closing, s.added, s.adds_up), (D(1, 6), D(30, 6), 2000000, 3030000, 1000000, True))
 
+    def test_interest_on_term_deposits_is_not_in_the_older_gain(self):
+        table = '\n'.join(['Resumen de sus inversiones en $',
+            layouts.at((-0, 'Fondos Mutuos'), (60, '1.000.000'), (80, '1.000.000'), (100, '0'), (120, '30.000'), (140, '2.030.000'), (-147, '67,00%')),
+            layouts.at((-0, 'Depósitos a Plazo BICE'), (60, '1.000.000'), (80, '0'), (100, '0'), (120, '0'), (140, '1.004.321'), (-143, '33,00%')),
+            layouts.at((-0, 'DEPÓSITO A PLAZO BICE'), (60, '1.000.000'), (80, '0'), (100, '0'), (120, '0'), (140, '1.004.321'), (-145, '33,00%'))])
+        dollars = '\n' + layouts.at((-0, 'Depósitos a Plazo BICE'), (60, '900,50'), (80, '0,00'), (100, '0,00'), (120, '0,00'), (140, '901,50'), (-147, '100,00%'))
+        text = layouts.BICE_FUNDS_OLD.replace('Final al 30-06-2026(D)          3.030.000', 'Final al 30-06-2026(D)          3.034.321')
+        text = text.replace(layouts.at((-0, 'Valor Final al 30-06-2026(D)'), (-45, '3.030.000')), layouts.at((-0, 'Valor Final al 30-06-2026(D)'), (-45, '3.034.321')))
+        text = text.replace('DETALLE DE INVERSIONES EN US$', table + '\nDETALLE DE INVERSIONES EN US$') + dollars
+        s = read('biceinversiones@info.bice.cl', text, when=D(7, 7))
+        self.assertEqual((s.closing, s.adds_up), (3034321, True))
+
     def test_figures_that_do_not_add_up_say_so(self):
         self.assertIs(read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS.replace('$-10.000', '$-90.000')).adds_up, False)
 

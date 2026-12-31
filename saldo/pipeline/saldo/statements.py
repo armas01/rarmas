@@ -84,6 +84,17 @@ def _amount(line, label):
     return found[0] if found else None
 
 
+def _deposit_interest(lines):
+    """The older page says its gain leaves out term deposits and savings books. Their growth is in the table in pesos, which comes first."""
+    total = 0
+    for label in (r'^\s*depositos a plazo', r'^\s*libretas? de ahorro'):
+        row = next((n for l in lines if re.search(label, clean(l)) and len(n := [v for _, _, v in numbers(l)]) >= 5), None)
+        if row:
+            before, bought, sold, _, after = row[:5]
+            total += after - before - bought + abs(sold)
+    return total
+
+
 def bice_funds(lines):
     """BICE Inversiones: what it is worth, what it was worth a month ago, and what went in, out and was gained."""
     days = next((d for l in lines if re.search(r'periodo', clean(l)) and len(d := find_days(l)) >= 2), None)
@@ -103,6 +114,8 @@ def bice_funds(lines):
             return next((v for l in lines if (v := _amount(l, label)) is not None), None)
         s.opening, s.closing = first(r'valor inicial al [\d/-]+\s*(?:\(\w\))?'), first(r'valor final al [\d/-]+\s*(?:\(\w\))?')
         s.added, gained = first(r'^\s*abonos/\w+\s*(?:\(\w\))?'), first(r'^\s*ganancia/\w+\s*(?:\(\w\))?')
+        if gained is not None:
+            gained += _deposit_interest(lines)
     if None in (s.opening, s.closing, s.added, gained):
         return None
     s.adds_up = abs(s.opening + s.added + gained - s.closing) <= 5  # each figure is rounded
