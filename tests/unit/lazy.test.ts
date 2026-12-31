@@ -65,4 +65,18 @@ describe('lazyVisual', () => {
     await flush();
     expect(el.dataset.motionState).toBe('done');
   });
+  it('a module that throws half-way leaves no inline styles behind', async () => {
+    const el = document.createElement('div');
+    lazyVisual(async () => ({
+      default: (target) => {
+        target.style.opacity = '0';
+        target.style.transform = 'scale(0)';
+        throw new Error('set-up failed');
+      },
+    }))(el, ctx);
+    near();
+    await flush();
+    expect(el.getAttribute('style')).toBeFalsy();
+    expect(el.dataset.motionState).toBe('done');
+  });
 });

@@ -1,3 +1,4 @@
+import { revealFinal } from './registry';
 import type { Cleanup, MotionModule } from './types';
 
 /**
@@ -12,8 +13,9 @@ export function lazyVisual(load: () => Promise<{ default: MotionModule }>): Moti
       try {
         const mod = await load();
         if (!stopped) cleanup = mod.default(el, ctx);
-      } catch {
-        el.dataset.motionState = 'done';
+      } catch (error) {
+        if (import.meta.env.DEV) console.error(`[motion:${el.dataset.motion}]`, error);
+        revealFinal(el);
       }
     };
     const io = new IntersectionObserver(
