@@ -61,7 +61,7 @@ const { timeline } = content;
     transform-origin: top;
     transform: scaleY(1);
   }
-  :global(html.js-motion) .line [data-line-fill] {
+  :global(html.js-motion) .timeline:not([data-motion-state='done']) .line [data-line-fill] {
     transform: scaleY(0);
   }
   .entry {
