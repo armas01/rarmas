@@ -508,10 +508,14 @@ test.describe('owner checklist', () => {
 
   test('a failed status change names the entry and project', async ({ page }) => {
     const db = await database(page);
-    db.gate = async () => 500;
+    // Held until the tick is seen: the site undoes it as soon as the write fails.
+    const { held, release } = hold();
+    db.gate = () => held;
     await ready(page);
     await radio(page, 'ci-cd', 'Done').check();
+    release(500);
     await expect(say(page)).toHaveText('Not saved: CI/CD (rarmas.cl). The change was undone.');
+    await expect(radio(page, 'ci-cd', 'To do')).toBeChecked();
   });
 
   test('switching project keeps focus on the picker while it loads', async ({ page }) => {
@@ -798,9 +802,11 @@ test.describe('owner checklist', () => {
 
   test('reverts the mark and says so when saving fails', async ({ page }) => {
     const db = await database(page);
-    db.gate = async () => 500;
+    const { held, release } = hold();
+    db.gate = () => held;
     await ready(page);
     await radio(page, 'ci-cd', 'Done').check();
+    release(500);
     await expect(say(page)).toContainText('Not saved');
     await expect(radio(page, 'ci-cd', 'To do')).toBeChecked();
     await expect(done(page)).toHaveText('1 of 65 done');
