@@ -1,13 +1,345 @@
 ---
 import ChapterFrame from './ChapterFrame.astro';
+import { ROAD, REST_T, sampleRoad, roadEdges, bikePose, bikeFrame } from '../../motion/visuals/road';
 import type { Content } from '../../content/schema';
 
 interface Props {
   chapter: Content['beyond']['chapters'][number];
 }
 const { chapter } = Astro.props;
+
+const path = sampleRoad(ROAD);
+const { left, right } = roadEdges(path);
+const line = (points: [number, number][]) =>
+  'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
+const surface = `${line(left)} L${line([...right].reverse()).slice(1)} Z`;
+const centre =
+  `M${ROAD.start.join(' ')}` + ROAD.curves.map((c) => ` C${c.map((p) => p.join(' ')).join(' ')}`).join('');
+
+// Guard rails on the outside of the two hairpins and along the drop of the first leg.
+const rail = (points: [number, number][], from: number, to: number) => {
+  const run = points.slice(Math.round(from * 260), Math.round(to * 260) + 1);
+  const height = (y: number) => 6 + Math.max(0, y - 100) / 34;
+  const posts = run
+    .filter((_, i) => i % 5 === 0)
+    .map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}v${(-height(y)).toFixed(1)}`)
+    .join('');
+  return posts + line(run.map(([x, y]) => [x, y - height(y)]));
+};
+const rails = [rail(right, 0.25, 0.4), rail(left, 0.57, 0.69), rail(right, 0.05, 0.17)];
+
+const frame = bikeFrame(bikePose(path, REST_T));
+const spokes = Array.from({ length: 12 }, (_, i) => i * 30);
+const WHEELS = [
+  { x: -66, y: -34, r: 34 },
+  { x: 66, y: -38, r: 38 },
+];
 ---
 
 <ChapterFrame chapter={chapter} hue={24}>
-  <div slot="visual" class="visual" data-motion="road"></div>
+  <div slot="visual" class="visual" data-motion="road">
+    <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="road-sun">
+          <stop offset="0" style="stop-color:hsl(24 95% 72%)" stop-opacity="0.7" />
+          <stop offset="1" style="stop-color:hsl(24 90% 55%)" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="road-slope" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color:hsl(18 22% 17%)" />
+          <stop offset="1" style="stop-color:hsl(20 18% 8%)" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="478" cy="104" r="190" fill="url(#road-sun)" />
+      <path
+        class="far"
+        d="M-40 160 L60 72 L100 96 L170 32 L232 102 L282 84 L352 132 L420 96 L468 112 L540 58 L592 94 L660 28 L736 104 L780 84 L840 130 V300 H-40 Z"
+      />
+      <path
+        class="snow"
+        d="M140 62 L156 58 L166 72 L176 58 L188 68 L199 66 M632 56 L648 52 L658 68 L670 52 L680 64 L692 61 M516 79 L530 76 L538 88 L548 74 L562 77"
+      />
+      <path class="bird" d="M286 62 q18 -4 30 4 q12 -8 30 -4 l-8 1 l-6 3 M316 66 q-10 -10 -34 -6" />
+
+      <path
+        class="slope"
+        d="M-40 214 C60 190 130 150 220 152 C320 154 380 130 440 108 C470 96 500 96 530 110 C600 138 700 130 840 178 V640 H-40 Z"
+      />
+      <path
+        class="rock"
+        d="M60 214 l26 16 l10 26 M150 186 l-14 30 l8 22 M262 190 l30 14 l14 30 M352 176 l-10 24 M420 208 l34 10 M690 190 l-20 30 l6 26 M744 250 l-22 16 M700 300 l30 18 l8 28 M300 318 l34 12 l8 22 M420 334 l-20 18 M520 320 l26 26 M160 420 l30 16 l6 26 M250 452 l-24 22 M390 444 l36 18 M520 438 l-14 24 l10 18 M60 436 l24 26 M760 530 l-26 24 l4 30 M600 556 l34 20 M330 584 l-30 14"
+      />
+
+      <path class="surface" d={surface} />
+      <path class="ghost" d={line(left)} />
+      <path class="ghost" d={line(right)} />
+      <path class="dashes" d={centre} />
+      <path class="edge" data-edge pathLength="1" d={line(left)} />
+      <path class="edge" data-edge pathLength="1" d={line(right)} />
+      <path class="trail" data-trail pathLength="1" style={`stroke-dashoffset:${1 - REST_T}`} d={centre} />
+      {rails.map((d) => (
+        <path class="rail" d={d} />
+      ))}
+
+      {/* Quisco cacti of the Andean slopes, and a kilometre post */}
+      <g class="cactus">
+        <path d="M112 500 V448 q0 -9 7 -9 t7 9 V500 M112 478 H104 q-8 0 -8 -10 V460 q0 -6 5 -6 t5 6 V466 H112 M126 470 H132 q8 0 8 -10 V450 q0 -6 -5 -6 t-5 6 V458 H126" />
+        <path d="M646 344 V314 q0 -6 5 -6 t5 6 V344 M646 330 q-12 0 -12 -12 V312 M656 326 q10 0 10 -10 V308" />
+        <path d="M350 232 V212 q0 -4 3.5 -4 t3.5 4 V232 M350 222 q-8 0 -8 -8 M357 219 q7 0 7 -8" />
+        <path d="M84 506 q28 -16 56 0 M630 346 q20 -10 44 0" />
+      </g>
+      <g class="post">
+        <path d="M350 478 V448" />
+        <rect x="328" y="426" width="44" height="23" rx="3" />
+        <text x="350" y="442">
+          KM 38
+        </text>
+      </g>
+
+      <g class="bike" data-bike transform={frame.transform}>
+        <g class="bike-size">
+          <ellipse class="shadow" cx="0" cy="1" rx="104" ry="7" />
+          {WHEELS.map(({ x, y, r }) => (
+            <g transform={`translate(${x} ${y})`}>
+              <circle class="tyre" r={r - 3} />
+              <circle class="ink" r={r} />
+              <circle class="tread" r={r - 1} />
+              <g class="spokes" data-spin>
+                {spokes.map((a) => (
+                  <path d={`M0 -5 L${r / 4} ${-(r - 9)}`} transform={`rotate(${a})`} />
+                ))}
+              </g>
+              <circle class="ink" r={r - 8} />
+              {r > 36 && <circle class="ink" r="14" />}
+              <circle class="part" r="5" />
+            </g>
+          ))}
+
+          {/* swingarm, exhaust, engine and skid plate */}
+          <path class="part" d="M-68 -38 L-12 -56 L-8 -43 L-64 -28 Z" />
+          <path class="ink" d="M26 -36 C8 -30 -18 -36 -36 -46" />
+          <path class="part" d="M-36 -54 L-92 -71 q-12 -1 -9 9 L-42 -40 Z" />
+          <path class="part" d="M-16 -72 L26 -76 L36 -52 L26 -28 L-8 -28 L-20 -48 Z" />
+          <rect class="part" x="6" y="-58" width="36" height="18" rx="7" />
+          <path class="ink" d="M16 -57 v16 M24 -57 v16 M32 -57 v16 M-4 -48 a9 9 0 1 0 .1 0" />
+          <path class="ink" d="M-14 -24 L30 -23 L44 -42 M-8 -34 H10" />
+
+          {/* long-travel fork */}
+          <path class="ink" d="M62 -36 L33 -108 M71 -40 L42 -110 M58 -56 L68 -60" />
+
+          {/* panniers over the rear wheel, roll bag on the rack */}
+          <path class="ink" d="M-58 -96 L-98 -102 L-100 -92 M-14 -80 L-58 -92 L-30 -56 Z" />
+          <rect class="part" x="-104" y="-124" width="40" height="20" rx="9" />
+          <path class="ink" d="M-94 -124 v20 M-75 -124 v20" />
+
+          {/* fuel tank, seat, high front fender, beak, screen */}
+          <path class="paint" d="M38 -106 C26 -122 0 -120 -12 -98 L-14 -82 L2 -68 L30 -72 L46 -94 Z" />
+          <path class="ink" d="M-10 -84 L22 -92 L44 -96 M6 -70 L20 -90" />
+          <path class="part" d="M-8 -96 C-24 -90 -40 -92 -58 -98 L-62 -90 C-44 -80 -24 -80 -8 -85 Z" />
+          <path class="paint" d="M40 -82 C58 -94 90 -88 106 -66 C86 -78 62 -80 46 -72 Z" />
+          <path class="paint" d="M34 -116 C54 -114 68 -104 94 -90 L60 -91 L44 -88 L36 -98 Z" />
+          <path class="screen" d="M42 -114 C46 -128 44 -144 36 -154 C54 -148 62 -130 60 -110 Z" />
+          <path class="lamp" d="M50 -108 L64 -101 L52 -98 Z" />
+
+          <g data-rider transform={frame.rider}>
+            <path
+              class="rider"
+              d="M-42 -100 C-22 -110 6 -108 18 -98 C22 -90 18 -82 14 -76 L5 -48 L19 -40 V-33 H-9 L-8 -48 L-2 -77 C-12 -83 -32 -82 -42 -90 Z"
+            />
+            <path class="ink" d="M-2 -77 L14 -76 M-8 -48 L5 -48" />
+            <path
+              class="rider"
+              d="M-45 -97 C-46 -120 -32 -143 -12 -150 C2 -153 12 -143 8 -132 C2 -118 -12 -112 -18 -97 Z"
+            />
+            <path
+              class="rider"
+              d="M-12 -143 C2 -142 9 -130 15 -122 L28 -126 L31 -116 L11 -110 C2 -114 -8 -126 -18 -134 Z"
+            />
+            <path
+              class="helmet"
+              d="M-13 -164 C-13 -182 8 -189 20 -177 L36 -171 L22 -167 C28 -160 26 -150 17 -147 C4 -142 -11 -148 -13 -164 Z"
+            />
+            <path class="visor" d="M5 -172 C14 -174 21 -169 23 -162 L8 -159 Z" />
+          </g>
+
+          {/* handlebar, hand guard, mirror */}
+          <path class="ink" d="M39 -110 L27 -121 M34 -118 L30 -142" />
+          <path class="paint" d="M24 -130 C36 -133 45 -122 38 -112 L30 -116 Z" />
+          <ellipse class="part" cx="28" cy="-145" rx="7" ry="4.5" />
+
+          <rect class="box" x="-108" y="-92" width="58" height="46" rx="5" />
+          <path class="ink" d="M-108 -80 H-50 M-96 -84 v8 M-62 -84 v8" />
+          <path class="badge" d="M-96 -56 L-85 -72 L-79 -64 L-74 -70 L-63 -56 Z" />
+        </g>
+      </g>
+    </svg>
+  </div>
 </ChapterFrame>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  /* Scenery keeps one screen weight; drawn-on lines use view units so their dashes stay true. */
+  .far,
+  .snow,
+  .bird,
+  .slope,
+  .rock,
+  .rail,
+  .cactus path,
+  .post :is(path, rect),
+  .bike :is(path, circle, rect, ellipse):not(.tread) {
+    stroke-width: 1.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .far {
+    fill: hsl(16 22% 24%);
+    stroke: hsl(24 55% 76% / 0.6);
+  }
+  .snow,
+  .bird {
+    fill: none;
+    stroke: hsl(24 50% 90% / 0.75);
+  }
+  .slope {
+    fill: url(#road-slope);
+    stroke: hsl(24 60% 74% / 0.75);
+  }
+  .rock {
+    fill: none;
+    stroke: hsl(24 40% 74% / 0.28);
+  }
+  .surface {
+    fill: #121011;
+  }
+  .ghost,
+  .edge,
+  .dashes,
+  .trail {
+    fill: none;
+    stroke-width: 2.4;
+  }
+  .ghost {
+    stroke: hsl(24 30% 80% / 0.2);
+  }
+  .dashes {
+    stroke: hsl(24 30% 85% / 0.3);
+    stroke-dasharray: 9 15;
+  }
+  .edge {
+    stroke: hsl(24 40% 90% / 0.85);
+    stroke-dasharray: 1;
+  }
+  .trail {
+    stroke: hsl(24 92% 62%);
+    stroke-width: 4;
+    stroke-dasharray: 1;
+  }
+  .rail {
+    fill: none;
+    stroke: hsl(24 30% 82% / 0.6);
+  }
+  .cactus path {
+    fill: #15110f;
+    stroke: hsl(24 45% 76% / 0.75);
+  }
+  .post path,
+  .post rect {
+    fill: hsl(24 45% 16%);
+    stroke: hsl(24 70% 74%);
+  }
+  .post text {
+    fill: hsl(24 70% 88%);
+    font-size: 11px;
+    font-weight: 800;
+    text-anchor: middle;
+  }
+
+  .bike {
+    color: hsl(30 40% 93%);
+  }
+  .shadow {
+    fill: rgb(0 0 0 / 0.5);
+  }
+  .bike .ink {
+    fill: none;
+    stroke: currentColor;
+  }
+  .tyre {
+    fill: rgb(8 7 8 / 0.55);
+    stroke: none;
+  }
+  .tread {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    stroke-dasharray: 3 6;
+    stroke-linecap: butt;
+    opacity: 0.55;
+  }
+  .spokes path {
+    stroke: currentColor;
+    opacity: 0.55;
+  }
+  .part,
+  .box,
+  .rider {
+    fill: #1a1618;
+    stroke: currentColor;
+  }
+  .box {
+    fill: #2a2524;
+  }
+  .paint {
+    fill: hsl(24 82% 44%);
+    stroke: currentColor;
+  }
+  .helmet {
+    fill: #2a2524;
+    stroke: currentColor;
+  }
+  .screen {
+    fill: hsl(24 80% 80% / 0.22);
+    stroke: currentColor;
+  }
+  .lamp,
+  .visor {
+    fill: hsl(36 100% 74%);
+    stroke: none;
+  }
+  .badge {
+    fill: none;
+    stroke: hsl(24 90% 66%);
+  }
+
+  /* Phones: a larger bike and bolder road, so both still read. */
+  @media (max-width: 599px) {
+    .bike-size {
+      transform: scale(1.08);
+    }
+    .far,
+    .snow,
+    .bird,
+    .slope,
+    .rock,
+    .rail,
+    .cactus path,
+    .post :is(path, rect),
+    .bike :is(path, circle, rect, ellipse):not(.tread) {
+      stroke-width: 1.15;
+    }
+    .ghost,
+    .edge,
+    .dashes {
+      stroke-width: 3.2;
+    }
+    .trail {
+      stroke-width: 6;
+    }
+  }
+</style>

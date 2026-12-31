@@ -26,6 +26,7 @@ const nightSky: MotionModule = (el, ctx) => {
   let stars: Star[] = [];
   let width = 0;
   let height = 0;
+  let ratio = 1;
   let frame = 0;
   let last = 0;
   let time = 0;
@@ -82,7 +83,11 @@ const nightSky: MotionModule = (el, ctx) => {
     g.globalAlpha = 1;
   };
 
+  const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+
   const tick = (now: number) => {
+    // Zoom or another screen can change the pixel ratio and leave the size alone
+    if (pixelRatio() !== ratio) resize();
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     last = now;
     time += dt;
@@ -132,7 +137,7 @@ const nightSky: MotionModule = (el, ctx) => {
     const reseed = w !== width || Math.abs(h - height) > 140;
     width = w;
     height = h;
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    ratio = pixelRatio();
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
