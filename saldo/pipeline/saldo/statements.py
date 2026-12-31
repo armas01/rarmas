@@ -101,6 +101,8 @@ def bice_funds(lines):
     if not days:
         return None
     s = Statement('bice', 'investment', '', days[1], days[0], product='BICE Inversiones')
+    rate = next((r for l in lines if (r := re.search(r'tipo de cambio cierre\D*(\d{1,2}\.?\d{3}|\d{3})(?:,(\d))?', clean(l)))), None)
+    s.fx = int(rate[1].replace('.', '')) * 10 + int(rate[2] or 0) if rate else None
     for i, line in enumerate(lines[:-1]):
         if re.search(r'^\s*patrimonio\b.*patrimonio al.*\babonos de\b.*\brentado en\b', clean(line)):
             printed = [v for _, _, v in numbers(lines[i + 1])]

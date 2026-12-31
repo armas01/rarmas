@@ -2,7 +2,7 @@
 from collections import defaultdict
 from .text import clean
 
-RECEIPT_DAYS, TRANSFER_DAYS = 3, 1
+RECEIPT_DAYS, TRANSFER_DAYS, OWN_DAYS = 3, 1, 3
 SPENDING = ('purchase', 'fee', 'interest')
 
 
@@ -62,7 +62,7 @@ class Accounts:
 
 def shape(m, account):
     return {'key': m.key, 'keys': [m.key], 'account': account, 'bank': m.bank, 'day': m.day, 'kind': m.kind, 'amount': m.amount, 'currency': m.currency,
-            'shop': m.shop, 'source': m.source, 'via': [m.via], 'total': m.total or abs(m.amount), 'own': False, 'other': m.other}
+            'shop': m.shop, 'source': m.source, 'via': [m.via], 'total': m.total or abs(m.amount), 'own': False, 'other': m.other, 'ref': ''}
 
 
 def absorb(kept, other):
@@ -171,7 +171,7 @@ def mark_own(items):
             continue
         near = sorted((abs(p['day'] - m['day']), p['key']) for p in items
                       if p['amount'] == -m['amount'] and p['kind'] in movable and p['account'] not in ('', m['account'])
-                      and p['currency'] == m['currency'] and p['key'] not in taken and abs(p['day'] - m['day']) <= TRANSFER_DAYS)
+                      and p['currency'] == m['currency'] and p['key'] not in taken and abs(p['day'] - m['day']) <= OWN_DAYS)
         if not near:
             continue
         best = [k for d, k in near if d == near[0][0]]

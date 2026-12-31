@@ -98,6 +98,10 @@ When reading improves, raise `VERSION` in `run.py`: the next update then starts 
 
 Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.
 
+**What you spent and saved.** `saldo/app/report.js` works out pay, own spend, savings and coverage from the pipeline's book and your decisions (`state.money`). It is plain JavaScript, so a correction shows at once. Its first test is the worked example of the finance guide. Categories come from words in the shop's name (`categories.js`); without evidence a purchase stays Unclear.
+
+**PDFs added by hand** (payslips, statements that are not emailed) are kept with `byHand` and read again when the reader improves.
+
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 
 To go back to an earlier version, revert the commit. An older Saldo opens the same vault and ignores what it does not know.

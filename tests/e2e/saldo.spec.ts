@@ -433,5 +433,139 @@ test('you type what Fintual is worth, and later deposits are added', async ({ pa
   await expect(tile(page, 'fintual:investment:')).toContainText('$1.250.000');
   await expect(tile(page, 'fintual:investment:')).toContainText('Your entry, 28 Dec');
   await page.click('nav a[href="#home"]');
-  await expect(page.locator('main')).toContainText('$6.650.000');
+  // 6.720.000 in accounts and investments, less the 355.000 owed on cards.
+  await expect(page.locator('.worth')).toHaveText('$6.365.000');
+  await page.click('nav a[href="#upcoming"]');
+  await expect(page.locator('.assets')).toContainText('Assets$6.720.000Card debt$355.000');
 });
+
+const pdf = (name: string) => ({
+  name: `${name}.pdf`,
+  mimeType: 'application/pdf',
+  buffer: Buffer.from(box.files[name], 'base64url'),
+});
+const month = (page: Page, name: string) => page.locator('.sums tbody tr', { hasText: name });
+const fits = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+test('a payslip gives the savings rate, and what you correct changes every figure', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#home"]');
+  await expect(page.getByText('Which of these deposits is your pay?')).toBeVisible();
+  await expect(month(page, 'Nov 2026')).toContainText('$1.659.456');
+
+  await page.click('nav a[href="#accounts"]');
+  await page.click('#addPdf');
+  await page.setInputFiles('#pdfs', pdf('payslip'));
+  await expect(page.locator('.added')).toContainText('Payslip for 2026-11. Added.');
+  await page.setInputFiles('#pdfs', pdf('payslip'));
+  await expect(page.locator('.added li').nth(1)).toContainText('Already added.');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // Net pay 1.250.000, plus 250.000 of ESPP, less 240.000 of wellbeing.
+  await page.click('nav a[href="#home"]');
+  await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
+  await expect(month(page, 'Nov 2026')).toContainText('$265.000');
+  await expect(page.getByText('Which of these deposits is your pay?')).toHaveCount(0);
+
+  await page.click('nav a[href="#spending"]');
+  await page.locator('.purchase', { hasText: '23 Nov 2026' }).first().click();
+  await page.getByRole('button', { name: 'This was not spending' }).click();
+  await expect(page.locator('.purchase', { hasText: 'HOTEL LEJANO' })).toHaveCount(1);
+  await page.click('nav a[href="#home"]');
+  await expect(month(page, 'Nov 2026')).toContainText('$116.331');
+  await expect(month(page, 'Nov 2026')).toContainText('90,8%');
+
+  // It survives a new update, and can be taken back.
+  await page.click('nav a[href="#accounts"]');
+  await page.click('#update');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#home"]');
+  await expect(month(page, 'Nov 2026')).toContainText('$116.331');
+  await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
+  await page.click('nav a[href="#spending"]');
+  await page.getByRole('button', { name: 'Sent to people' }).click();
+  await page.getByText('Not counted, because you said so: 1').click();
+  await page.getByRole('button', { name: 'Count it again' }).click();
+  await page.getByRole('button', { name: 'Top spends' }).click();
+  await expect(page.locator('.purchase', { hasText: 'HOTEL LEJANO' })).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('a shop gets its category once, and money paid back is taken out', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#spending"]');
+  await page.locator('.purchase', { hasText: 'TIENDA EXTERIOR' }).first().click();
+  await page.getByLabel('What was it?').selectOption('Shopping');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.purchase', { hasText: 'TIENDA EXTERIOR' }).last()).toContainText('Shopping');
+  await page.locator('.purchase', { hasText: 'MUEBLERIA NORTE' }).click();
+  const back = page.getByLabel('How much was paid back to you?');
+  await back.fill('500.000');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('dialog.sheet')).toContainText('cannot be more than the purchase: $120.000');
+  await back.fill('$ 100.000');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.purchase', { hasText: 'MUEBLERIA NORTE' })).toContainText('$20.000');
+  await page.getByRole('button', { name: 'Categories' }).click();
+  await expect(page.locator('.sums tfoot')).toContainText('$100.000');
+  await expect(page.locator('.sums tfoot')).toContainText('$3.342.112');
+});
+
+test('a statement added by hand asks for its bank and fills its month', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  const row = page.locator('.coverage tbody tr', { hasText: '7070' });
+  await expect(row.locator('.is-found')).toHaveCount(0);
+  await page.click('#addPdf');
+  await page.setInputFiles('#pdfs', pdf('nameless'));
+  await page.locator('.added').getByRole('button', { name: 'BICE' }).click();
+  await expect(page.locator('.added')).toContainText('BICE credit card');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(row.locator('.is-found')).toHaveCount(1);
+});
+
+for (const [name, width, dark] of [
+  ['phone', 375, false],
+  ['dark phone', 375, true],
+  ['desktop', 1280, false],
+] as const)
+  test(`the new pages are accessible and fit: ${name}`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await fakeGmail(context);
+    await open(page);
+    await fullRun(page);
+    await page.getByRole('button', { name: 'See my accounts' }).click();
+    if (dark) await page.click('#theme');
+    const check = async () => {
+      await page.waitForTimeout(400);
+      await fits(page);
+      expect(
+        (await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html]),
+      ).toEqual([]);
+    };
+    await check();
+    await page.click('nav a[href="#home"]');
+    await check();
+    await page.click('nav a[href="#spending"]');
+    for (const tab of ['Top spends', 'By month', 'Categories', 'Sent to people']) {
+      await page.getByRole('button', { name: tab }).click();
+      await check();
+    }
+    await page.getByRole('button', { name: 'Top spends' }).click();
+    await page.locator('.purchase').first().click();
+    await check();
+  });

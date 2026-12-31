@@ -179,7 +179,31 @@ CHILE_CARD = '\n'.join([
     '=== page 3',
     at((-60, 'ESTADO DE CUENTA INTERNACIONAL DE TARJETA DE CREDITO')),
     at((-2, 'CUPO TOTAL'), (-40, 'US$'), (60, '1.000,00   US$'), (80, '-10,00   US$'), (105, '1.000,00')),
-    at((-20, '01/12/2026  TIENDA EXTERIOR'), (-80, 'US$'), (100, '12,00')),
+    at((-2, 'SALDO ANTERIOR FACTURADO'), (-40, 'US$'), (60, '20,00'), (-80, 'PERIODO FACTURADO DESDE'), (-120, '24/11/2026')),
+    at((-2, 'ABONO REALIZADO'), (-40, 'US$'), (60, '-20,00'), (-80, 'PERIODO FACTURADO HASTA'), (-120, '23/12/2026')),
+    at((-2, 'DEUDA TOTAL'), (-40, 'US$'), (60, '1.262,50'), (-80, 'PAGAR HASTA'), (-120, '08/01/2027')),
+    at((-2, 'NÚMERO REFERENCIA'), (-30, 'FECHA'), (-45, 'DESCRIPCIÓN OPERACIÓN O COBRO'), (-90, 'CIUDAD'), (-105, 'PAIS'), (-115, 'MONTO'), (-130, 'MONTO US$')),
+    at((-40, 'TOTAL DE PAGOS'), (-105, 'US$'), (135, '-20,00')),
+    at((-2, '123456789012'), (-30, '30/11/2026'), (-45, 'PAGO DOLARES'), (-90, 'SANTIAGO'), (-105, 'CL'), (122, '-20,00'), (137, '-20,00')),
+    at((-40, 'TOTAL DE COMPRAS'), (-105, 'US$'), (135, '1.262,50')),
+    at((-2, '123456789013'), (-30, '01/12/2026'), (-45, 'TIENDA EXTERIOR'), (-90, 'NEW YORK'), (-105, 'US'), (122, '12,50'), (137, '12,50')),
+    at((-2, '123456789014'), (-30, '02/12/2026'), (-45, 'HOTEL LEJANO'), (-90, 'PARIS'), (-105, 'FR'), (122, '1.100,00'), (137, '1.250,00')),
+    at((-40, 'COMISIONES, OTROS CARGOS Y ABONOS A LA CUENTA'), (-105, 'US$'), (135, '0,00')),
+    at((-2, 'Pagar Hasta'), (-40, 'Monto Facturado')),
+    at((-2, '08/01/2027'), (-40, 'US$'), (60, '1.262,50')),
+])
+PAYSLIP = '\n'.join([
+    at((-0, 'Liquidación de Sueldo')),
+    at((-0, 'Empleador: Empresa Inventada SpA (76.123.456-0)'), (-90, 'Mes: Noviembre 2026')),
+    at((-0, 'Sr(a): Soto, Ana'), (-90, 'RUT: 12.345.678-5')),
+    at((-0, 'Inicio Contrato: 10 septiembre 2024'), (-90, 'Sueldo Base: $ 2.000.000')),
+    at((-0, 'HABERES IMPONIBLES'), (70, '$ 2.500.000'), (-90, 'DESCUENTOS LEGALES'), (150, '$ 500.000')),
+    at((-0, 'Sueldo Base'), (70, '$ 2.000.000'), (-90, 'Cotiz. Previ. Obligatoria'), (150, '$ 300.000')),
+    at((-0, 'Gratificación'), (70, '$ 200.000'), (-90, 'Impuesto Único'), (150, '$ 200.000')),
+    at((-0, 'Wellbeing Gimnasio'), (70, '$ 300.000'), (-90, 'OTROS DESCUENTOS'), (150, '$ 250.000')),
+    at((-0, 'HABERES NO IMPONIBLES'), (70, '$ 50.000'), (-90, 'Espp B'), (150, '$ 250.000')),
+    at((-0, 'TOTAL HABERES'), (70, '$ 2.550.000'), (-90, 'TOTAL DESCUENTOS'), (150, '$ 750.000')),
+    at((-0, 'LÍQUIDO A RECIBIR:'), (70, '$ 1.800.000')),
 ])
 
 CMR_CARD = '\n'.join([

@@ -17,6 +17,10 @@ DOMAINS = {
 LEFT_OUT = ('copec', 'prex', 'mercado')
 
 
+# Said on the page itself, in a PDF that did not come by email.
+WORDS = {'santander': r'\bsantander\b', 'chile': r'banco de chile|bancochile', 'bice': r'\bbice\b', 'tenpo': r'\btenpo\b', 'falabella': r'\bcmr\b|banco falabella'}
+
+
 def for_domain(domain):
     for known, bank in DOMAINS.items():
         if domain == known or domain.endswith('.' + known):

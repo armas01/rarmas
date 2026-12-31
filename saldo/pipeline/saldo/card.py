@@ -2,7 +2,7 @@
 import re
 from .model import Movement, Statement
 from .table import kind_of
-from .text import clean, find_days, pesos, tidy, to_day
+from .text import cents, clean, find_days, pesos, tidy, to_day
 
 MONEY = r'-?\d{1,3}(?:\.\d{3})+|-?\d+'
 SLACK = 1000
@@ -64,10 +64,35 @@ def _rows(lines, bank, last4, end):
     return rows
 
 
+DOLLARS = r'-?\s?(?:\d{1,3}(?:\.\d{3})+|\d+),\d\d(?!\d)'
+
+
+def _abroad(lines, bank, last4, end):
+    """The page in dollars: its movements, in cents, and whether they add up to the totals it prints."""
+    rows, printed = [], 0
+    for line in lines:
+        low = clean(line)
+        if re.search(r'comprobante de pago|pagar hasta\s+monto facturado', low):
+            break  # the payment slip repeats the total
+        values = [cents(v.replace(' ', '')) for v in re.findall(DOLLARS, line)]
+        if values and re.match(r'\s*(?:\d\.\s*)?(?:total de |comisiones, )', low):
+            printed += values[-1]
+            continue
+        m = re.match(r'^(?:[\dSI/\s]{0,80}\s)?(\d\d)/(\d\d)/(\d{4}|\d\d)\s+(\S.*)$', line)
+        cells = re.split(r'\s{2,}', m[4], maxsplit=1) if m else []
+        day = to_day(m[3], m[2], m[1]) if m else None
+        if day is None or len(cells) < 2 or not values or not re.search(r'[A-Za-z]', re.sub(r'US\$?', '', cells[0])):
+            continue
+        amount = -values[-1]
+        rows.append(Movement(key='', bank=bank, type='card', last4=last4, day=min(day, end), kind=_kind(cells[0], amount), amount=amount,
+                             currency='USD', shop=tidy(cells[0]), source='statement', total=abs(amount)))
+    return rows, -sum(r.amount for r in rows) == printed
+
+
 def read_card(lines, m):
     # Purchases abroad are in dollars, on their own pages.
     abroad = next((i for i, line in enumerate(lines) if re.search(r'estado de cuenta internacional', clean(line))), len(lines))
-    lines = lines[:abroad]
+    lines, foreign = lines[:abroad], lines[abroad:]
     endings, product = _endings(lines)
     limit = used = free = start = end = due = billed = previous = None
     for line in lines:
@@ -101,5 +126,6 @@ def read_card(lines, m):
         without_payments = -sum(r.amount for r in rows if r.kind != 'payment')
         if billed in (charged, without_payments, (previous or 0) + charged):
             adds_up = True
+    in_dollars, right = _abroad(foreign, m.bank, endings[0], end) if foreign else ([], None)
     return Statement(bank=m.bank, type='card', last4=endings[0], also=endings[1:], product=product, start=start, end=end, due=due,
-                     limit=limit, used=used, billed=billed, rows=rows, adds_up=adds_up)
+                     limit=limit, used=used, billed=billed, rows=rows + in_dollars, adds_up=adds_up, abroad=right)

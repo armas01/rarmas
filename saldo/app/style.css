@@ -1290,3 +1290,219 @@ nav {
 #door .primary {
   margin-top: 24px;
 }
+
+/* Overview and Spending */
+.spend article {
+  margin-bottom: 24px;
+}
+.spend .pill {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 24px;
+  background: #ffffff1f;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+}
+.spend .worth {
+  font-size: 32px;
+}
+.total {
+  font-weight: 700;
+  border-top: 2px solid var(--text);
+}
+.sums {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+}
+.sums :is(th, td) {
+  text-align: right;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.sums :is(th, td):first-child {
+  text-align: left;
+  padding-left: 0;
+  white-space: normal;
+}
+.sums thead th {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sums tfoot :is(th, td) {
+  font-weight: 700;
+  border-bottom: 0;
+}
+.amount {
+  display: inline-grid;
+  gap: 4px;
+  width: 136px;
+}
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  width: auto;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--green);
+}
+.topline {
+  margin-bottom: 16px;
+}
+.topline h1,
+.period {
+  margin: 0;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tabs [aria-pressed='true'] {
+  background: var(--text);
+  color: var(--surface);
+  border-color: transparent;
+}
+.purchases,
+.added {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.purchase {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.purchase .about {
+  flex: 1;
+}
+.purchase b {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.rank {
+  width: 24px;
+  color: var(--muted);
+  text-align: right;
+}
+.month summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text);
+  font-size: 16px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 8px 0;
+}
+.check input {
+  width: 24px;
+  min-height: 24px;
+  margin: 0;
+}
+.added li {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.scroll {
+  position: relative;
+  overflow-x: auto;
+  margin: 16px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.coverage table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.coverage :is(th, td) {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.coverage tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  text-align: left;
+  padding-left: 16px;
+}
+.coverage tbody tr {
+  border-top: 1px solid var(--border);
+}
+.coverage :is(.is-found, .is-empty) {
+  color: var(--green);
+}
+.coverage :is(.is-wrong, .is-missing) {
+  color: var(--amber);
+  font-weight: 800;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+@media (max-width: 720px) {
+  .sums thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sums tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sums :is(th, td),
+  .sums :is(th, td):first-child {
+    border: 0;
+    padding: 4px 0;
+    text-align: left;
+  }
+  .sums tbody th:first-child,
+  .sums tfoot th:first-child {
+    grid-column: 1/-1;
+    font-weight: 700;
+  }
+  .sums td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+}

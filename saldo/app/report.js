@@ -1,0 +1,307 @@
+// How much of your own money you really spent, on what, and how much of your pay you kept.
+// Pure functions over the pipeline's book and your decisions. Every table adds up to the total it shows.
+import { bankName, typeName } from './banks.js';
+import { categoryOf, CATEGORIES, plain } from './categories.js';
+
+export const TOP = 25;
+const TOP_OF_MONTH = 5;
+const PAY_DELAY = 10; // days after a month ends in which its pay can still arrive
+const TERMS = [
+  'pay',
+  'espp',
+  'wellbeing',
+  'gross',
+  'refunds',
+  'paidBack',
+  'ownCard',
+  'sent',
+  'fees',
+  'spend',
+  'saved',
+  'invested',
+];
+
+export const monthOf = (day) => new Date(day * 86400000).toISOString().slice(0, 7);
+const dayOf = (month, d = 1) => Date.parse(`${month}-${String(d).padStart(2, '0')}T00:00:00Z`) / 86400000;
+export function nextMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+const isCard = (account) => /:(card|line):/.test(account);
+const decided = (m, answers) => m.keys.map((k) => answers?.[k]).find((v) => v !== undefined);
+
+/** A payer's name without the words banks add around it. */
+export const payerKey = (s) =>
+  plain(s)
+    .replace(/\d+/g, ' ')
+    .replace(
+      /\b(remuneraci?ones|remuneracion|sueldo|abono|deposito|transf\w*|traspaso|pago|por|de|del|desde|a)\b/g,
+      ' ',
+    )
+    .replace(/[^a-z& ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const comesIn = (m) =>
+  m.amount > 0 &&
+  !m.own &&
+  m.currency === 'CLP' &&
+  (m.kind === 'credit' || m.kind === 'transfer') &&
+  !isCard(m.account);
+
+/** Who might be paying you, the likeliest first. Only you can say which one is your pay. */
+export function payCandidates(movements) {
+  const by = new Map();
+  for (const m of movements.filter(comesIn)) {
+    const key = payerKey(m.shop);
+    if (!key) continue;
+    const c = by.get(key) ?? { key, name: '', times: 0, total: 0, hint: false, last: -Infinity };
+    c.times++;
+    c.total += m.amount;
+    c.hint ||= /remunera|sueldo/.test(plain(m.shop));
+    if (m.day > c.last) Object.assign(c, { last: m.day, name: m.shop });
+    by.set(key, c);
+  }
+  return [...by.values()].sort(
+    (a, b) => b.hint - a.hint || (b.times > 1) - (a.times > 1) || b.total - a.total,
+  );
+}
+
+/** The peso value of an amount in cents of a dollar, with the closing rate nearest to that day. */
+function converter(statements) {
+  const rates = statements.filter((s) => s.fx).map((s) => [s.end, s.fx]);
+  return (cents, day) => {
+    if (!rates.length) return null;
+    const [, fx] = rates.reduce((a, b) => (Math.abs(b[0] - day) < Math.abs(a[0] - day) ? b : a));
+    return Math.round((cents * fx) / 1000); // cents, and a rate in tenths of a peso
+  };
+}
+
+/** A purchase in instalments shows up once a month with its original date. It counts once, whole. */
+function wholePurchases(movements) {
+  const groups = new Map();
+  const out = [];
+  for (const m of movements) {
+    if (m.kind !== 'purchase' || m.source !== 'statement' || !m.total || m.total === Math.abs(m.amount)) {
+      out.push(m);
+      continue;
+    }
+    const id = [m.account, m.day, m.total, plain(m.shop)].join('|');
+    const g = groups.get(id) ?? { taken: 0, seen: new Map() };
+    const times = (g.seen.get(m.ref) ?? 0) + 1;
+    g.seen.set(m.ref, times);
+    groups.set(id, g);
+    if (times > g.taken) {
+      g.taken = times;
+      out.push({ ...m, amount: -m.total });
+    }
+  }
+  return out;
+}
+
+const zero = () => Object.fromEntries(TERMS.map((t) => [t, 0]));
+function close(x) {
+  x.ownCard = x.gross - x.refunds - x.paidBack;
+  x.spend = x.ownCard + x.sent + x.fees;
+  x.saved = x.pay - x.spend;
+  x.rate = x.pay > 0 ? x.saved / x.pay : null;
+  return x;
+}
+
+/** `money` holds your decisions: payers, paidBack, notSpending, category, shops, accepted. */
+export function report({ ledger, money = {}, today, from = -Infinity }) {
+  const statements = ledger.facts?.statements ?? [];
+  const payslips = Object.values(ledger.facts?.payslips ?? {});
+  const leftOut = statements.filter(
+    (s) => (s.adds_up === false || s.abroad === false) && !money.accepted?.[s.ref] && s.end >= from,
+  );
+  const refused = new Map(leftOut.map((s) => [s.ref, s]));
+  /** A page in dollars that does not add up takes only its own purchases with it. */
+  const isRefused = (m) => {
+    const s = refused.get(m.ref);
+    return !!s && (s.adds_up === false || m.currency !== 'CLP');
+  };
+  const dismissed = [];
+  const convert = converter(statements);
+  const months = new Map();
+  const at = (month) => months.get(month) ?? months.set(month, { month, ...zero(), rows: [] }).get(month);
+  const sent = [];
+  const categories = new Map(
+    CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
+  );
+  let approximate = false;
+  let unconverted = 0;
+
+  const paidSlips = new Set();
+  const slipFor = (m) =>
+    payslips.find(
+      (p) =>
+        !paidSlips.has(p) &&
+        p.net === m.amount &&
+        m.day >= dayOf(p.month) &&
+        m.day <= dayOf(nextMonth(p.month)) + PAY_DELAY,
+    );
+
+  for (const m of wholePurchases(ledger.movements)) {
+    if (m.day < from || m.day > today || isRefused(m)) continue;
+    const month = at(monthOf(m.day));
+    if (comesIn(m)) {
+      const slip = slipFor(m);
+      const name = payerKey(m.shop);
+      if (slip) paidSlips.add(slip);
+      if (slip || (name && money.payers?.some((p) => name.includes(p))))
+        at(slip?.month ?? month.month).pay += m.amount;
+      continue;
+    }
+    if (m.kind === 'invest' || m.kind === 'divest') {
+      if (!m.account.includes(':investment:')) month.invested -= m.amount;
+      continue;
+    }
+    const purchase =
+      m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
+    const out = decided(m, money.notSpending);
+    if (m.own) continue;
+    if (out) {
+      dismissed.push({
+        key: m.key,
+        keys: m.keys,
+        day: m.day,
+        shop: m.shop,
+        account: m.account,
+        value: m.currency === 'CLP' ? Math.abs(m.amount) : 0,
+      });
+      continue;
+    }
+    let value = Math.abs(m.amount);
+    if (m.currency !== 'CLP' && (purchase || m.kind === 'refund')) {
+      const pesos = convert(value, m.day);
+      if (pesos === null) {
+        unconverted += value;
+        continue;
+      }
+      approximate = true;
+      value = pesos;
+    } else if (m.currency !== 'CLP') continue;
+
+    if (purchase) {
+      const name = categoryOf(m, money);
+      const back = Math.min(value, Math.max(0, decided(m, money.paidBack) ?? 0));
+      month.gross += value;
+      month.paidBack += back;
+      month.rows.push({
+        key: m.key,
+        keys: m.keys,
+        day: m.day,
+        shop: m.shop,
+        account: m.account,
+        source: m.source,
+        category: name,
+        bought: value,
+        paidBack: back,
+        own: value - back,
+        dollars: m.currency === 'CLP' ? 0 : Math.abs(m.amount),
+      });
+      const c = categories.get(name) ?? categories.get('Unclear');
+      c.bought += value;
+      c.paidBack += back;
+    } else if (m.kind === 'refund' && m.amount > 0) {
+      month.refunds += value;
+      categories.get(categoryOf({ ...m, kind: 'purchase' }, money)).refunded += value;
+    } else if (m.kind === 'fee' || m.kind === 'interest') month.fees += value;
+    else if (m.kind === 'transfer' && m.amount < 0 && !m.other) {
+      month.sent += value;
+      sent.push({ key: m.key, keys: m.keys, day: m.day, shop: m.shop, account: m.account, own: value });
+    }
+  }
+
+  // ESPP never reaches the bank, and wellbeing arrives inside the pay without being pay.
+  for (const p of payslips) {
+    const month = months.get(p.month);
+    if (!month?.pay || dayOf(p.month) < from) continue;
+    month.espp += p.espp;
+    month.wellbeing += p.wellbeing;
+    month.pay += p.espp - p.wellbeing;
+    month.invested += p.espp;
+  }
+
+  const byCost = (a, b) => b.own - a.own || b.day - a.day || (a.key < b.key ? -1 : 1);
+  const list = [...months.values()]
+    .filter((x) => TERMS.some((t) => x[t]) || x.rows.length)
+    .sort((a, b) => (a.month < b.month ? 1 : -1));
+  const total = zero();
+  for (const x of list) {
+    close(x);
+    x.rows.sort(byCost);
+    x.top = x.rows.filter((r) => r.own > 0).slice(0, TOP_OF_MONTH);
+    x.others = x.ownCard + x.refunds - x.top.reduce((n, r) => n + r.own, 0);
+    for (const t of TERMS) total[t] += x[t];
+  }
+  close(total);
+  const all = list
+    .flatMap((x) => x.rows)
+    .filter((r) => r.own > 0)
+    .sort(byCost);
+  const rest = { count: Math.max(0, all.length - TOP), own: 0, categories: [] };
+  const left = new Map();
+  for (const r of all.slice(TOP)) {
+    rest.own += r.own;
+    left.set(r.category, (left.get(r.category) ?? 0) + r.own);
+  }
+  rest.categories = [...left].map(([name, own]) => ({ name, own })).sort((a, b) => b.own - a.own);
+  for (const c of categories.values()) c.own = c.bought - c.refunded - c.paidBack;
+
+  return {
+    months: list,
+    total,
+    top: all.slice(0, TOP),
+    rest,
+    categories: [...categories.values()].filter((c) => c.bought || c.refunded).sort((a, b) => b.own - a.own),
+    sent: sent.sort(byCost),
+    leftOut,
+    dismissed,
+    approximate,
+    unconverted,
+  };
+}
+
+/** For each account and month: found, empty (no movements), wrong (does not add up), missing, later (not issued yet) or none. */
+export function coverage({ ledger, today, from }) {
+  const months = [];
+  for (let m = monthOf(from); m <= monthOf(today); m = nextMonth(m)) months.push(m);
+  const moved = ledger.moved ?? {};
+  const byAccount = new Map();
+  for (const s of ledger.facts?.statements ?? []) {
+    const key = [s.bank, s.type, s.last4].join(':');
+    const k = moved[key] ?? key;
+    byAccount.set(k, [...(byAccount.get(k) ?? []), s]);
+  }
+  let missing = 0;
+  const rows = ledger.accounts
+    .filter((a) => a.bank !== 'fintual')
+    .map((a) => {
+      const mine = byAccount.get(a.key) ?? [];
+      const first = Math.min(...mine.map((s) => s.end));
+      const last = Math.max(...mine.map((s) => s.end));
+      const cells = months.map((month) => {
+        const here = mine.filter((s) => monthOf(s.end) === month);
+        if (here.length)
+          return here.some((s) => s.adds_up === false || s.abroad === false)
+            ? 'wrong'
+            : here.some((s) => s.rows.length || s.added)
+              ? 'found'
+              : 'empty';
+        if (!mine.length || month < monthOf(first)) return 'none';
+        // The next one arrives some weeks after the last one closed.
+        if (month > monthOf(last) && today < dayOf(nextMonth(month)) + PAY_DELAY) return 'later';
+        missing++;
+        return 'missing';
+      });
+      return {
+        key: a.key,
+        name: a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`,
+        last4: a.last4,
+        cells,
+      };
+    });
+  return { months, rows, missing };
+}

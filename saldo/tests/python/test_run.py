@@ -58,12 +58,12 @@ class TheRun(unittest.TestCase):
     def test_after_a_run_without_rut_the_next_one_with_it_reads_everything_again(self):
         _, first = go(Run('{}', TODAY, ''), [])
         self.assertIn('after:2026/12/17', Run(json.dumps(first), TODAY, '').query())
-        self.assertIn('after:2026/06/24', Run(json.dumps(first), TODAY, RUT).query())
+        self.assertIn('after:2025/11/23', Run(json.dumps(first), TODAY, RUT).query())
 
     def test_an_answer_does_not_count_as_reading_with_the_rut(self):
         _, first = go(Run('{}', TODAY, ''), [])
         answered = json.loads(Run(json.dumps(first), TODAY, RUT).finish('{"a:card:1": "different"}'))
-        self.assertIn('after:2026/06/24', Run(json.dumps(answered), TODAY, RUT).query())
+        self.assertIn('after:2025/11/23', Run(json.dumps(answered), TODAY, RUT).query())
 
     def test_answers_are_remembered(self):
         _, first = go(Run('{}', TODAY, RUT), [], links='{"a:card:1": "different"}')
@@ -103,6 +103,69 @@ class Files(unittest.TestCase):
     def test_the_rut_is_never_in_the_result(self):
         _, book = go(Run('{}', TODAY, RUT), [statement_mail()], {'c1': CARD_PDF})
         self.assertNotIn('12345678', json.dumps(book))
+
+
+class ByHand(unittest.TestCase):
+    """PDFs you add yourself: a statement your bank does not email, or a payslip."""
+
+    def add(self, run, data, id='ab12', bank=''):
+        run.know(f'{id}:0', bank, TODAY, True)
+        return json.loads(run.file(id, 0, data))
+
+    def test_a_payslip(self):
+        run = Run('{}', TODAY, RUT)
+        self.assertEqual(self.add(run, make_pdf(layouts.PAYSLIP))['type'], 'payslip')
+        self.add(run, make_pdf(layouts.PAYSLIP + '\n '), 'cd34')  # the same one, downloaded twice
+        [slip] = json.loads(run.finish('{}'))['facts']['payslips'].values()
+        self.assertEqual({k: slip[k] for k in ('month', 'net', 'espp', 'wellbeing', 'employer')},
+                         {'month': '2026-11', 'net': 1800000, 'espp': 250000, 'wellbeing': 240000, 'employer': 'Empresa Inventada SpA'})
+
+    def test_a_payslip_without_the_extras(self):
+        run = Run('{}', TODAY, RUT)
+        self.add(run, make_pdf('\n'.join(l for l in layouts.PAYSLIP.replace('Wellbeing Gimnasio', 'Bono').splitlines()).replace('Espp B', 'Prestamo')))
+        [slip] = json.loads(run.finish('{}'))['facts']['payslips'].values()
+        self.assertEqual((slip['espp'], slip['wellbeing']), (0, 0))
+
+    def test_a_statement_finds_its_bank_or_asks(self):
+        run = Run('{}', TODAY, RUT)
+        self.assertEqual(self.add(run, make_pdf(layouts.SANTANDER_CARD + '\nBanco Santander-Chile'))['state'], 'opened')
+        nameless = make_pdf(layouts.SANTANDER_CARD.replace('0000', '7777'))
+        self.assertEqual(self.add(run, nameless, 'cd34')['state'], 'bank')
+        self.assertEqual(self.add(run, nameless, 'cd34', 'bice')['bank'], 'bice')
+        self.assertEqual({a['key'] for a in json.loads(run.finish('{}'))['accounts']}, {'santander:card:0000', 'bice:card:7777'})
+
+    def test_adding_one_does_not_count_as_reading_the_mail(self):
+        run = Run('{}', TODAY, RUT)
+        self.add(run, make_pdf(layouts.PAYSLIP))
+        self.assertIn('after:2025/11/23', Run(run.finish('{}'), TODAY, RUT).query())
+
+    def test_a_file_already_read_is_skipped(self):
+        run = Run('{}', TODAY, RUT)
+        data = make_pdf(layouts.PAYSLIP)
+        self.add(run, data)
+        self.assertEqual(self.add(Run(run.finish('{}'), TODAY, RUT), data)['state'], 'skipped')
+
+    def test_the_same_file_twice_in_one_go(self):
+        run, data = Run('{}', TODAY, RUT), make_pdf(layouts.PAYSLIP)
+        self.assertEqual([self.add(run, data)['state'] for _ in range(2)], ['opened', 'skipped'])
+
+    def test_something_else(self):
+        self.assertEqual(self.add(Run('{}', TODAY, RUT), make_pdf('Una carta de BICE'))['state'], 'unknown')
+
+
+class NewVersion(unittest.TestCase):
+    def before(self):
+        _, first = go(Run('{}', TODAY, RUT), [statement_mail()], {'c1': CARD_PDF})
+        return json.dumps({**first, 'version': VERSION - 1})
+
+    def test_an_answer_before_the_first_update_forgets_nothing(self):
+        book = json.loads(Run(self.before(), TODAY, RUT).finish('{"a:card:1": "different"}'))
+        self.assertEqual((len(book['accounts']), book['version']), (1, VERSION - 1))
+        self.assertIn('after:2025/11/23', Run(json.dumps(book), TODAY, RUT).query())
+
+    def test_the_first_update_starts_over(self):
+        _, book = go(Run(self.before(), TODAY, RUT), [])
+        self.assertEqual((book['accounts'], book['version']), ([], VERSION))
 
 
 class LeftOut(unittest.TestCase):
@@ -183,10 +246,10 @@ class Messages(unittest.TestCase):
 
     def test_what_to_ask_gmail(self):
         q = Run('{}', TODAY, RUT).query()
-        self.assertIn('after:2026/06/24', q)
+        self.assertIn('after:2025/11/23', q)
         for word in ('from:santander.cl', 'from:tenpo.cl', 'subject:cartola', 'subject:pago'):
             self.assertIn(word, q)
         self.assertIn('after:2026/12/17', Run(json.dumps({'version': VERSION, 'read': TODAY}), TODAY, RUT).query())
 
     def test_an_old_format_starts_over(self):
-        self.assertIn('after:2026/06/24', Run(json.dumps({'version': 0, 'read': TODAY}), TODAY, RUT).query())
+        self.assertIn('after:2025/11/23', Run(json.dumps({'version': 0, 'read': TODAY}), TODAY, RUT).query())

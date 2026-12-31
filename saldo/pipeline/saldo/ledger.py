@@ -23,12 +23,12 @@ def _rows(statements, place):
         shared = Counter((r['amount'], r['shop']) for r in rows if r['account'] == account and r['day'] == before)
         for r in s.rows:
             if before is None or r.day < before:
-                rows.append(shape(r, account))
+                rows.append({**shape(r, account), 'ref': s.ref})
             elif r.day == before == s.end:
                 if shared[(r.amount, r.shop)]:
                     shared[(r.amount, r.shop)] -= 1
                 else:
-                    rows.append(shape(r, account))
+                    rows.append({**shape(r, account), 'ref': s.ref})
         first = s.start if s.start is not None else min((r.day for r in s.rows), default=s.end)
         covered[account] = min(first, before) if before is not None else first
     return rows

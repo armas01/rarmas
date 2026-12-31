@@ -21,7 +21,7 @@ const work = {
     run = py.pyimport('saldo.run').Run(previous, today, rut);
   },
   rut: ({ rut }) => void (run.rut = rut),
-  know: ({ ref, bank, day }) => void run.know(ref, bank, day),
+  know: ({ ref, bank, day, byHand }) => void run.know(ref, bank, day, !!byHand),
   query: () => run.query(),
   message: ({ raw }) => JSON.parse(run.message(JSON.stringify(raw))),
   file: ({ id, index, bytes, password }) => JSON.parse(run.file(id, index, bytes, password ?? null)),

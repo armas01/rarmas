@@ -55,4 +55,7 @@ def make():
     extra = [mail('no-reply@tenpo.cl', 'Estado de cuenta-Tarjeta de Crédito', 'tu RUT (sin dígito verificador)', when=D(21, 11), id='e0000001', files=['estado.pdf']),
              mail('no-reply@tenpo.cl', 'Comprobante de compra con tu tarjeta de crédito', 'Monto transacción: $10.000 Comercio: PANADERIA Cuotas: 1 Fecha: 27-12-2026', when=D(27), id='e0000002')]
     files['e0000001'] = base64.urlsafe_b64encode(make_pdf(old, BODY, 'RC4-128')).decode()
+    # Added by hand: a payslip whose net pay is one of the deposits, and a statement that does not name its bank.
+    files['payslip'] = base64.urlsafe_b64encode(make_pdf(L.PAYSLIP.replace('1.800.000', '1.250.000'))).decode()
+    files['nameless'] = base64.urlsafe_b64encode(make_pdf(L.SANTANDER_CARD.replace('0000', '7070'))).decode()
     return json.dumps({'extra': extra, 'rut': RUT, 'messages': messages, 'files': files}, ensure_ascii=False)

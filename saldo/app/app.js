@@ -1,3 +1,4 @@
+import { addSheet } from './add.js';
 import { accountsPage, detail, newValue } from './accounts.js';
 import { bankName, BANKS } from './banks.js';
 import {
@@ -29,6 +30,9 @@ import {
   repay,
   snapshot,
 } from './model.js';
+import { shopKey } from './categories.js';
+import { coverage, monthOf, payCandidates, report } from './report.js';
+import { coverageGrid, overviewPage, purchaseSheet, spendingPage } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
 
@@ -288,6 +292,92 @@ function overview() {
  <article><h2>Spending history</h2>${line('Last 7 days', money(period(7)))}${line('Previous 7 days', money(period(7, 7)))}${line('Last 30 days', money(spent))}${line('Previous 30 days', money(period(30, 30)))}<a class="link" href="#activity">See all purchases ↗</a></article>
  </div></div>`;
 }
+/** Thirteen months, so that a month can be compared with the same one a year ago. */
+const MONTHS = 13;
+const firstDay = () => {
+  const d = new Date(today * 86400000);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - MONTHS + 1, 1) / 86400000;
+};
+const spendView = { tab: 'top', period: '' };
+/** Saves one of your decisions about the money, and shows the figures again. */
+async function decide(message, change, key) {
+  change((state.money ??= {}));
+  await finish(message);
+  if (key) document.querySelector(`[data-key="${window.CSS.escape(key)}"]`)?.focus();
+}
+const accept = (ref) => decide('Counted', (m) => ((m.accepted ??= {})[ref] = true));
+function openPurchase(r, sent) {
+  const sheet = purchaseSheet(r, {
+    sent,
+    close: () => sheet.close(),
+    save({ category, always, paidBack, notSpending }) {
+      sheet.close();
+      decide(
+        'Saved',
+        (m) => {
+          if (notSpending) return void ((m.notSpending ??= {})[r.key] = true);
+          m.paidBack ??= {};
+          for (const k of r.keys) delete m.paidBack[k];
+          if (paidBack) m.paidBack[r.key] = paidBack;
+          if (!category) return;
+          m.category ??= {};
+          for (const k of r.keys) delete m.category[k];
+          if (always && shopKey(r.shop)) (m.shops ??= {})[shopKey(r.shop)] = category;
+          else m.category[r.key] = category;
+        },
+        r.key,
+      );
+    },
+  });
+  sheet.addEventListener('close', () => sheet.remove());
+  document.body.append(sheet);
+  sheet.showModal();
+}
+function drawOverview() {
+  const with_ = withLedger(state);
+  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
+  return overviewPage({
+    report: report(all),
+    thisMonth: monthOf(today),
+    worth: snapshot(with_, recurring, transactions).worth,
+    unknown: with_.unknown,
+    missing: coverage(all).missing,
+    candidates: state.money?.payers ? [] : payCandidates(state.ledger.movements),
+    choosePay: (payers) => decide(payers.length ? 'Pay found' : 'Saved', (m) => (m.payers = payers)),
+    accept,
+  });
+}
+function drawSpending() {
+  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
+  const whole = report(all);
+  const { period, tab } = spendView;
+  const again = (change, focus) => {
+    Object.assign(spendView, change);
+    render();
+    document.querySelector(focus)?.focus();
+  };
+  let shown = whole;
+  if (period) {
+    const from = Date.parse(`${period}-01T00:00:00Z`) / 86400000;
+    let to = from + 27;
+    while (monthOf(to + 1) === period) to++;
+    shown = report({ ...all, from, today: Math.min(today, to) });
+  }
+  return spendingPage({
+    report: shown,
+    months: whole.months.map((m) => m.month),
+    period,
+    tab,
+    setPeriod: (value) => again({ period: value }, '.period select'),
+    setTab: (value) => again({ tab: value }, '.tabs [aria-pressed=true]'),
+    open: (r) => openPurchase(r, tab === 'sent'),
+    accept,
+    restore: (r) =>
+      decide('Counted again', (m) => {
+        for (const k of r.keys) delete m.notSpending?.[k];
+      }),
+  });
+}
 const footer =
   '<footer>Encrypted on this device · Chilean pesos · Locks after 10 minutes without use</footer>';
 function render() {
@@ -299,10 +389,36 @@ function render() {
       ? 'Payday reached. Edit your plan to set the next payday. Forecast temporarily uses one day.'
       : '';
 
-  const key = ['invest', 'activity', 'accounts'].includes(location.hash.slice(1))
+  const key = ['invest', 'activity', 'accounts', 'spending', 'upcoming'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'home';
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.hash === '#' + key));
+  document
+    .querySelectorAll('nav a')
+    .forEach((a) => a.classList.toggle('active', a.hash === '#' + (key === 'invest' ? 'upcoming' : key)));
+  if ((key === 'home' && store.active === 'personal' && state.ledger) || key === 'spending') {
+    const end = h('div');
+    end.innerHTML = footer;
+    const page =
+      store.active !== 'personal' || !state.ledger
+        ? h(
+            'div',
+            { class: 'wrap content' },
+            h('h1', {}, 'Spending'),
+            h(
+              'p',
+              {},
+              store.active === 'personal'
+                ? 'Update your accounts first: this page is worked out from your statements.'
+                : 'The demo has no statements. Switch to your personal profile to see this page.',
+            ),
+            h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
+          )
+        : key === 'home'
+          ? drawOverview()
+          : drawSpending();
+    $('main').replaceChildren(page, end.firstChild);
+    return;
+  }
   if (key === 'accounts' && store.active === 'personal') {
     drawAccounts();
     return;
@@ -312,7 +428,7 @@ function render() {
     return;
   }
   $('main').innerHTML =
-    (key === 'home'
+    (key === 'home' || key === 'upcoming'
       ? overview()
       : `<div class="wrap content"><h1>${key === 'invest' ? 'Investments' : 'Activity'}</h1>${key === 'invest' ? invest() : activity()}</div>`) +
     footer;
@@ -740,7 +856,12 @@ async function saveBook(book, files) {
     const known = await findDocument(f.ref);
     const entry = known
       ? documents.find((d) => d.name === known.name)
-      : { name: (f.name ??= crypto.randomUUID() + '.bin'), bank: f.bank, date: f.day };
+      : {
+          name: (f.name ??= crypto.randomUUID() + '.bin'),
+          bank: f.bank,
+          date: f.day,
+          ...(f.byHand && { byHand: true }),
+        };
     if (!known) {
       try {
         await deviceFile(entry.name, await lockFile(session.key, f.bytes));
@@ -753,7 +874,7 @@ async function saveBook(book, files) {
     if (f.state === 'opened') delete entry.problem;
     else entry.problem = f.state;
   }
-  next.personal.state.updated = Date.now();
+  if (!files.some((f) => f.byHand)) next.personal.state.updated = Date.now();
   await commit(next);
 }
 function update() {
@@ -767,9 +888,16 @@ function update() {
         // Saved, but of a kind that could not be read then. Saldo may have learnt since.
         ...(state.documents ?? [])
           .filter(
-            (d) => /^[0-9a-f]+:\d+$/.test(d.ref) && (d.problem === 'unknown' || d.problem === 'unreadable'),
+            (d) =>
+              !d.byHand &&
+              /^[0-9a-f]+:\d+$/.test(d.ref) &&
+              (d.problem === 'unknown' || d.problem === 'unreadable'),
           )
           .map((d) => ({ ref: d.ref, bank: d.bank, day: d.date, unread: true })),
+        // Added by hand, so Gmail does not have them. Python skips those it still remembers.
+        ...(state.documents ?? [])
+          .filter((d) => d.byHand)
+          .map((d) => ({ ref: d.ref, bank: d.bank, day: d.date, unread: true, byHand: true })),
       ],
       firstTime:
         !state.ledger && (transactions.length > 0 || state.accounts.length > 0 || !!state.documents?.length),
@@ -827,6 +955,33 @@ function update() {
     return new Promise((done) => (release = done));
   });
 }
+function addPdfs() {
+  if (updating || !session || locked) return;
+  const engine = createEngine({
+    previous: state.ledger ?? {},
+    today: dayNumber(),
+    rut: () => state.pdfId ?? '',
+    links: () => state.ledger?.links ?? {},
+  });
+  const sheet = addSheet({
+    engine,
+    hash: hex,
+    today: dayNumber(),
+    save: saveBook,
+    touch: resetIdle,
+    close: () => sheet.close(),
+  });
+  updating = { close: () => sheet.close() };
+  sheet.addEventListener('close', () => {
+    engine.stop();
+    updating = null;
+    sheet.remove();
+    render();
+    $('#addPdf')?.focus();
+  });
+  document.body.append(sheet);
+  sheet.showModal();
+}
 /** Works everything out again after an answer. No email is read. Answers wait for each other. */
 let answers = Promise.resolve();
 function answer(question, value) {
@@ -835,7 +990,7 @@ function answer(question, value) {
     const links = { ...state.ledger.links, [question]: value };
     const engine = createEngine({
       previous: state.ledger,
-      today: state.ledger.read,
+      today: state.ledger.read ?? dayNumber(),
       rut: () => state.pdfId ?? '',
       links: () => links,
     });
@@ -1065,6 +1220,8 @@ function drawAccounts() {
     statements: safePlace(),
     open: openAccount,
     update,
+    add: addPdfs,
+    coverage: state.ledger ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay() })) : null,
     busy: !!updating,
     answer,
     answerManual,

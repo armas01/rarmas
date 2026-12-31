@@ -59,7 +59,7 @@ export function createEngine({ previous, today, rut, links }) {
   }
   return {
     start,
-    know: ({ ref, bank, day }) => call('know', { ref, bank, day }),
+    know: ({ ref, bank, day, byHand }) => call('know', { ref, bank, day, byHand }),
     query: () => call('query'),
     message: (raw) => call('message', { raw }),
     async file(id, index, bytes, password) {

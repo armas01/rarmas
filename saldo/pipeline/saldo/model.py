@@ -63,6 +63,8 @@ class Statement:
     received: int = 0
     added: int | None = None  # investments: money put in less money taken out in the period
     currency: str = 'CLP'  # with any other, amounts are cents
+    abroad: bool | None = None  # cards: whether the page in dollars adds up
+    fx: int | None = None  # investments: tenths of a peso for one dollar, at the close
 
 
 def pack(x):

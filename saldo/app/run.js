@@ -18,7 +18,7 @@ const bytesOf = (s) =>
 
 /**
  * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
- * save(book, files) · askRut() -> RUT or '' · rut() · waiting: statements still to read from before, as {ref, bank, day, unread}
+ * save(book, files) · askRut() -> RUT or '' · rut() · waiting: statements still to read from before, as {ref, bank, day, unread, byHand}
  */
 export function createRun({
   connect,
@@ -143,9 +143,9 @@ export function createRun({
         show(1, { text: `${seen.size} of ${ids.length} read${left(ids.length - seen.size)}` });
       },
     );
-    for (const { ref, bank = '', day = 0, unread = false } of waiting) {
+    for (const { ref, bank = '', day = 0, unread = false, byHand = false } of waiting) {
       const [id, index] = ref.split(':');
-      if (unread) await engine.know({ ref, bank, day });
+      if (unread) await engine.know({ ref, bank, day, byHand });
       if (!files.has(ref)) files.set(ref, { ref, id, index: +index, attachment: '', bank, day, state: '' });
       files.get(ref).old = unread; // already told about in an earlier update
     }

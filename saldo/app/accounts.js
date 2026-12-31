@@ -317,6 +317,8 @@ export function accountsPage({
   open,
   update,
   busy,
+  add,
+  coverage,
   answer,
   answerManual,
   updatedAt,
@@ -366,7 +368,12 @@ export function accountsPage({
             `Updated ${updatedAt}${things ? ` · ${things} ${things === 1 ? 'thing' : 'things'} to review` : ''}`,
           ),
       ),
-      found.length > 0 && button,
+      h(
+        'div',
+        { class: 'buttons' },
+        h('button', { type: 'button', id: 'addPdf', onclick: add, disabled: busy }, 'Add a PDF'),
+        found.length > 0 && button,
+      ),
     ),
     storageProblem && h('p', { class: 'flag wide', role: 'alert' }, storageProblem),
     asks,
@@ -403,6 +410,7 @@ export function accountsPage({
     group('Cards', found.filter(isCard).sort(order)),
     group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),
     group('Investments', found.filter((a) => a.type === 'investment').sort(order)),
+    coverage,
     statements,
   );
 }

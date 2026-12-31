@@ -17,6 +17,28 @@ def rows(s):
     return [(r.day, r.kind, r.amount) for r in s.rows]
 
 
+class Abroad(unittest.TestCase):
+    def read(self, text=layouts.CHILE_CARD):
+        return read('serviciodetransferencias@bancochile.cl', text)
+
+    def test_dollar_purchases_are_kept_in_dollars(self):
+        s = self.read()
+        self.assertEqual([(r.kind, r.amount, r.shop) for r in s.rows if r.currency == 'USD'],
+                         [('payment', 2000, 'PAGO DOLARES'), ('purchase', -1250, 'TIENDA EXTERIOR'), ('purchase', -125000, 'HOTEL LEJANO')])
+        self.assertEqual((s.adds_up, s.abroad), (True, True))
+
+    def test_the_same_page_as_a_real_pdf(self):
+        s = self.read('\n'.join(read_lines(make_pdf(layouts.CHILE_CARD), '')))
+        self.assertEqual(([r.amount for r in s.rows if r.currency == 'USD'], s.abroad), ([2000, -1250, -125000], True))
+
+    def test_a_dollar_page_that_does_not_add_up_says_so_without_blaming_the_pesos(self):
+        s = self.read(layouts.CHILE_CARD.replace('TIENDA EXTERIOR', 'TIENDA').replace('02/12/2026', '32/12/2026', 1))
+        self.assertEqual((s.adds_up, s.abroad), (True, False))
+
+    def test_the_exchange_rate_in_the_investment_page(self):
+        self.assertEqual(read('biceinversiones@info.bice.cl', layouts.BICE_FUNDS, when=D(11, 12)).fx, 12345)
+
+
 class Accounts(unittest.TestCase):
     def check(self, s, who, period, opening, closing, expected):
         self.assertEqual((s.bank, s.type, s.last4), who)
@@ -141,7 +163,7 @@ class Cards(unittest.TestCase):
     def test_banco_de_chile_reads_pesos_only(self):
         s = read('enviodigital@bancochile.cl', layouts.CHILE_CARD)
         self.assertEqual((s.last4, s.limit, s.used, s.billed, s.due), ('0000', 2000000, 0, 0, D(8, 1, 2027)))
-        self.assertEqual(rows(s), [(D(25, 11), 'payment', 11900)])
+        self.assertEqual(rows(s)[:1], [(D(25, 11), 'payment', 11900)])
         self.assertEqual((s.end, s.adds_up), (D(23, 12), True))
 
     def test_the_card_number_may_be_printed_in_groups_far_apart(self):
