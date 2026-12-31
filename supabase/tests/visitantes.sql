@@ -34,9 +34,36 @@ do $$ declare p jsonb := public.visitas_panel(30); ana jsonb; begin
   ana := (select x from jsonb_array_elements(p -> 'people') x where x ->> 'id' like '1111%');
   assert ana ->> 'name' = 'Ana <b>', 'name is kept, cleaned: ' || (ana ->> 'name');
   assert (ana ->> 'visits')::int = 1, 'same visit counted once';
-  assert ana -> 'did' = '["click:cv", "read:strategy"]', 'what they did';
-  assert (p ->> 'visitors')::int >= 2, 'two visitors';
+  assert ana -> 'did' = '["click:cv", "read:strategy", "view:pro"]', 'what they did';
+  assert jsonb_array_length(p -> 'people') >= 2, 'two visitors';
+  assert jsonb_array_length(ana -> 'days') = 1 and not (ana ->> 'back')::boolean, 'one day so far';
+  assert (p -> 'before' ->> 'visitors')::int = 0, 'nobody before';
   assert not exists (select 1 from public.sitio_visitantes where id::text like '3333%'), 'a name creates nobody';
+end $$;
+
+-- Only the follow-up mark can be changed, and only by the owner
+update public.sitio_visitantes set atendido = now() where id::text like '1111%';
+do $$ begin
+  assert (select (x ->> 'done')::boolean from jsonb_array_elements(public.visitas_panel(30) -> 'people') x
+    where x ->> 'id' like '1111%'), 'marked as done';
+end $$;
+select pg_temp.debe_fallar($q$update public.sitio_visitantes set nombre = 'Eve'$q$);
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"otra@example.com","app_metadata":{"provider":"google"}}', true);
+do $$ declare n int; begin
+  update public.sitio_visitantes set atendido = null; get diagnostics n = row_count;
+  assert n = 0, 'a stranger marks nobody';
+end $$;
+
+-- Coming back on another day
+reset role;
+update public.sitio_visitantes set creado = now() - interval '40 days' where id::text like '1111%';
+insert into public.sitio_pasos (visitante, que, at)
+  values ('11111111-1111-4111-8111-111111111111', 'view:pro', now() - interval '40 days');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"rodoarmas@gmail.com","app_metadata":{"provider":"google"}}', true);
+do $$ declare p jsonb := public.visitas_panel(30); begin
+  assert (select (x ->> 'back')::boolean from jsonb_array_elements(p -> 'people') x where x ->> 'id' like '1111%'), 'came back';
+  assert (p -> 'before' ->> 'visitors')::int = 1, 'one person in the period before';
 end $$;
 
 -- Later the same day is a second visit

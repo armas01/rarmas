@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { clickName, originOf } from '../../src/scripts/visitor/record';
 import { dropToken, keepToken, readToken } from '../../src/scripts/visitor/token';
-import { fillDays, label } from '../../src/scripts/visitors';
+import {
+  LANES,
+  change,
+  fillDays,
+  followUps,
+  journey,
+  label,
+  lanes,
+  matches,
+  readView,
+  summary,
+  visitsOf,
+  type Panel,
+  type Person,
+} from '../../src/scripts/visitors/model';
 
 const link = (html: string) => {
   const box = document.createElement('div');
@@ -47,7 +61,8 @@ describe('dashboard', () => {
   it('reads well', () => {
     expect(label('read:agents')).toBe('Agentic AI');
     expect(label('click:project-lucas')).toBe('Lucas');
-    expect(label('linkedin.com')).toBe('linkedin.com');
+    expect(label('linkedin.com')).toBe('LinkedIn');
+    expect(label('news.example.com')).toBe('news.example.com');
   });
   it('shows quiet days as zero', () => {
     expect(fillDays([{ day: '2027-01-01', views: 4 }], 3, '2027-01-02')).toEqual([
@@ -55,5 +70,88 @@ describe('dashboard', () => {
       { day: '2027-01-01', views: 4 },
       { day: '2027-01-02', views: 0 },
     ]);
+  });
+});
+
+const NOW = '2027-01-02T12:00:00Z';
+const person = (id: string, over: Partial<Person> = {}): Person => ({
+  id: `${id}-0000-4000-8000-000000000000`,
+  name: null,
+  visits: 1,
+  first: NOW,
+  seen: '2027-01-02T10:00:00Z',
+  origin: null,
+  event: null,
+  lang: null,
+  device: null,
+  did: ['view:pro'],
+  days: ['2027-01-02'],
+  back: false,
+  done: false,
+  ...over,
+});
+const panel = (people: Person[], views = 9): Panel => ({
+  now: NOW,
+  today: '2027-01-02',
+  views,
+  before: { views: 0, visitors: 0, returning: 0, named: 0 },
+  byDay: [],
+  people,
+});
+
+describe('dashboard answers', () => {
+  const ana = person('aaaaaaaa', {
+    name: 'Ana',
+    origin: 'linkedin.com',
+    back: true,
+    did: ['view:pro', 'read:strategy', 'click:cv', 'click:save-contact'],
+  });
+  const other = person('bbbbbbbb', { seen: '2027-01-02T11:58:00Z', did: ['view:pro', 'read:strategy'] });
+
+  it('says who came in a sentence', () => {
+    expect(summary(panel([ana, other]), 7)).toBe(
+      '2 people let you remember them in the last 7 days, and 1 came back. LinkedIn brought the most. Strategy is what they read the most.',
+    );
+    expect(summary(panel([]), 30)).toBe(
+      '9 visits in the last 30 days. Nobody has let you remember them yet.',
+    );
+    expect(summary(panel([], 0), 30)).toBe('No visits in the last 30 days.');
+  });
+  it('filters by origin, step, day and state', () => {
+    const who = (f: string) => [ana, other].filter((p) => matches(p, f, NOW));
+    expect(who('origin:linkedin.com')).toEqual([ana]);
+    expect(who('origin:direct')).toEqual([other]);
+    expect(who('click:cv')).toEqual([ana]);
+    expect(who('day:2027-01-02')).toEqual([ana, other]);
+    expect(who('is:back')).toEqual([ana]);
+    expect(who('is:live')).toEqual([other]);
+  });
+  it('takes only known filters from the address', () => {
+    expect(readView('?days=7&f=read:agents&f=<script>&f=is:back')).toEqual({
+      days: 7,
+      filters: ['read:agents', 'is:back'],
+    });
+    expect(readView('?days=9999')).toEqual({ days: 30, filters: [] });
+  });
+  it('suggests only named people who showed interest and are not done', () => {
+    expect(followUps([ana, other])).toEqual([
+      { person: ana, why: 'saved your contact, opened your CV and came back' },
+    ]);
+    expect(followUps([{ ...ana, done: true }])).toEqual([]);
+  });
+  it('keeps the journey in the order of the page', () => {
+    expect(journey([ana, other]).map((c) => c.n)).toEqual([2, 0, 0, 0, 0, 0, 0]);
+  });
+  it('compares in words, not only with an arrow', () => {
+    expect(change(5, 2, 7)).toEqual({ dir: 'up', text: '3 more than the 7 days before' });
+    expect(change(2, 2, 7).text).toBe('Same as the 7 days before');
+  });
+  it('keeps stars of the same day apart', () => {
+    const crowd = Array.from({ length: LANES }, (_, i) => person(`aaaaaa${i.toString(16).padStart(2, '0')}`));
+    expect(new Set(lanes(crowd).values()).size).toBe(LANES);
+  });
+  it('splits steps into visits, the newest first', () => {
+    const at = (t: string) => ({ que: 'view:pro', at: `2027-01-0${t}:00Z` });
+    expect(visitsOf([at('1T10:00'), at('1T10:20'), at('2T09:00')]).map((v) => v.length)).toEqual([1, 2]);
   });
 });

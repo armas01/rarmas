@@ -159,63 +159,162 @@ test.describe('dashboard', () => {
     await expect(page.locator('[data-panel]')).toBeEmpty();
   });
 
-  test('shows the owner who came, treats names as plain text and deletes on a second press', async ({
-    page,
-  }) => {
+  const id = (n: number) => `${n}`.repeat(8) + '-1111-4111-8111-111111111111';
+  const person = (n: number, over: object = {}) => ({
+    id: id(n),
+    name: null,
+    visits: 1,
+    first: new Date().toISOString(),
+    seen: new Date(Date.now() - 3600_000).toISOString(),
+    origin: null,
+    event: null,
+    lang: 'es-CL',
+    device: 'phone',
+    did: ['view:pro', 'read:strategy'],
+    days: [new Date().toISOString().slice(0, 10)],
+    back: false,
+    done: false,
+    ...over,
+  });
+  const NASTY = '<img src=x onerror=alert(1)>';
+  const people = [
+    person(1, { name: NASTY, origin: 'linkedin.com', did: ['view:pro', 'read:agents', 'click:cv'] }),
+    person(2),
+  ];
+
+  /** The owner's dashboard over a stand-in database. Returns the writes it received. */
+  async function dashboard(page: Page, who: object[] = people, status = 200) {
+    const writes: { method: string; search: string; body: unknown }[] = [];
+    const state = { who, status };
     await asOwner(page);
-    const id = '11111111-1111-4111-8111-111111111111';
-    const now = new Date().toISOString();
     await page.route(`${cfg.url}/rest/v1/rpc/visitas_panel`, (route) =>
-      reply(route, {
-        views: 12,
-        visitors: 1,
-        returning: 1,
-        named: 1,
-        byDay: [],
-        origins: [{ name: 'direct', n: 1 }],
-        steps: [{ name: 'read:agents', n: 1 }],
-        people: [
-          {
-            id,
-            name: '<img src=x onerror=alert(1)>',
-            visits: 2,
-            first: now,
-            seen: now,
-            origin: null,
-            event: null,
-            lang: 'es-CL',
-            device: 'phone',
-            did: ['read:agents'],
-          },
-        ],
-      }),
+      reply(
+        route,
+        {
+          now: new Date().toISOString(),
+          today: new Date().toISOString().slice(0, 10),
+          views: 12,
+          before: { views: 9, visitors: 2, returning: 0, named: 0 },
+          byDay: [],
+          people: state.who,
+        },
+        state.status,
+      ),
     );
-    const deleted: string[] = [];
     await page.route(`${cfg.url}/rest/v1/sitio_visitantes*`, (route) => {
-      if (route.request().method() === 'DELETE') deleted.push(new URL(route.request().url()).search);
+      const r = route.request();
+      if (r.method() === 'OPTIONS')
+        return route.fulfill({
+          status: 200,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': '*',
+            'access-control-allow-methods': '*',
+          },
+        });
+      writes.push({ method: r.method(), search: new URL(r.url()).search, body: r.postDataJSON() });
       return reply(route, []);
     });
+    await page.route(`${cfg.url}/rest/v1/sitio_pasos*`, (route) =>
+      reply(route, [
+        { que: 'click:cv', at: '2026-12-30T13:02:00Z' },
+        { que: 'view:pro', at: '2026-12-30T13:00:00Z' },
+      ]),
+    );
     await page.goto('/visitors/');
-    const person = page.locator('.person');
-    await expect(person.locator('h3')).toHaveText('<img src=x onerror=alert(1)>');
-    await expect(page.locator('.person img')).toHaveCount(0);
-    await expect(person).toContainText('Agentic AI');
-    await person.locator('.forget').click();
-    expect(deleted).toEqual([]);
-    await person.locator('.forget').click();
-    await expect(person).toHaveCount(0);
-    expect(deleted).toEqual([`?id=eq.${id}`]);
+    return { writes, state };
+  }
+
+  test('says who came, and treats a name as plain text', async ({ page }) => {
+    await dashboard(page);
+    await expect(page.locator('.answer')).toContainText('2 people let you remember them');
+    await expect(page.locator('.person .who b').first()).toHaveText(NASTY);
+    await expect(page.locator('main img')).toHaveCount(0);
+    await expect(page.locator('.tile').first()).toContainText('3 more than the 30 days before');
+  });
+
+  test('every row filters the page, and the address keeps it', async ({ page }) => {
+    await dashboard(page);
+    const row = page.getByRole('button', { name: /^LinkedIn 1/ });
+    await row.click();
+    await expect(page.locator('.person')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: '1 of 2 people' })).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(page).toHaveURL(/f=origin%3Alinkedin\.com/);
+    await page.reload();
+    await expect(page.locator('.person')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Remove filter: From LinkedIn' }).click();
+    await expect(page.locator('.person')).toHaveCount(2);
+  });
+
+  test('opening a person tells their visit step by step', async ({ page }) => {
+    await dashboard(page);
+    const head = page.locator('.person .head').first();
+    await head.click();
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.visits li')).toHaveText([/Opened the Professional page$/, /Opened CV$/]);
+    await head.click();
+    await expect(page.locator('.visits')).toHaveCount(0);
+  });
+
+  test('deleting a person takes a second press', async ({ page }) => {
+    const { writes } = await dashboard(page);
+    await page.locator('.person .head').nth(1).click();
+    await page.getByRole('button', { name: 'Delete this person' }).click();
+    expect(writes).toEqual([]);
+    await page.getByRole('button', { name: 'Delete Visitor 2222 for good?' }).click();
+    await expect(page.locator('.person')).toHaveCount(1);
+    expect(writes).toMatchObject([{ method: 'DELETE', search: `?id=eq.${id(2)}` }]);
+  });
+
+  test('a follow-up can be marked done and undone', async ({ page }) => {
+    const { writes } = await dashboard(page, [person(1, { name: 'Ana', did: ['click:save-contact'] })]);
+    const todo = page.locator('.follow');
+    await expect(todo).toContainText('Saved your contact');
+    await todo.getByRole('button', { name: 'Done with Ana' }).click();
+    await todo.getByRole('button', { name: 'Undo Ana' }).click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect((writes[0].body as { atendido: string }).atendido).toMatch(/^20/);
+    expect(writes[1].body).toEqual({ atendido: null });
+  });
+
+  test('someone new appears by itself, but never interrupts', async ({ page }) => {
+    await page.clock.install();
+    const { state } = await dashboard(page, [people[1]]);
+    await expect(page.locator('.person')).toHaveCount(1);
+    state.who = people;
+    await page.clock.runFor(31_000);
+    await expect(page.locator('.person')).toHaveCount(2);
+
+    await page.locator('.person .head').first().click();
+    state.who = [...people, person(3)];
+    await page.clock.runFor(31_000);
+    const fresh = page.getByRole('button', { name: 'New activity. Show it' });
+    await expect(fresh).toBeVisible();
+    await expect(page.locator('.person')).toHaveCount(2);
+    await fresh.click();
+    await expect(page.locator('.person')).toHaveCount(3);
+  });
+
+  test('says so when it is empty or cannot load', async ({ page }) => {
+    const { state } = await dashboard(page, []);
+    await expect(page.getByText('Nobody has let you remember them yet.')).toBeVisible();
+    state.status = 500;
+    await page.reload();
+    await expect(page.getByText("Couldn't load your visitors.")).toBeVisible();
   });
 
   for (const width of [320, 1280])
     test(`fits and is accessible at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/visitors/?demo');
-      await expect(page.locator('.person').first()).toBeVisible();
+      await page.goto('/visitors/?demo&f=read:strategy');
+      await page.locator('.person .head').first().click();
+      await expect(page.locator('.visits').first()).toBeVisible();
+      await page.waitForTimeout(1500); // arrival is over
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
       ).toBeLessThanOrEqual(0);
       const results = await new AxeBuilder({ page }).include('main').analyze();
-      expect(results.violations.map((v) => v.id)).toEqual([]);
+      expect(results.violations.map((x) => `${x.id} ${x.nodes[0].target}`)).toEqual([]);
     });
 });
