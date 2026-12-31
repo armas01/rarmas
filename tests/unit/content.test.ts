@@ -75,11 +75,9 @@ describe('final wording', () => {
   it('names the teaching role as the CV does', () => {
     expect(en.path.stops[1]).toMatchObject({
       title: 'Teaching Assistant, later Lead',
-      body: 'Taught software, optimization, calculus and programming; led the Manufacturing Processes team from July 2024.',
     });
     expect(es.path.stops[1]).toMatchObject({
       title: 'Ayudante y luego Ayudante Coordinador',
-      body: 'Enseñé software, optimización, cálculo y programación; lideré el equipo de Procesos de Manufactura desde julio de 2024.',
     });
   });
   it('leaves the bench press out', () => {

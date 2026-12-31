@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Rodo Armas · Strategy & agentic AI",
-    "description": "Strategy & Planning Analyst at Uber Eats and engineer from Santiago. My work in strategy and AI agents, explained with a camera, the stars and a motorcycle."
+    "description": "Strategy analyst at Uber Eats. I help plan growth in Latin America and build AI that gets people to an answer faster. There is also a motorcycle."
   },
   "cardMeta": {
     "title": "Rodo Armas · Card",
-    "description": "Strategy & Planning at Uber Eats. Save my contact or find me on LinkedIn and Instagram."
+    "description": "So we don't lose touch: save my contact, or find me on LinkedIn and Instagram."
   },
   "nav": {
     "views": [
@@ -49,7 +49,7 @@
   },
   "hero": {
     "headline": "I plan the route, then build the machine.",
-    "lede": "I'm Rodo, an engineer from Santiago and a strategy analyst at Uber Eats. The route is our plan for Latin America, the machine is the AI I build to help us follow it, and the motorcycle is for fun.",
+    "lede": "I'm Rodo, an engineer from Santiago and a strategy analyst at Uber Eats. The route is how we grow in Latin America, the machine is the AI I build so nobody hunts for the same answer twice, and the motorcycle is for fun.",
     "primary": {
       "label": "See my work",
       "href": "#strategy"
@@ -78,7 +78,7 @@
     "name": "Rodo Armas",
     "role": "Strategy & Planning Analyst",
     "org": "Uber Eats · LatAm",
-    "tagline": "I do strategy and build AI agents.",
+    "tagline": "I help teams decide, with strategy and AI.",
     "location": "Santiago, Chile",
     "greeting": "Great meeting you at {event}",
     "save": "Save contact",
@@ -103,11 +103,11 @@
     "ownerNote": "Owner view: only on this device.",
     "ownerExit": "See it as a visitor",
     "cv": "CV",
-    "askTitle": "Ask me",
+    "askTitle": "Where I can help",
     "asks": [
-      "What you can build with AI in 36 hours",
-      "How I ended up at a lodge in Big Sur",
-      "Why Orion looks upside down from Chile"
+      "Deciding where to grow next",
+      "Building AI that saves your team time",
+      "(And picking a good motorcycle road)"
     ],
     "turn": "Turn the card over",
     "saved": "Contact ready",
@@ -116,53 +116,53 @@
   "strategy": {
     "eyebrow": "Strategy",
     "title": "Deciding what to leave out",
-    "body": "I help plan growth for Uber Eats across Latin America. It works like photography: there is always too much in the frame, and the picture gets better as you take things out.",
+    "body": "I help Uber Eats decide where to put its effort to grow in Latin America. It works like photography: the picture gets better as you take things out.",
     "hint": "Pick a step, or move the lens yourself",
     "aperture": "Aperture",
     "chartAlt": "Illustration: a blurred, crowded chart that becomes clear through a camera lens.",
     "steps": [
       {
         "title": "Set the line",
-        "body": "Every month I forecast where we expect to land, and I built demand models for the yearly plan."
+        "body": "You can't tell you're off course without one. I forecast ours every month, and modeled demand for the yearly plan."
       },
       {
         "title": "Find the gap",
-        "body": "When reality leaves the plan, I work out why before we debate what to do."
+        "body": "When reality leaves the plan, I look for the cause first, so the fix lands in the right place."
       },
       {
         "title": "Pick the way back",
-        "body": "I size the options, drop most of them, and bring one worth acting on."
+        "body": "Ten options delay a decision. I size them, and bring the one worth acting on."
       }
     ]
   },
   "agents": {
     "eyebrow": "Agentic AI",
     "title": "Drawing lines between the stars",
-    "body": "At Uber Eats the answers already existed, scattered across queries, docs, decks and people's heads. I built a knowledge server (MCP) that joins them for delivery teams across Latin America. Now a person, or their AI agent, can ask in plain language and start from what already works.",
+    "body": "At Uber Eats the answers existed, but finding them meant digging through queries, docs, decks and people's heads. I built a knowledge server (MCP) so delivery teams across Latin America, and their AI agents, can just ask, get a verified answer fast and spend the time deciding.",
     "hint": "Ask a question to see what it connects",
     "hub": "Knowledge MCP",
     "sources": ["Queries", "MCP servers", "Docs & guides", "Decks", "Skills", "Team knowledge"],
     "questions": [
       {
         "ask": "Has anyone solved this before?",
-        "answer": "The agent brings back the deck, doc or query that already answers it, so nobody builds it twice.",
+        "answer": "You start from the deck, doc or query that already solved it, and spend the day on what's new.",
         "links": [0, 2, 3]
       },
       {
         "ask": "Who would know about this?",
-        "answer": "You don't need to know who to ask. What lived in a few heads can now be searched by the whole team.",
+        "answer": "You can find what a few people know without knowing who they are, even in your first week.",
         "links": [5, 2]
       },
       {
         "ask": "How do we do this here?",
-        "answer": "The agent carries the team's own guides and skills, so it works the way the team does.",
+        "answer": "The agent follows the team's own guides and skills, so you spend less time fixing what it hands you.",
         "links": [4, 1, 2]
       }
     ],
     "act": {
       "eyebrow": "From answers to action",
       "title": "Agents are robots too",
-      "body": "I specialized in robotics before I built AI agents, and the rules are the same: a clear job, the right tools and someone who checks the work.",
+      "body": "You trust a robot when it has a clear job, the right tools and someone checking its work. I specialized in robotics first, so I build AI agents the same way.",
       "hint": "Guide the arm, press to close the gripper",
       "grip": "Close gripper",
       "release": "Open gripper"
@@ -178,37 +178,37 @@
         "date": "2021",
         "title": "National #1 score",
         "org": "University admission test",
-        "body": "I chose engineering, at PUC Chile."
+        "body": "It let me choose. I chose engineering, at PUC Chile."
       },
       {
         "date": "2022 - 2025",
         "title": "Teaching Assistant, later Lead",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Taught software, optimization, calculus and programming; led the Manufacturing Processes team from July 2024."
+        "body": "I helped software, optimization, calculus and programming click for other students. Led the Manufacturing Processes team from July 2024."
       },
       {
         "date": "2024",
         "title": "Robots and stars",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Specialized in robotics with distinction, and earned a certificate in fundamental astronomy."
+        "body": "The robot arm and the stars on this page come from here: robotics with distinction, and a certificate in fundamental astronomy."
       },
       {
         "date": "2024 - 2025",
         "title": "A season in Big Sur",
         "org": "Big Sur Lodge, California",
-        "body": "I worked the front desk, as an exchange student."
+        "body": "An exchange job at the front desk, a long way from engineering."
       },
       {
         "date": "2025 - 2026",
         "title": "Competitions & hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Finalist in BCG's case competition and Itaú's trading challenge. Built an AI prototype with a team in 36 hours."
+        "body": "Thinking against the clock: finalist in BCG's case competition and Itaú's trading challenge, plus an AI prototype with a team in 36 hours."
       },
       {
         "date": "2026",
         "title": "Industrial Engineer, IT diploma",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Summa cum laude, top 1% of my class."
+        "body": "Part business, part code, and I still use both halves. Summa cum laude, top 1% of my class."
       },
       {
         "date": "2025 - Now",
@@ -226,7 +226,7 @@
   "gallery": {
     "eyebrow": "Off the clock",
     "title": "What stays in the frame",
-    "body": "I always carry a camera. These are drawings of what I point it at.",
+    "body": "What gets me away from the screen, always with a camera. Drawings, for now.",
     "cta": {
       "label": "More on Instagram",
       "href": "https://www.instagram.com/rodo_armass/"
@@ -311,7 +311,7 @@
   "projects": {
     "eyebrow": "Outside my 9-5",
     "title": "I keep building",
-    "body": "Every project has its own pace. Sport taught me three of them.",
+    "body": "Each one makes something easier for someone. The pace I learned from sport.",
     "hint": "Choose a line",
     "labels": {
       "private": "Private",
@@ -321,7 +321,7 @@
     "lines": {
       "ski": {
         "label": "Ski",
-        "body": "One fast run, start to finish"
+        "body": "One fast run, to see if it works"
       },
       "tennis": {
         "label": "Tennis",
@@ -329,14 +329,14 @@
       },
       "hike": {
         "label": "Hike",
-        "body": "A long climb, one step at a time"
+        "body": "A long climb, because it has to last"
       }
     },
     "items": [
       {
         "id": "agricultura",
         "name": "Agricultura",
-        "summary": "A field logbook that lives in Telegram: a farmer sends a photo and a voice note, and AI turns them into a clean record.",
+        "summary": "A field record that gets kept because nobody has to fill it in. The farmer sends a photo and a voice note on Telegram; AI writes it up.",
         "status": "In progress",
         "href": null,
         "ownerHref": "/agricultura/",
@@ -346,7 +346,7 @@
       {
         "id": "saldo",
         "name": "Saldo",
-        "summary": "A money tracker that runs in your browser and encrypts everything. Only your passphrase opens it.",
+        "summary": "What you really have left before payday, with the bills already counted. It reads your bank's alert emails for you and keeps it all private.",
         "status": "In progress",
         "href": "/saldo/",
         "ownerHref": null,
@@ -356,7 +356,7 @@
       {
         "id": "ai-designing",
         "name": "AI Designing",
-        "summary": "My checklist for every AI-built product: design, safety and engineering.",
+        "summary": "AI builds fast. These 102 principles and checks help make the result good enough to trust and use.",
         "status": "Live",
         "href": "/ai-designing/",
         "ownerHref": null,
@@ -366,7 +366,7 @@
       {
         "id": "lucas",
         "name": "Lucas",
-        "summary": "An AI personal-finance helper, built with a team in 36 hours at Platanus Hack.",
+        "summary": "Personal finance you can just ask about. An AI assistant built with a team in 36 hours at Platanus Hack.",
         "status": "Prototype",
         "href": null,
         "ownerHref": null,
@@ -376,7 +376,7 @@
       {
         "id": "macropad",
         "name": "Macropad",
-        "summary": "Software that teaches a small keypad its shortcuts.",
+        "summary": "One key for what used to take several. Software to set up a small programmable keypad.",
         "status": "Open source",
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,

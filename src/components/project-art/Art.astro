@@ -6,8 +6,6 @@ interface Props {
 const { id } = Astro.props;
 const bars = (x: number, y: number, heights: number[]) =>
   heights.map((h, i) => `M ${x + i * 6} ${y - h / 2} v ${h}`).join(' ');
-const dots = (x: number, y: number, n: number) => Array.from({ length: n }, (_, i) => ({ x: x + i * 9, y }));
-const rows = [...dots(58, 62, 6), ...dots(58, 86, 4), ...dots(58, 110, 7), ...dots(58, 134, 5)];
 ---
 
 <svg viewBox="0 0 320 180" aria-hidden="true" focusable="false">
@@ -33,22 +31,34 @@ const rows = [...dots(58, 62, 6), ...dots(58, 86, 4), ...dots(58, 110, 7), ...do
       <path d="M 192 146 L 202 152 L 192 158 Z" />
     </>
   )}
+  {/* Money going down as bills are paid, and what is left on payday. */}
   {id === 'saldo' && (
     <>
-      <g transform="translate(0 -10)">
-        <rect class="panel" x="40" y="26" width="164" height="128" rx="10" />
-        <path class="faint" d="M 40 50 H 204 M 52 74 H 192 M 52 98 H 192 M 52 122 H 192 M 140 50 V 154" />
-        <path d="M 54 38 H 98" />
-        {rows.map((d) => (
-          <circle class="ink" cx={d.x} cy={d.y} r="2.6" />
-        ))}
-        <path d="M 154 62 H 188 M 162 86 H 188 M 148 110 H 188 M 158 134 H 188" />
-      </g>
-      <path class="a" d="M 22 164 C 56 164 66 148 100 154 S 150 174 196 160 S 256 130 302 136" />
-      <path class="a" d="M 228 74 V 60 C 228 34 268 34 268 60 V 74" />
-      <rect class="panel a" x="216" y="74" width="64" height="50" rx="9" />
-      <circle class="a" cx="248" cy="94" r="6" />
-      <path class="a" d="M 248 100 V 110" />
+      <path class="faint" d="M 28 60 H 292 M 28 90 H 292 M 28 120 H 292" />
+      <path class="fill" stroke="none" d="M 28 42 H 82 V 66 H 134 V 84 H 172 L 238 104 V 150 H 28 Z" />
+      <path d="M 28 150 H 292" />
+      <path class="a" d="M 28 42 H 82 V 66 H 134 V 84 H 172" />
+      <path class="a dashed" d="M 172 84 L 238 104" />
+      <circle class="ink" cx="172" cy="84" r="4.5" />
+      {[
+        { x: 94, y: 22 },
+        { x: 146, y: 40 },
+      ].map(({ x, y }) => (
+        <g transform={`translate(${x} ${y})`}>
+          <path class="panel" d="M 0 0 H 22 V 30 L 16.500 26 L 11 30 L 5.500 26 L 0 30 Z" />
+          <path d="M 5.500 8 H 16.500 M 5.500 14 H 13" />
+        </g>
+      ))}
+      <rect class="panel" x="220" y="24" width="36" height="34" rx="6" />
+      <path d="M 220 35 H 256 M 229 20 V 28 M 247 20 V 28" />
+      <path class="a" d="M 231 46 L 236 51 L 246 41" />
+      <path class="faint" d="M 238 62 V 100" />
+      <path class="a" stroke-width="5" d="M 238 106 V 148" />
+      <circle class="panel a" cx="270" cy="127" r="17" />
+      <path
+        class="a"
+        d="M 276 121 C 274 117 264 117 264 122 C 264 128 276 126 276 132 C 276 137 266 137 264 133 M 270 114 V 118 M 270 136 V 140"
+      />
     </>
   )}
   {id === 'ai-designing' && (

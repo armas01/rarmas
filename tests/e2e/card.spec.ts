@@ -245,11 +245,11 @@ test.describe('turning the card over', () => {
     const turn = page.getByRole('button', { name: 'Turn the card over' });
     const size = (await turn.boundingBox())!;
     expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(43.5);
-    await expect(page.getByRole('heading', { name: 'Ask me', exact: true })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Where I can help' })).toBeHidden();
     await settled(page);
     await page.locator('[data-flip]').click({ position: { x: 40, y: 100 } });
     await showing(page, true);
-    await expect(page.getByRole('heading', { name: 'Ask me', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where I can help' })).toBeVisible();
     await expect(page.locator('.asks li')).toHaveCount(3);
     await turn.focus();
     await page.keyboard.press('Enter');
@@ -266,11 +266,16 @@ test.describe('turning the card over', () => {
     const facing = () => flip.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
     const turn = page.locator('[data-turn]');
     await turn.focus();
+    // Twenty times slower, so the turn is still under way however busy the machine is.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
     await page.keyboard.press('Enter');
     await expect.poll(facing).toBeLessThan(0.9);
     const before = await facing();
     await page.keyboard.press('Enter');
     expect(Math.abs((await facing()) - before)).toBeLessThan(0.8);
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
     await expect.poll(facing).toBeGreaterThan(0.99);
     await showing(page, false);
   });
