@@ -99,12 +99,35 @@ const person = {
     </a>
     <slot />
     <EmailMenu />
+    <p class="account-msg" role="status" data-account-msg data-text={content.ui.accountFailed}></p>
     {track && <span hidden data-track-page={track}></span>}
     {motion === 'card' ? <MotionCard /> : <MotionFull />}
     <script>
+      import { bootOwner } from '../scripts/owner/boot';
       import { track } from '../scripts/track';
+      bootOwner(document, window);
       const page = document.querySelector<HTMLElement>('[data-track-page]')?.dataset.trackPage;
       if (page === 'pro') track('view', { page, source: 'direct' });
     </script>
   </body>
 </html>
+
+<style>
+  .account-msg {
+    position: fixed;
+    inset: calc(var(--nav-h) + var(--space-4)) var(--space-4) auto;
+    z-index: 200;
+    width: fit-content;
+    margin-inline: auto;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-1);
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  /* Stays rendered while empty, so screen readers announce the text when it arrives. */
+  .account-msg:empty {
+    padding: 0;
+    border: 0;
+  }
+</style>

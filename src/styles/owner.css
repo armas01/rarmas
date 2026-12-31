@@ -1,0 +1,62 @@
+/* The owner's bar. Injected by owner mode, so visitors never download it. */
+html[data-is-owner] {
+  --owner-bar-h: calc(44px + 2 * var(--space-1) + env(safe-area-inset-bottom));
+}
+/* Keyboard focus and #links stop above the bar. */
+html[data-is-owner] {
+  scroll-padding-bottom: var(--owner-bar-h);
+}
+/* Reserve the bar's height so it never ends up on top of the footer or the Card. */
+html[data-is-owner] body {
+  padding-bottom: var(--owner-bar-h);
+}
+html[data-is-owner] .card-page {
+  min-height: calc(100svh - var(--owner-bar-h));
+}
+.owner-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 90; /* under the navbar, so the phone menu covers it */
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto; /* large text scrolls sideways, so the reserved height stays right */
+  gap: var(--space-1);
+  padding: var(--space-1) max(var(--space-2), env(safe-area-inset-right))
+    calc(var(--space-1) + env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.owner-bar a,
+.owner-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  outline-offset: -2px; /* the scrolling bar would clip an outer ring */
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Narrow phones: tighten so all four fit without scrolling. */
+@media (max-width: 400px) {
+  .owner-bar {
+    padding-inline: var(--space-1);
+  }
+  .owner-bar a,
+  .owner-bar button {
+    padding: 0 var(--space-1);
+  }
+}
+.owner-bar a:hover,
+.owner-bar button:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}

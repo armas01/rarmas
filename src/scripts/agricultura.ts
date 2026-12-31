@@ -1,5 +1,8 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import cfg from '../data/privado.json';
+import { OWNER_KEY, write } from './card-shared';
+import { getClient, refreshFailed, verifyOwner } from './owner/client';
+import { RETURN_KEY, safeReturnPath } from './owner/session';
 
 declare global {
   interface Window {
@@ -25,7 +28,12 @@ function pedirEntrada(texto: string) {
 
 async function iniciar() {
   const fallo = new URLSearchParams(location.search).has('error') || location.hash.includes('error=');
-  const sb = createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce' } });
+  const sb = getClient();
+  // The panel has its own way out: signing out there also forgets the device.
+  // auth-js also signs out after a rate limit or server fault, which must not forget the device.
+  sb.auth.onAuthStateChange(
+    (event) => event === 'SIGNED_OUT' && !refreshFailed() && write(window, OWNER_KEY, ''),
+  );
   const aqui = `${location.origin}/agricultura/`;
   entrar.addEventListener('click', async () => {
     entrar.disabled = true;
@@ -41,8 +49,16 @@ async function iniciar() {
 
   const { data } = await sb.auth.getSession();
   if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+  // Where a sign-in started on another page. Read once, whatever happens next.
+  const vuelta = safeReturnPath(sessionStorage.getItem(RETURN_KEY));
+  sessionStorage.removeItem(RETURN_KEY);
   if (!data.session) {
     pedirEntrada(fallo ? 'Esa cuenta no tiene acceso.' : 'Entra con la cuenta autorizada.');
+    return;
+  }
+  if (vuelta) {
+    if ((await verifyOwner(sb)) === 'denied') pedirEntrada('Esa cuenta no tiene acceso.');
+    else location.replace(vuelta);
     return;
   }
   const llamar = async (method: string) => {
