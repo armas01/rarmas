@@ -1,0 +1,84 @@
+---
+// The frame every still scene shares: its own light, and one line style. Scenes are drawn on 400 x 300
+// and sit on the bottom edge; ground runs far past the sides so that any shape of tile is filled.
+interface Props {
+  hue: number;
+  /** Where the light comes from, as a CSS position. */
+  light?: string;
+}
+const { hue, light = '50% 80%' } = Astro.props;
+---
+
+<div class="drawing" style={`--h:${hue};--at:${light}`}>
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+    <slot />
+  </svg>
+</div>
+
+<style>
+  .drawing {
+    position: absolute;
+    inset: 0;
+    container-type: inline-size;
+    background:
+      radial-gradient(90% 80% at var(--at), hsl(var(--h) 85% 56% / 0.34), transparent 70%),
+      linear-gradient(to bottom, hsl(var(--h) 46% 8%), hsl(var(--h) 52% 17%));
+  }
+  svg {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    fill: none;
+    stroke: hsl(var(--h) 70% 84% / 0.8);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform-origin: 50% 100%;
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+  /* Small tiles come in closer to the subject. */
+  @container (max-width: 240px) {
+    svg {
+      left: -20%;
+      width: 140%;
+    }
+  }
+  svg :global(*) {
+    vector-effect: non-scaling-stroke;
+  }
+  svg :global(.faint) {
+    stroke: hsl(var(--h) 70% 84% / 0.3);
+  }
+  svg :global(.far) {
+    fill: hsl(var(--h) 42% 17%);
+    stroke: hsl(var(--h) 60% 74% / 0.35);
+  }
+  svg :global(.near) {
+    fill: hsl(var(--h) 40% 8%);
+    stroke: hsl(var(--h) 60% 76% / 0.5);
+  }
+  svg :global(.solid) {
+    fill: hsl(var(--h) 36% 13%);
+  }
+  svg :global(.accent) {
+    stroke: hsl(var(--h) 95% 70%);
+    stroke-width: 2.25;
+  }
+  svg :global(.glow) {
+    fill: hsl(var(--h) 95% 74%);
+    stroke: none;
+  }
+  svg :global(.paint) {
+    fill: hsl(var(--h) 90% 66% / 0.2);
+    stroke: none;
+  }
+  svg :global(.snow) {
+    fill: hsl(var(--h) 60% 90% / 0.3);
+    stroke: none;
+  }
+  svg :global(.dots) {
+    stroke: hsl(var(--h) 80% 92%);
+  }
+</style>

@@ -1,23 +1,21 @@
 ---
-import { getContent } from '../../content/schema';
-const content = getContent(Astro.currentLocale);
-
 interface Props {
-  /** A path under public/ (e.g. "/photos/andes.jpg"); null renders a placeholder frame. */
+  /** A path under public/ (e.g. "/photos/andes.jpg"); null shows the drawing given as children. */
   src: string | null;
   alt: string;
   caption?: string;
-  /** CSS aspect-ratio of the frame. */
-  ratio?: string;
+  /** CSS aspect-ratio of the frame; null when the layout around it gives the size. */
+  ratio?: string | null;
 }
 const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
 ---
 
-<figure class="slot" style={`aspect-ratio:${ratio}`}>
+<figure class="slot" style={ratio ? `aspect-ratio:${ratio}` : undefined}>
   {src ? (
     <img src={src} alt={alt} loading="lazy" decoding="async" />
   ) : (
     <div class="placeholder" role="img" aria-label={alt}>
+      <slot />
     </div>
   )}
   {caption && <figcaption>{caption}</figcaption>}
@@ -39,37 +37,28 @@ const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
     object-fit: cover;
   }
   .placeholder {
-    display: grid;
-    place-content: start center;
-    padding: var(--space-3) var(--space-2);
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    position: relative;
     background:
       radial-gradient(120% 90% at 20% 0%, rgb(61 123 255 / 0.18), transparent 60%),
       radial-gradient(100% 80% at 100% 100%, rgb(139 92 246 / 0.16), transparent 60%);
   }
+  /* A scrim keeps light text readable however bright what is behind it. */
   figcaption {
     position: absolute;
-    left: var(--space-2);
-    right: var(--space-2);
-    bottom: var(--space-2);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--text);
-  }
-  /* Over a photo, a scrim keeps light text readable however bright the picture is. */
-  img + figcaption {
     left: 0;
     right: 0;
     bottom: 0;
-    padding: var(--space-6) var(--space-2) var(--space-2);
-    background: linear-gradient(transparent, rgb(0 0 0 / 0.75) 60%);
+    padding: var(--space-6) var(--space-5) var(--space-3);
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.8) 55%);
     color: #fff;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  /* Small frames: less of the picture goes under the scrim. */
+  @media (max-width: 599px) {
+    figcaption {
+      padding: var(--space-5) var(--space-4) var(--space-3);
+    }
   }
 </style>

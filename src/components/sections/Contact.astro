@@ -70,4 +70,12 @@ const { contact } = content;
     justify-content: center;
     gap: 12px;
   }
+  /* The outline button needs a backing of its own against the brightest part of the sky. */
+  .cta :global(.btn-ghost) {
+    background: var(--surface);
+    border-color: var(--line);
+  }
+  .cta :global(.btn-ghost:hover) {
+    background: var(--surface-2);
+  }
 </style>

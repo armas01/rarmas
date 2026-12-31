@@ -57,7 +57,7 @@ body { width: 1200px; height: 630px; font-family: M; color: #f5f5f7; background:
 .wrap { position: absolute; inset: 72px 80px; display: flex; flex-direction: column; justify-content: space-between; }
 .top { display: flex; align-items: center; gap: 16px; font-size: 26px; font-weight: 600; color: rgb(245 245 247 / .7); }
 .top img { width: 52px; height: 52px; padding: 7px; border-radius: 14px; background: #fff; }
-h1 { font-size: 112px; font-weight: 800; letter-spacing: -0.045em; line-height: .98; max-width: 980px; }
+h1 { font-size: 112px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.04; max-width: 980px; }
 p { margin-top: 26px; font-size: 32px; font-weight: 600; background: linear-gradient(135deg, #3d7bff, #8b5cf6); -webkit-background-clip: text; color: transparent; }
 </style></head><body><span class="o a"></span><span class="o b"></span>
 <div class="wrap"><div class="top"><img src="${logoUrl}">Rodo Armas · ${v.eyebrow}</div>

@@ -101,7 +101,7 @@ const types: Record<string, string> = {
 };
 
 const fixtures: Record<string, string> = {
-  'index.html': '<section id="beyond"></section>',
+  'index.html': '<section id="photos"></section>',
   'es/index.html': '<html lang="es-CL"></html>',
   'card/index.html': '<main data-card></main>',
   'es/card/index.html': '<a>Guardar contacto</a>',

@@ -1,12 +1,11 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const views: [string, string[]][] = [
-  ['/', ['strategy', 'agents', 'timeline', 'beyond', 'projects']],
-  ['/es/', ['strategy', 'agents', 'timeline', 'beyond', 'projects']],
-];
+const sections = ['strategy', 'agents', 'path', 'projects', 'photos'];
+const top = (page: Page, id: string) =>
+  page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
 
-for (const [path, sections] of views)
+for (const path of ['/', '/es/']) {
   test(`nav links land each section below the navbar on ${path}`, async ({ page }) => {
     await page.goto(path);
     for (const id of sections) {
@@ -17,14 +16,43 @@ for (const [path, sections] of views)
             const navBottom = await page
               .locator('header[data-nav]')
               .evaluate((el) => el.getBoundingClientRect().bottom);
-            const top = await page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
-            return top >= navBottom - 2 && top < 400;
+            const y = await top(page, id);
+            return y >= navBottom - 2 && y < 400;
           },
-          { timeout: 4000 },
+          { message: id, timeout: 4000 },
         )
         .toBe(true);
     }
   });
+
+  test(`a direct address lands on each section of ${path}`, async ({ page }) => {
+    for (const id of sections) {
+      // A fresh page: a new # alone would race the end of the last smooth scroll.
+      await page.goto('about:blank');
+      await page.goto(`${path}#${id}`);
+      await expect.poll(() => top(page, id), { message: id }).toBeCloseTo(88, -1);
+      // Still there once everything near it has loaded.
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(300);
+      expect(await top(page, id), `${id} later`).toBeCloseTo(88, -1);
+    }
+  });
+
+  for (const [alias, id] of [
+    ['work', 'strategy'],
+    ['photography', 'strategy'],
+    ['astronomy', 'agents'],
+    ['timeline', 'path'],
+    ['motorcycling', 'path'],
+    ['adventure', 'projects'],
+    ['beyond', 'photos'],
+  ])
+    test(`former address ${path}#${alias} lands on #${id}`, async ({ page }) => {
+      await page.goto(`${path}#${alias}`);
+      await page.waitForLoadState('networkidle');
+      await expect.poll(() => top(page, id)).toBeCloseTo(88, -1);
+    });
+}
 
 test('mobile menu: open, trap, Esc, closes on widen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -115,29 +143,28 @@ test('view switch moves between the professional page and the card', async ({ pa
 });
 
 for (const [from, to] of [
-  ['', 'beyond'],
+  ['', 'photos'],
+  ['#life', 'photos'],
   ['#photography', 'strategy'],
   ['#making', 'robotics'],
-  ['#sport', 'adventure'],
-  ['#adventure', 'adventure'],
+  ['#sport', 'projects'],
+  ['#adventure', 'projects'],
 ])
   for (const prefix of ['', '/es'])
     test(`old link ${prefix}/life/${from} lands on #${to}`, async ({ page }) => {
       await page.goto(`${prefix}/life/${from}`);
       await expect(page).toHaveURL(new RegExp(`:\\d+${prefix}/#${to}$`));
-      await expect
-        .poll(() => page.locator(`#${to}`).evaluate((el) => Math.abs(el.getBoundingClientRect().top)))
-        .toBeLessThan(400);
+      await expect.poll(() => top(page, to)).toBeCloseTo(88, -1);
     });
 
-test('interest chapters and projects have no serious accessibility violations', async ({ page }) => {
+test('photos and projects have no serious accessibility violations', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#beyond article')).toHaveCount(4);
+  await expect(page.locator('#photos li')).toHaveCount(6);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect
     .poll(
       async () => {
-        const results = await new AxeBuilder({ page }).include('#beyond').include('#projects').analyze();
+        const results = await new AxeBuilder({ page }).include('#photos').include('#projects').analyze();
         return results.violations
           .filter((v) => v.impact === 'serious' || v.impact === 'critical')
           .map((v) => `${v.id}: ${v.nodes.length}`);
@@ -267,16 +294,38 @@ test.describe('phone navbar', () => {
       });
 });
 
+for (const [path, instagram] of [
+  ['/', 'More on Instagram'],
+  ['/es/', 'Más en Instagram'],
+])
+  test(`the gallery shows a described drawing in every frame on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const frames = page.locator('#photos li [role="img"]');
+    await expect(frames).toHaveCount(6);
+    for (const frame of await frames.all()) {
+      await expect(frame).toHaveAttribute('aria-label', /\S/);
+      await expect(frame.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
+    await expect(page.locator('#photos').getByRole('link', { name: instagram })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/rodo_armass/',
+    );
+  });
+
 for (const path of ['/', '/es/'])
-  test(`photo placeholder labels fit their slots at 320px on ${path}`, async ({ page }) => {
+  test(`gallery captions fit their frames at 320px on ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(path);
-    const clipped = await page.locator('.slot .placeholder').evaluateAll(
+    const captions = page.locator('#photos figcaption');
+    await expect(captions).toHaveCount(6);
+    const clipped = await captions.evaluateAll(
       (all) =>
         all.filter((el) => {
-          const label = el.querySelector('span')!;
-          const slot = el.parentElement!;
-          return el.scrollWidth > el.clientWidth || label.getBoundingClientRect().width > slot.clientWidth;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const text = range.getBoundingClientRect();
+          const frame = el.parentElement!.getBoundingClientRect();
+          return text.left < frame.left || text.right > frame.right || text.bottom > frame.bottom;
         }).length,
     );
     expect(clipped).toBe(0);
@@ -320,27 +369,23 @@ test('language links have touch targets of at least 44px', async ({ page }) => {
   expect(menuLang.width).toBeGreaterThanOrEqual(44);
 });
 
-test('the timeline line shows if its script fails to load', async ({ page }) => {
-  await page.route(/\/_astro\/draw-line\..*\.js$/, (r) => r.abort());
+test("a section's picture stays drawn if its script fails to load", async ({ page }) => {
+  await page.route(/\/_astro\/lens\..*\.js$/, (r) => r.abort());
   await page.goto('/');
-  await page.locator('#timeline').scrollIntoViewIfNeeded();
-  await expect(page.locator('.timeline')).toHaveAttribute('data-motion-state', 'done');
-  await expect(page.locator('[data-line-fill]')).toHaveCSS(
-    'transform',
-    /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
-  );
+  await page.locator('#strategy .visual').scrollIntoViewIfNeeded();
+  await expect(page.locator('#strategy .visual')).toHaveAttribute('data-motion-state', 'done');
+  await expect(page.locator('#strategy [data-sharp]')).toBeVisible();
+  // No control that would do nothing.
+  await expect(page.locator('#strategy input')).toBeHidden();
 });
 
-test('chapter visuals are wider than their text on desktop, on alternating sides', async ({ page }) => {
+test('the Strategy visual is wider than its text on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const chapters = await page.locator('#beyond article').all();
-  for (const [i, chapter] of chapters.entries()) {
-    const media = (await chapter.locator('.media').boundingBox())!;
-    const text = (await chapter.locator('.text').boundingBox())!;
-    expect(media.width / (media.width + text.width)).toBeCloseTo(0.58, 2);
-    expect(media.x < text.x).toBe(i % 2 === 0);
-  }
+  const media = (await page.locator('#strategy .visual').boundingBox())!;
+  const text = (await page.locator('#strategy .text').boundingBox())!;
+  expect(media.width / (media.width + text.width)).toBeCloseTo(0.6, 2);
+  expect(media.x).toBeLessThan(text.x);
 });
 
 // ---------------------------------------------------------------- keyboard
@@ -375,7 +420,8 @@ for (const width of [768, 1280])
       };
     }, FOCUSABLE);
     expect(all.join()).toContain('robotics:BUTTON:Close gripper');
-    expect(all.join()).toContain('adventure:BUTTON:Hike');
+    expect(all.join()).toContain(':BUTTON:Hike');
+    expect(all.join()).toContain('photos:A:More on Instagram');
     expect(reached).toEqual(all);
   });
 
@@ -501,43 +547,36 @@ test('the bar is opaque while the phone menu is open', async ({ page }) => {
 
 test('a nav click lands a section where a direct link does', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const top = (id: string) => page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
-  for (const id of ['strategy', 'timeline', 'beyond']) {
+  for (const id of sections) {
     // A fresh page: a new # alone would race the end of the last smooth scroll.
     await page.goto('about:blank');
     await page.goto(`/#${id}`);
-    await expect.poll(() => top(id), { message: `direct ${id}` }).toBeCloseTo(88, -1);
-    const direct = await top(id);
+    await expect.poll(() => top(page, id), { message: `direct ${id}` }).toBeCloseTo(88, -1);
+    const direct = await top(page, id);
     await page.goto('/');
     await page.locator(`header .nav-links a[href="#${id}"]`).click();
-    await expect.poll(async () => Math.abs((await top(id)) - direct), { message: id }).toBeLessThan(4);
+    await expect.poll(async () => Math.abs((await top(page, id)) - direct), { message: id }).toBeLessThan(4);
   }
 });
 
 for (const [width, height] of [
   [320, 568],
   [390, 844],
+  [768, 1024],
   [960, 800],
   [1360, 850],
 ])
-  test(`no chapter photo slot is left alone on a row at ${width}px`, async ({ page }) => {
+  test(`the gallery tiles its frames without holes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
-    const short = await page.locator('#beyond .photos').evaluateAll((lists) =>
-      lists.flatMap((list) => {
-        const rows = new Map<number, number[]>();
-        for (const item of list.children) {
-          const box = (item as HTMLElement).getBoundingClientRect();
-          const row = Math.round((item as HTMLElement).offsetTop);
-          rows.set(row, [...(rows.get(row) ?? []), box.width]);
-        }
-        // Three slots: every row spans the list. Two slots share one row.
-        if (list.children.length === 2) return rows.size === 1 ? [] : [list.closest('article')!.id];
-        const full = (list as HTMLElement).offsetWidth;
-        return [...rows.values()].every((w) => w.reduce((a, b) => a + b, 0) > full - 40)
-          ? []
-          : [list.closest('article')!.id];
-      }),
-    );
-    expect(short).toEqual([]);
+    const uncovered = await page.locator('#photos ul').evaluate((grid: HTMLElement) => {
+      const gap = parseFloat(getComputedStyle(grid).rowGap);
+      // Layout sizes, which the entrance animation does not move.
+      const covered = Array.from(grid.children as HTMLCollectionOf<HTMLElement>).reduce(
+        (sum, li) => sum + (li.offsetWidth + gap) * (li.offsetHeight + gap),
+        0,
+      );
+      return 1 - covered / ((grid.offsetWidth + gap) * (grid.offsetHeight + gap));
+    });
+    expect(Math.abs(uncovered)).toBeLessThan(0.01);
   });

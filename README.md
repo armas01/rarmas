@@ -8,14 +8,16 @@ Use Node 22.23.4 or later, then `npm ci`, `npm run sync` and `npm run dev`. `npm
 
 ## How it is put together
 
-| Page                                  | What it is                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `/`, `/es/`                           | Professional: work, interest chapters (`#beyond`), side projects (`#projects`) |
-| `/card/`, `/es/card/`                 | Business card, works offline through a service worker                          |
-| `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks                               |
-| `/privacy/`, `/es/privacy/`           | What is counted and how to opt out                                             |
-| `/agricultura/`                       | Private panel, also where sign-in returns                                      |
-| `/life/`                              | Old Personal page; redirects into the Professional page                        |
+| Page                                  | What it is                                               |
+| ------------------------------------- | -------------------------------------------------------- |
+| `/`, `/es/`                           | Professional: one trip from night to sunrise (see below) |
+| `/card/`, `/es/card/`                 | Business card, works offline through a service worker    |
+| `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks         |
+| `/privacy/`, `/es/privacy/`           | What is counted and how to opt out                       |
+| `/agricultura/`                       | Private panel, also where sign-in returns                |
+| `/life/`                              | Old Personal page; redirects into the Professional page  |
+
+The Professional page reads in this order: opening, `#strategy`, `#agents` and `#robotics`, `#path`, `#projects`, LinkedIn, `#photos`, `#contact`. One landscape sits behind all of it and each section sets the light it is seen in. Former addresses such as `#work` or `#beyond` still land on the matching section.
 
 - Pages are built ahead of time and hold only public content. Anything private is fetched after sign-in, never built into a page or committed here.
 - All public text is in `src/content/content.json` and `content.es.json`, validated by `src/content/schema.ts`. Change both together. Owner-only screens are in English.
@@ -49,9 +51,14 @@ To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL edi
 
 ## Adding content
 
-**A photo.** Put the file under `public/photos/` (resize it first; aim for well under 300 KB). In both content files set `src` on the slot, for example `"/photos/andes.jpg"`, with a real `alt` and `caption`. Slots are `about.portrait`, each `beyond.chapters[].photos[]` and each `projects.items[].image`. A `null` `src` shows the placeholder frame. No code change is needed.
+**A photo.** Put the file under `public/photos/` (resize it first; aim for well under 300 KB), then edit both content files:
 
-**A public project.** Add an entry to `projects.items` in both content files: `id`, `name`, `summary`, `status`, `href` (public link or `null`), `ownerHref` (link only the owner gets, or `null`) and `image`.
+- Gallery: in `gallery.photos[]`, set `src` (for example `"/photos/andes.jpg"`) on one of the six frames, with a real `alt` and `caption`. While `src` is `null`, the frame shows the drawing named by `drawing`, from `src/components/drawings/`.
+- Project: in `projects.items[]`, set `photo` to `{ "src": "/photos/name.jpg", "alt": "..." }`. While it is `null`, the card shows its drawing.
+
+The frames crop to fill, so keep the subject near the middle. No code change is needed.
+
+**A public project.** Add an entry to `projects.items` in both content files: `id`, `name`, `summary`, `status`, `href` (public link or `null`), `ownerHref` (link only the owner gets, or `null`), `line` (`ski`, `tennis` or `hike`: the kind of effort it was) and `photo` (or `null`).
 
 **A project that is not public yet.** While signed in, press Add project in the checklist on AI Designing and give it a name and, if it has one, a link (`https://…`, or a path on this site). It is stored only in the database; do not write its name in this repository. Its card on the Professional page is marked Private; a summary and status show only if set on its row in `sitio_proyectos`.
 
@@ -65,7 +72,7 @@ To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL edi
 
 `src/motion/` is a small registry. Markup opts in with `data-motion="name"`; options are `data-motion-*` attributes, passed as `ctx.options`. `registry.ts` looks each name up in `modules/index.ts` and calls the module with `(el, ctx)`; it may return a cleanup function. An unknown name or a thrown error shows the element in its final state.
 
-Anything heavy is wrapped in `lazyVisual` (`src/motion/lazy.ts`), so its code is downloaded only when the element is near the screen. The interest visuals in `src/motion/visuals/` work this way: use the `gsap` and `ScrollTrigger` given in `ctx`, stop any animation loop off screen and in a hidden tab, and keep the static drawing complete without JavaScript.
+Anything heavy is wrapped in `lazyVisual` (`src/motion/lazy.ts`), so its code is downloaded only when the section it is in comes near the screen or anything in that section gets focus. The visuals in `src/motion/visuals/` work this way: use the `gsap` and `ScrollTrigger` given in `ctx`, stop any animation loop off screen and in a hidden tab, and keep the static drawing complete without JavaScript.
 
 The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION` in `src/motion/prefers.ts`). Without JavaScript all content is visible.
 

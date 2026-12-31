@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { modules as registered } from '../../src/motion/modules/index';
-import { counter } from '../../src/motion/modules/counter';
-import { cursorGlow } from '../../src/motion/modules/cursor-glow';
 import { magnetic } from '../../src/motion/modules/magnetic';
 import { tilt } from '../../src/motion/modules/tilt';
 import type { MotionModule } from '../../src/motion/types';
@@ -10,8 +8,6 @@ import type { MotionModule } from '../../src/motion/types';
 // Some modules are registered as lazy loaders; test the modules themselves.
 const modules: Record<string, MotionModule> = {
   ...registered,
-  counter,
-  'cursor-glow': cursorGlow,
   magnetic,
   tilt,
 };
@@ -39,13 +35,6 @@ function makeCtx(finePointer = true) {
       getProperty: vi.fn(() => 0),
       delayedCall: vi.fn(),
       ticker: { add: vi.fn(), remove: vi.fn() },
-      timeline: vi.fn(() => {
-        const tl: any = { kill: vi.fn(), scrollTrigger: { kill: vi.fn() } };
-        tl.to = vi.fn(() => tl);
-        tl.fromTo = vi.fn(() => tl);
-        TIMELINES.push(tl);
-        return tl;
-      }),
     },
     ScrollTrigger: { create: vi.fn(() => ({ kill: vi.fn() })) },
     SplitText: { create: vi.fn(() => split) },
@@ -55,22 +44,11 @@ function makeCtx(finePointer = true) {
   };
   return { ctx, kills, split };
 }
-const TIMELINES: any[] = [];
 beforeEach(() => {
   document.body.innerHTML = '';
-  TIMELINES.length = 0;
 });
 
-const names = [
-  'reveal-words',
-  'reveal-up',
-  'scrub-words',
-  'counter',
-  'cursor-glow',
-  'hero-scale',
-  'magnetic',
-  'tilt',
-];
+const names = ['reveal-words', 'reveal-up', 'magnetic', 'tilt'];
 
 describe('modules A', () => {
   it('registers all names', () => {
@@ -78,11 +56,9 @@ describe('modules A', () => {
   });
 
   it.each(names)('%s returns a cleanup that kills its tweens', (name) => {
-    document.body.innerHTML =
-      '<div id="el" data-motion-to="10">Lorem ipsum dolor<span data-glow></span><span data-hero-frame></span></div>';
+    document.body.innerHTML = '<div id="el">Lorem ipsum dolor</div>';
     const el = document.getElementById('el')!;
     const { ctx, kills, split } = makeCtx();
-    ctx.options = { to: '10' };
     const cleanup = modules[name](el, ctx);
     expect(typeof cleanup).toBe('function');
     (cleanup as () => void)();
@@ -135,8 +111,8 @@ describe('modules A', () => {
     for (const t of kills) expect(t.kill).toHaveBeenCalled();
   });
 
-  it.each(['magnetic', 'tilt', 'cursor-glow'])('%s removes pointer listeners on cleanup', (name) => {
-    document.body.innerHTML = '<div id="el"><span data-glow></span></div>';
+  it.each(['magnetic', 'tilt'])('%s removes pointer listeners on cleanup', (name) => {
+    document.body.innerHTML = '<div id="el"></div>';
     const el = document.getElementById('el')!;
     const remove = vi.spyOn(el, 'removeEventListener');
     const { ctx } = makeCtx();
@@ -144,8 +120,8 @@ describe('modules A', () => {
     expect(remove).toHaveBeenCalledWith('pointermove', expect.any(Function));
   });
 
-  it.each(['magnetic', 'tilt', 'cursor-glow'])('%s is a no-op without a fine pointer', (name) => {
-    document.body.innerHTML = '<div id="el"><span data-glow></span></div>';
+  it.each(['magnetic', 'tilt'])('%s is a no-op without a fine pointer', (name) => {
+    document.body.innerHTML = '<div id="el"></div>';
     const el = document.getElementById('el')!;
     const add = vi.spyOn(el, 'addEventListener');
     const { ctx } = makeCtx(false);
@@ -169,27 +145,5 @@ describe('modules A', () => {
     for (const w of split.words) expect(w.hasAttribute('aria-hidden')).toBe(false);
     // SplitText adds aria-label by default, which is prohibited on <p>
     expect(ctx.SplitText.create).toHaveBeenCalledWith(el, expect.objectContaining({ aria: 'none' }));
-  });
-
-  it('scrub-words keeps text readable', () => {
-    document.body.innerHTML = '<p id="el">Lorem ipsum dolor</p>';
-    const el = document.getElementById('el')!;
-    const { ctx, split } = makeCtx();
-    modules['scrub-words'](el, ctx);
-    expect(el.hasAttribute('aria-label')).toBe(false);
-    for (const w of split.words) expect(w.hasAttribute('aria-hidden')).toBe(false);
-    expect(ctx.SplitText.create).toHaveBeenCalledWith(el, expect.objectContaining({ aria: 'none' }));
-  });
-
-  it('counter sets no aria-label, starts at 0 and restores final text on cleanup', () => {
-    document.body.innerHTML = '<span id="el">98%</span>';
-    const el = document.getElementById('el')!;
-    const { ctx } = makeCtx();
-    ctx.options = { to: '98', suffix: '%' };
-    const cleanup = modules['counter'](el, ctx) as () => void;
-    expect(el.hasAttribute('aria-label')).toBe(false);
-    expect(el.textContent).toBe('0%');
-    cleanup();
-    expect(el.textContent).toBe('98%');
   });
 });
