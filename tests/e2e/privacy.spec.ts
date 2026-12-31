@@ -36,7 +36,7 @@ for (const p of pages) {
     await expect(page.locator('main')).toContainText(p.optOut);
     await expect(page.locator('main')).toContainText(p.copy);
     await expect(page.locator('header nav a[aria-current="page"]')).toHaveCount(0);
-    await expect(page.locator('header .nav-links a').first()).toHaveAttribute('href', `${p.home}#work`);
+    await expect(page.locator('header .nav-links a').first()).toHaveAttribute('href', `${p.home}#strategy`);
     const results = await new AxeBuilder({ page }).analyze();
     expect(
       results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),

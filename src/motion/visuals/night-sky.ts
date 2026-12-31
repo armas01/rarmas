@@ -16,12 +16,11 @@ const DRIFT = [1.2, 2.4, 4.2];
 const SHIFT = [5, 11, 20];
 const COLORS = ['#f5f5f7', '#f5f5f7', '#f5f5f7', '#c6dcff', '#ffd9bd'];
 
-/** Drifting star field behind the hero, with a rare shooting star. */
+/** Drifting star field of the backdrop, with a rare shooting star. */
 const nightSky: MotionModule = (el, ctx) => {
   const canvas = el as HTMLCanvasElement;
   const g = canvas.getContext('2d');
   if (!g) return;
-  const host = canvas.closest('section') ?? canvas;
 
   let stars: Star[] = [];
   let width = 0;
@@ -119,7 +118,8 @@ const nightSky: MotionModule = (el, ctx) => {
   };
 
   const sync = () => {
-    const run = visible && !document.hidden;
+    // `data-still` holds the stars where they are (see backdrop.ts).
+    const run = visible && !document.hidden && !canvas.hasAttribute('data-still');
     canvas.dataset.running = String(run);
     if (run && !frame) {
       last = performance.now();
@@ -147,10 +147,9 @@ const nightSky: MotionModule = (el, ctx) => {
 
   const off = new AbortController();
   if (ctx.finePointer) {
-    host.addEventListener(
+    window.addEventListener(
       'pointermove',
-      (e) => {
-        const { clientX, clientY } = e as PointerEvent;
+      ({ clientX, clientY }) => {
         aim.x = 0.5 - clientX / window.innerWidth;
         aim.y = 0.5 - clientY / window.innerHeight;
       },
@@ -158,6 +157,7 @@ const nightSky: MotionModule = (el, ctx) => {
     );
   }
   document.addEventListener('visibilitychange', sync, { signal: off.signal });
+  canvas.addEventListener('sky:still', sync, { signal: off.signal });
   const sizes = new ResizeObserver(resize);
   sizes.observe(canvas);
   const io = new IntersectionObserver((entries) => {

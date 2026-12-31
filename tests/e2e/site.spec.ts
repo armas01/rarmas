@@ -2,8 +2,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const views: [string, string[]][] = [
-  ['/', ['work', 'agents', 'timeline', 'beyond', 'projects']],
-  ['/es/', ['work', 'agents', 'timeline', 'beyond', 'projects']],
+  ['/', ['strategy', 'agents', 'timeline', 'beyond', 'projects']],
+  ['/es/', ['strategy', 'agents', 'timeline', 'beyond', 'projects']],
 ];
 
 for (const [path, sections] of views)
@@ -63,7 +63,7 @@ test.describe('reduced motion', () => {
     await expect(page.locator('html')).not.toHaveClass(/reduced-motion/);
     await expect(page.locator('html')).toHaveClass(/lenis/);
     await expect
-      .poll(() => page.evaluate(() => document.querySelectorAll('#about .word').length))
+      .poll(() => page.evaluate(() => document.querySelectorAll('#top .word').length))
       .toBeGreaterThan(0);
   });
 });
@@ -82,19 +82,11 @@ test('content becomes visible if the motion bundle fails to load', async ({ page
   await page.goto('/');
   await page.waitForTimeout(3000);
   await expect(page.locator('html')).not.toHaveClass(/js-motion/);
-  expect(Number(await page.locator('#work h2').evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
+  expect(Number(await page.locator('#strategy h2').evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
 });
 
 test('no serious accessibility violations', async ({ page }) => {
   await page.goto('/');
-  // The About paragraph's words start dim and brighten with scroll: scan its settled state
-  await page.evaluate(() => {
-    const p = document.querySelector('.about-body')!;
-    window.scrollTo(0, p.getBoundingClientRect().bottom + scrollY - innerHeight * 0.3);
-  });
-  await expect
-    .poll(() => page.$eval('.about-body .word:last-child', (el) => getComputedStyle(el).opacity))
-    .toBe('1');
   // Re-scan until fades triggered by the scroll finish; a persistent violation still fails
   await expect
     .poll(
@@ -119,12 +111,12 @@ test('view switch moves between the professional page and the card', async ({ pa
   await expect(page).toHaveURL(/\/card\/$/);
   await expect(sw.locator('a[aria-current="page"]')).toHaveAttribute('aria-label', 'Card');
   await expect(page.locator('[data-flip]')).toHaveCount(1);
-  await expect(page.locator('#work')).toHaveCount(0);
+  await expect(page.locator('#strategy')).toHaveCount(0);
 });
 
 for (const [from, to] of [
   ['', 'beyond'],
-  ['#photography', 'photography'],
+  ['#photography', 'strategy'],
   ['#making', 'robotics'],
   ['#sport', 'adventure'],
   ['#adventure', 'adventure'],
@@ -140,7 +132,7 @@ for (const [from, to] of [
 
 test('interest chapters and projects have no serious accessibility violations', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#beyond article')).toHaveCount(5);
+  await expect(page.locator('#beyond article')).toHaveCount(4);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect
     .poll(
@@ -233,7 +225,7 @@ test.describe('Spanish', () => {
   test('pages are in Spanish with hreflang and a switch back to English', async ({ page }) => {
     await page.goto('/es/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es-CL');
-    await expect(page.locator('h1')).toHaveText('Curiosidad, con ingeniería.');
+    await expect(page.locator('h1')).toHaveText('Trazo la ruta y construyo la máquina.');
     await expect(page.locator('link[hreflang="en"]')).toHaveAttribute('href', 'https://rarmas.cl/');
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
@@ -510,7 +502,9 @@ test('the bar is opaque while the phone menu is open', async ({ page }) => {
 test('a nav click lands a section where a direct link does', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const top = (id: string) => page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
-  for (const id of ['work', 'timeline', 'beyond']) {
+  for (const id of ['strategy', 'timeline', 'beyond']) {
+    // A fresh page: a new # alone would race the end of the last smooth scroll.
+    await page.goto('about:blank');
     await page.goto(`/#${id}`);
     await expect.poll(() => top(id), { message: `direct ${id}` }).toBeCloseTo(88, -1);
     const direct = await top(id);
@@ -518,36 +512,6 @@ test('a nav click lands a section where a direct link does', async ({ page }) =>
     await page.locator(`header .nav-links a[href="#${id}"]`).click();
     await expect.poll(async () => Math.abs((await top(id)) - direct), { message: id }).toBeLessThan(4);
   }
-});
-
-for (const [path, label] of [
-  ['/', 'Portrait of Rodo Armas (Photo coming soon)'],
-  ['/es/', 'Retrato de Rodo Armas (Foto próximamente)'],
-])
-  test(`the portrait placeholder is labelled in the page language on ${path}`, async ({ page }) => {
-    await page.goto(path);
-    await expect(page.locator('.portrait [role="img"]')).toHaveAttribute('aria-label', label);
-  });
-
-test('a counter that is already on screen never drops back to zero', async ({ page }) => {
-  let release = () => {};
-  const slow = new Promise<void>((done) => (release = done));
-  await page.route(/\/_astro\/counter\..*\.js$/, async (route) => {
-    await slow;
-    await route.continue();
-  });
-  await page.goto('/');
-  const number = page.locator('#stats [data-motion="counter"]').nth(2);
-  await number.scrollIntoViewIfNeeded();
-  await expect(number).toHaveText('36h');
-  await number.evaluate((el) => {
-    const texts: string[] = [];
-    Object.assign(window, { texts });
-    new MutationObserver(() => texts.push(el.textContent!)).observe(el, { childList: true });
-  });
-  release();
-  await expect(number).toHaveAttribute('data-motion-state', 'done');
-  expect(await page.evaluate(() => (window as unknown as { texts: string[] }).texts)).toEqual([]);
 });
 
 for (const [width, height] of [

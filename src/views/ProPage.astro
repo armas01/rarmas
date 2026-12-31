@@ -2,10 +2,9 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/layout/Navbar.astro';
 import Footer from '../components/layout/Footer.astro';
+import Backdrop from '../components/layout/Backdrop.astro';
 import Hero from '../components/sections/Hero.astro';
-import Stats from '../components/sections/Stats.astro';
-import About from '../components/sections/About.astro';
-import Work from '../components/sections/Work.astro';
+import Strategy from '../components/sections/Strategy.astro';
 import Agents from '../components/sections/Agents.astro';
 import Timeline from '../components/sections/Timeline.astro';
 import Beyond from '../components/sections/Beyond.astro';
@@ -15,12 +14,11 @@ import Contact from '../components/sections/Contact.astro';
 ---
 
 <BaseLayout track="pro">
+  <Backdrop />
   <Navbar view="pro" />
-  <main id="main">
+  <main id="main" class="journey">
     <Hero />
-    <Stats />
-    <About />
-    <Work />
+    <Strategy />
     <Agents />
     <Timeline />
     <Beyond />
@@ -30,3 +28,49 @@ import Contact from '../components/sections/Contact.astro';
   </main>
   <Footer />
 </BaseLayout>
+
+<style>
+  /* Panels let the landscape through, and grey text is lighter because what is behind it changes. */
+  .journey {
+    --muted: rgb(245 245 247 / 0.76);
+    --surface: rgb(18 18 26 / 0.66);
+    --surface-2: rgb(34 34 46 / 0.7);
+    --line: rgb(255 255 255 / 0.13);
+    /* Light catching the top of a glass panel. */
+    --edge: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 24px 60px -24px rgb(0 0 0 / 0.6);
+  }
+  /* Asked for by the reader: solid panels and brighter text. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .journey {
+      --muted: rgb(245 245 247 / 0.9);
+      --surface: #14141c;
+      --surface-2: #22222d;
+      --line: rgb(255 255 255 / 0.3);
+    }
+  }
+  /* Accents take the colour of the light they are seen in. */
+  .journey :global([data-scene]) {
+    --accent-gradient: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  }
+  .journey :global([data-scene='cyan']) {
+    --accent-a: hsl(190 85% 58%);
+    --accent-b: hsl(212 90% 68%);
+  }
+  .journey :global([data-scene='ember']) {
+    --accent-a: hsl(18 96% 62%);
+    --accent-b: hsl(38 96% 64%);
+  }
+  .journey :global([data-scene='green']) {
+    --accent-a: hsl(156 62% 56%);
+    --accent-b: hsl(178 62% 56%);
+  }
+  .journey :global([data-scene='dawn']) {
+    --accent-a: hsl(38 98% 72%);
+    --accent-b: hsl(12 96% 72%);
+  }
+  /* The ground the trip ends on. */
+  .journey + :global(footer) {
+    background: linear-gradient(to bottom, transparent, rgb(8 8 13 / 0.88) 96px);
+    border-top: 0;
+  }
+</style>

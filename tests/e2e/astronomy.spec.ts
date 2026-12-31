@@ -194,8 +194,8 @@ test.describe('no javascript', () => {
 test.describe('hero sky', () => {
   test('sits behind the heading and buttons, which stay clickable', async ({ page }) => {
     await page.goto('/');
-    const sky = page.locator('#top canvas.sky');
-    await expect(sky).toHaveAttribute('aria-hidden', 'true');
+    const sky = page.locator('[data-backdrop] canvas.sky');
+    await expect(page.locator('[data-backdrop]')).toHaveAttribute('aria-hidden', 'true');
     await expect(sky).toHaveAttribute('data-running', 'true');
     expect(Number(await sky.getAttribute('data-stars'))).toBeLessThanOrEqual(220);
     await expect(page.locator('#top h1')).toBeVisible();
@@ -208,7 +208,7 @@ test.describe('hero sky', () => {
 
   test('follows a pixel-ratio change that comes without a resize', async ({ page }) => {
     await page.goto('/');
-    const sky = page.locator('#top canvas.sky');
+    const sky = page.locator('[data-backdrop] canvas.sky');
     await expect(sky).toHaveAttribute('data-running', 'true');
     const ratio = () => sky.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
     expect(await ratio()).toBeCloseTo(1, 1);
@@ -223,9 +223,9 @@ test.describe('hero sky', () => {
     await expect.poll(ratio).toBeCloseTo(2, 1);
   });
 
-  test('stops drawing off screen and starts again', async ({ page }) => {
+  test('holds still where the sky is not the subject, and starts again', async ({ page }) => {
     await page.goto('/');
-    const sky = page.locator('#top canvas.sky');
+    const sky = page.locator('[data-backdrop] canvas.sky');
     await expect(sky).toHaveAttribute('data-running', 'true');
     await page.locator('#contact').scrollIntoViewIfNeeded();
     await expect(sky).toHaveAttribute('data-running', 'false');

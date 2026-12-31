@@ -22,8 +22,8 @@
     ],
     "links": [
       {
-        "label": "Trabajo",
-        "href": "#work"
+        "label": "Estrategia",
+        "href": "#strategy"
       },
       {
         "label": "Agentes IA",
@@ -48,17 +48,31 @@
     }
   },
   "hero": {
-    "eyebrow": "Rodo Armas · Santiago, Chile",
-    "headline": "Curiosidad, con ingeniería.",
-    "lede": "Strategy & Planning en Uber Eats. Ingeniero de corazón. Combino pensamiento estratégico con agentes de IA para convertir ideas en acción.",
+    "headline": "Trazo la ruta y construyo la máquina.",
+    "lede": "Soy Rodo, analista de estrategia en Uber Eats e ingeniero de Santiago. Defino hacia dónde ir y construyo los agentes de IA que ayudan a llegar.",
     "primary": {
       "label": "Ver mi trabajo",
-      "href": "#work"
+      "href": "#strategy"
     },
     "secondary": {
-      "label": "Sobre mí",
-      "href": "#about"
-    }
+      "label": "Mi trayectoria",
+      "href": "#timeline"
+    },
+    "starsLabel": "Lo que hago",
+    "stars": [
+      {
+        "label": "Estrategia",
+        "href": "#strategy"
+      },
+      {
+        "label": "IA agéntica",
+        "href": "#agents"
+      },
+      {
+        "label": "Proyectos",
+        "href": "#projects"
+      }
+    ]
   },
   "card": {
     "name": "Rodo Armas",
@@ -90,60 +104,25 @@
     "ownerExit": "Verla como visitante",
     "cv": "CV"
   },
-  "stats": [
-    {
-      "value": 1,
-      "suffix": "",
-      "label": "Puntaje nacional #1, prueba de admisión universitaria"
-    },
-    {
-      "value": 1,
-      "suffix": "%",
-      "label": "Entre los mejores de mi generación, summa cum laude"
-    },
-    {
-      "value": 36,
-      "suffix": "h",
-      "label": "Para lanzar un MVP con IA en Platanus Hack"
-    },
-    {
-      "value": 4,
-      "suffix": "",
-      "label": "Años enseñando en la universidad"
-    }
-  ],
-  "about": {
-    "eyebrow": "Sobre mí",
-    "body": "Soy ingeniero civil industrial de la UC, con debilidad por los robots y los cielos nocturnos. De día trabajo en estrategia y planificación en Uber Eats, construyendo con agentes de IA para dedicar más tiempo a las decisiones que importan. Más abajo, más allá del CV, está lo que hago cuando nadie me lo pide.",
-    "portrait": {
-      "src": null,
-      "alt": "Retrato de Rodo Armas"
-    }
-  },
-  "work": {
-    "eyebrow": "Trabajo",
-    "title": "Donde las ideas se vuelven reales",
-    "projects": [
+  "strategy": {
+    "eyebrow": "Estrategia",
+    "title": "Decidir qué dejar fuera",
+    "body": "Ayudo a planificar el crecimiento de Uber Eats en Latinoamérica. Se parece a la fotografía: siempre hay demasiado en el cuadro y una sola cosa que importa.",
+    "hint": "Elige un paso o mueve el lente",
+    "aperture": "Apertura",
+    "chartAlt": "Ilustración: un gráfico borroso y recargado que se aclara a través del lente de una cámara.",
+    "steps": [
       {
-        "tag": "Estrategia",
-        "title": "Strategy & Planning en Uber Eats",
-        "summary": "Preguntas de planificación y crecimiento en Latinoamérica, del diagnóstico a la decisión.",
-        "href": "#timeline",
-        "cta": "Ver trayectoria"
+        "title": "Trazar la línea",
+        "body": "Proyecciones y modelos de demanda que dicen dónde esperamos llegar."
       },
       {
-        "tag": "IA agéntica",
-        "title": "Estrategia y desarrollo agéntico",
-        "summary": "Un puente MCP de conocimiento para que los agentes de IA de mi equipo encuentren queries, docs, decks y skills. Además: Lucas, un analista financiero con IA lanzado en 36 horas.",
-        "href": "#agents",
-        "cta": "Cómo funciona"
+        "title": "Encontrar la brecha",
+        "body": "Cuando la realidad se aleja del plan, busco el porqué antes de discutir qué hacer."
       },
       {
-        "tag": "Robótica",
-        "title": "Asistente de press de banca autónomo",
-        "summary": "Proyecto capstone en equipo donde lideré el diseño mecánico. Detecta una repetición fallida y ayuda, por menos de US$100.",
-        "href": "#robotics",
-        "cta": "Ver en robótica"
+        "title": "Elegir el camino de vuelta",
+        "body": "Dimensiono las opciones, descarto la mayoría y propongo una que valga la pena."
       }
     ]
   },
@@ -253,7 +232,7 @@
   "beyond": {
     "eyebrow": "Más allá del CV",
     "title": "Lo que me mantiene curioso",
-    "body": "Cinco cosas que me explican mejor que un cargo. Dale, tócalas.",
+    "body": "Algunas cosas que me explican mejor que un cargo. Dale, tócalas.",
     "chapters": [
       {
         "id": "astronomy",
@@ -277,37 +256,6 @@
             "src": null,
             "alt": "Foto de observatorio próximamente",
             "caption": "Observatorio"
-          }
-        ]
-      },
-      {
-        "id": "photography",
-        "eyebrow": "Fotografía",
-        "title": "A través de mi lente",
-        "body": "Siempre ando con una cámara. Encuadrar es sobre todo decidir qué dejar fuera, y eso sirve para todo lo demás.",
-        "hint": "Mueve el lente y cambia la apertura",
-        "labels": {
-          "aperture": "Apertura"
-        },
-        "cta": {
-          "label": "Más en Instagram",
-          "href": "https://www.instagram.com/rodo_armass/"
-        },
-        "photos": [
-          {
-            "src": null,
-            "alt": "Foto de paisaje próximamente",
-            "caption": "Paisaje"
-          },
-          {
-            "src": null,
-            "alt": "Foto de calle próximamente",
-            "caption": "Calle"
-          },
-          {
-            "src": null,
-            "alt": "Foto de retrato próximamente",
-            "caption": "Retrato"
           }
         ]
       },

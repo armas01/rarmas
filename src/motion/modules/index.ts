@@ -27,6 +27,7 @@ export const modules: Record<string, MotionModule> = {
   // Keep eager: without its triggers at boot, GSAP can send a jump to #section back to the top.
   'stack-cards': stackCards,
   'draw-line': lazyVisual(() => import('./draw-line').then((m) => ({ default: m.drawLine }))),
+  backdrop: lazyVisual(() => import('../visuals/backdrop')),
   'night-sky': lazyVisual(() => import('../visuals/night-sky')),
   constellations: lazyVisual(() => import('../visuals/constellations')),
   lens: lazyVisual(() => import('../visuals/lens')),

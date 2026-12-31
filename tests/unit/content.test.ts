@@ -6,8 +6,8 @@ import { ContentSchema, content, getContent } from '../../src/content/schema';
 describe('content', () => {
   it('placeholder content parses', () => {
     expect(content.hero.headline.length).toBeGreaterThan(0);
-    expect(content.stats).toHaveLength(4);
-    expect(content.work.projects).toHaveLength(3);
+    expect(content.hero.stars).toHaveLength(3);
+    expect(content.strategy.steps).toHaveLength(3);
     expect(content.timeline.entries).toHaveLength(4);
   });
   it('rejects missing headline', () => {
@@ -15,9 +15,9 @@ describe('content', () => {
     delete broken.hero.headline;
     expect(ContentSchema.safeParse(broken).success).toBe(false);
   });
-  it('rejects non-numeric stat value', () => {
+  it('rejects a missing step of Strategy', () => {
     const broken = structuredClone(raw) as any;
-    broken.stats[0].value = 'twelve';
+    broken.strategy.steps.pop();
     expect(ContentSchema.safeParse(broken).success).toBe(false);
   });
   it('rejects unknown chapter id', () => {
@@ -42,13 +42,18 @@ describe('locales', () => {
 
 describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
   const c = getContent(locale);
-  it('has two views, the CV role, five chapters and the public projects', () => {
+  it('has two views, the CV role, four chapters and the public projects', () => {
     expect(c.nav.views.map((v) => v.href)).toEqual(locale === 'es' ? ['/es/', '/es/card/'] : ['/', '/card/']);
-    expect(c.nav.links.map((l) => l.href)).toEqual(['#work', '#agents', '#timeline', '#beyond', '#projects']);
+    expect(c.nav.links.map((l) => l.href)).toEqual([
+      '#strategy',
+      '#agents',
+      '#timeline',
+      '#beyond',
+      '#projects',
+    ]);
     expect(c.card.role).toBe('Strategy & Planning Analyst');
     expect(c.beyond.chapters.map((x) => x.id)).toEqual([
       'astronomy',
-      'photography',
       'motorcycling',
       'robotics',
       'adventure',
@@ -65,12 +70,11 @@ describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
 describe('final wording', () => {
   const en = getContent('en');
   const es = getContent('es');
-  it('ends About by pointing further down', () => {
-    expect(en.about.body).toMatch(/Further down, beyond the CV, is what I do when nobody's asking\.$/);
-    expect(es.about.body).toMatch(/Más abajo, más allá del CV, está lo que hago cuando nadie me lo pide\.$/);
+  it('opens with the approved sentence', () => {
+    expect(en.hero.headline).toBe('I plan the route, then build the machine.');
+    expect(es.hero.headline).toBe('Trazo la ruta y construyo la máquina.');
   });
-  it('promises no story or photos that are not there yet', () => {
-    expect(JSON.stringify([en.work, es.work])).not.toMatch(/coming soon|viene pronto|progress|En desarrollo/);
+  it('keeps the footer note', () => {
     expect(en.contact.footerNote).toBe('Built in Santiago.');
     expect(es.contact.footerNote).toBe('Hecho en Santiago.');
   });
@@ -84,9 +88,7 @@ describe('final wording', () => {
       body: 'Enseñé software, optimización, cálculo y programación; lideré el equipo de Procesos de Manufactura desde julio de 2024.',
     });
   });
-  it('calls the 2024 build a capstone and an assistant in Spanish', () => {
-    expect(es.work.projects[2].summary).toMatch(/^Proyecto capstone/);
-    expect(es.work.projects[2].title).toMatch(/asistente de press de banca/i);
+  it('uses no English for the spotter in Spanish', () => {
     expect(JSON.stringify(es)).not.toMatch(/Proyecto de título|[Ss]potter/);
   });
   it('says what is counted, and that the Card keeps a copy', () => {

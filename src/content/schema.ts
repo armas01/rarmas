@@ -6,10 +6,17 @@ const Text = z.string().min(1);
 const Link = z.object({ label: Text, href: Text });
 
 const Slot = z.object({ src: Text.nullable(), alt: Text, caption: z.string() });
-const ChapterId = z.enum(['astronomy', 'photography', 'motorcycling', 'robotics', 'adventure']);
+const ChapterId = z.enum(['astronomy', 'motorcycling', 'robotics', 'adventure']);
 
 const Meta = z.object({ title: Text, description: Text });
-const Hero = z.object({ eyebrow: Text, headline: Text, lede: Text, primary: Link, secondary: Link });
+const Hero = z.object({
+  headline: Text,
+  lede: Text,
+  primary: Link,
+  secondary: Link,
+  starsLabel: Text,
+  stars: z.array(Link).length(3),
+});
 
 export const ContentSchema = z.object({
   meta: Meta,
@@ -52,17 +59,14 @@ export const ContentSchema = z.object({
     cv: Text,
     qrHint: Text,
   }),
-  stats: z.array(z.object({ value: z.number(), suffix: z.string(), label: Text })).length(4),
-  about: z.object({
-    eyebrow: Text,
-    body: Text,
-    // src: a path under public/ (e.g. "/me.jpg"); null renders a placeholder frame.
-    portrait: z.object({ src: Text.nullable(), alt: Text }),
-  }),
-  work: z.object({
+  strategy: z.object({
     eyebrow: Text,
     title: Text,
-    projects: z.array(z.object({ tag: Text, title: Text, summary: Text, href: Text, cta: Text })).length(3),
+    body: Text,
+    hint: Text, // how to interact with the lens
+    aperture: Text,
+    chartAlt: Text,
+    steps: z.array(z.object({ title: Text, body: Text })).length(3),
   }),
   agents: z.object({
     eyebrow: Text,
@@ -97,7 +101,7 @@ export const ContentSchema = z.object({
           photos: z.array(Slot).min(2),
         }),
       )
-      .length(5),
+      .length(4),
   }),
   projects: z.object({
     eyebrow: Text,

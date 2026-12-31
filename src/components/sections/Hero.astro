@@ -1,195 +1,81 @@
 ---
-import Tag from '../ui/Tag.astro';
 import Button from '../ui/Button.astro';
 import { getContent } from '../../content/schema';
 const content = getContent(Astro.currentLocale);
 const { hero } = content;
+// Percentages of the panel. The line joins the three in this order.
+const spots = [
+  { x: 13, y: 72 },
+  { x: 47, y: 24 },
+  { x: 84, y: 50 },
+];
 ---
 
-<section id="top" class="hero" data-motion="hero-scale cursor-glow" aria-labelledby="hero-title">
-  <div class="hero-frame" data-hero-frame>
-    <div class="orb orb-a" aria-hidden="true"></div>
-    <div class="orb orb-b" aria-hidden="true"></div>
-    <canvas class="sky" data-motion="night-sky" aria-hidden="true"></canvas>
-    <div class="grid" aria-hidden="true"></div>
-    <div class="glow" data-glow aria-hidden="true"></div>
-    <div class="dim" data-hero-dim aria-hidden="true"></div>
-
-    <div class="shell hero-inner">
-      <div class="hero-copy">
-        <Tag>{hero.eyebrow}</Tag>
-        <h1 id="hero-title" class="display" data-motion="reveal-words" data-motion-trigger="load">
-          {hero.headline}
-        </h1>
-        <p class="lede" data-motion="reveal-up" data-motion-trigger="load" data-motion-delay="0.5">
-          {hero.lede}
-        </p>
-        <div class="actions" data-motion="reveal-up" data-motion-trigger="load" data-motion-delay="0.7">
-          <Button href={hero.primary.href} magnetic>
-            {hero.primary.label}
-          </Button>
-          <Button href={hero.secondary.href} variant="ghost">
-            {hero.secondary.label}
-          </Button>
-        </div>
+<section id="top" class="hero" data-scene="night" aria-labelledby="hero-title">
+  <div class="shell inner">
+    <div class="copy">
+      <h1 id="hero-title" data-motion="reveal-words" data-motion-trigger="load">
+        {hero.headline}
+      </h1>
+      <p class="lede" data-motion="reveal-up" data-motion-trigger="load" data-motion-delay="0.5">
+        {hero.lede}
+      </p>
+      <div class="actions" data-motion="reveal-up" data-motion-trigger="load" data-motion-delay="0.7">
+        <Button href={hero.primary.href} magnetic>
+          {hero.primary.label}
+        </Button>
+        <Button href={hero.secondary.href} variant="ghost">
+          {hero.secondary.label}
+        </Button>
       </div>
-      <a class="scroll-cue" href="#stats" aria-label={content.ui.scrollNext}>
-        <span class="line" aria-hidden="true"></span>
-        <span class="arrow" aria-hidden="true">
-          ↓
-        </span>
-      </a>
     </div>
+    <nav class="stars" aria-label={hero.starsLabel}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {spots.slice(1).map((s, i) => (
+          <line x1={spots[i].x} y1={spots[i].y} x2={s.x} y2={s.y} />
+        ))}
+      </svg>
+      {hero.stars.map((s, i) => (
+        <a href={s.href} style={`left:${spots[i].x}%;top:${spots[i].y}%;--i:${i}`}>
+          <span class="star" aria-hidden="true"></span>
+          <span class="name">{s.label}</span>
+        </a>
+      ))}
+    </nav>
   </div>
 </section>
 
 <style>
   .hero {
-    overflow: clip;
+    display: flex;
     min-height: 100svh;
-    background: var(--bg);
-    color: var(--text);
-    display: flex;
-    padding: 0;
   }
-  /* The frame keeps a constant 28px radius and overhangs the viewport by 28px on each side,
-     so the corners are invisible at rest and appear as it scales down. Animating
-     border-radius instead would repaint the full-screen layer on every scroll frame. */
-  .hero-frame {
-    position: relative;
-    flex: 1;
-    margin-inline: -28px;
-    padding-inline: 28px;
-    border-radius: 28px;
-    min-height: 100svh;
-    display: flex;
-    align-items: flex-end;
-    overflow: hidden;
-    background: radial-gradient(120% 90% at 50% 0%, var(--surface-2) 0%, var(--bg) 62%), var(--bg);
-    transform-origin: center top;
-    will-change: transform;
-  }
-  /* Soft glows are drawn with gradients rather than filter: blur(), so they rasterize cheaply
-     and stay composited while they drift. */
-  .orb {
-    position: absolute;
-    border-radius: 50%;
-    opacity: 0.55;
-    pointer-events: none;
-    will-change: transform;
-  }
-  .orb-a {
-    width: min(78vw, 940px);
-    aspect-ratio: 1;
-    top: -12%;
-    right: -8%;
-    /* stepped stops approximate a gaussian falloff (what the old 90px blur produced) */
-    background: radial-gradient(
-      closest-side,
-      var(--accent-a),
-      color-mix(in srgb, var(--accent-a) 62%, transparent) 22%,
-      color-mix(in srgb, var(--accent-a) 30%, transparent) 45%,
-      color-mix(in srgb, var(--accent-a) 10%, transparent) 70%,
-      transparent
-    );
-    animation: drift-a 20s ease-in-out infinite alternate;
-  }
-  .orb-b {
-    width: min(72vw, 840px);
-    aspect-ratio: 1;
-    bottom: -18%;
-    left: -10%;
-    /* stepped stops approximate a gaussian falloff (what the old 90px blur produced) */
-    background: radial-gradient(
-      closest-side,
-      var(--accent-b),
-      color-mix(in srgb, var(--accent-b) 62%, transparent) 22%,
-      color-mix(in srgb, var(--accent-b) 30%, transparent) 45%,
-      color-mix(in srgb, var(--accent-b) 10%, transparent) 70%,
-      transparent
-    );
-    opacity: 0.45;
-    animation: drift-b 26s ease-in-out infinite alternate;
-  }
-  @keyframes drift-a {
-    from {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-    to {
-      transform: translate3d(-8%, 10%, 0) scale(1.15);
-    }
-  }
-  @keyframes drift-b {
-    from {
-      transform: translate3d(0, 0, 0) scale(1.1);
-    }
-    to {
-      transform: translate3d(12%, -8%, 0) scale(0.95);
-    }
-  }
-  /* Stars behind the text; the script sizes the bitmap */
-  .sky {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-  .grid {
-    position: absolute;
-    inset: 0;
-    opacity: 0.06;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, var(--text) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--text) 1px, transparent 1px);
-    background-size: 72px 72px;
-    mask-image: radial-gradient(80% 70% at 50% 40%, var(--text) 30%, transparent 100%);
-  }
-  .glow {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 480px;
-    height: 480px;
-    margin: -240px 0 0 -240px;
-    border-radius: 50%;
-    pointer-events: none;
-    opacity: 0.4;
-    will-change: transform;
-    background: radial-gradient(circle, var(--accent-a) 0%, transparent 65%);
-  }
-  .dim {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    background: #000;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .hero-inner {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
     gap: var(--space-6);
-    padding-top: calc(var(--nav-h) + var(--space-8));
-    padding-bottom: clamp(40px, 8vh, 88px);
+    padding-top: calc(var(--nav-h) + var(--space-5));
+    /* Clear of the nearest ridge, where the rider passes. */
+    padding-bottom: calc(11svh + var(--space-6));
   }
-  .hero-copy {
+  .copy {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-5);
-    max-width: min(100%, 1040px);
   }
-  .hero-copy h1 {
+  h1 {
+    max-width: 13ch;
+    font-size: clamp(2.5rem, 6.4vw, 6rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
     text-wrap: balance;
   }
   .lede {
-    max-width: 52ch;
-    font-size: clamp(1.0625rem, 1.6vw, 1.375rem);
+    max-width: 46ch;
+    font-size: clamp(1.0625rem, 1.5vw, 1.3125rem);
     line-height: 1.5;
     color: var(--muted);
   }
@@ -199,50 +85,102 @@ const { hero } = content;
     gap: var(--space-3);
     margin-top: var(--space-2);
   }
-  .scroll-cue {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--muted);
-    padding: var(--space-2);
-    border-radius: var(--radius-pill);
-  }
-  .scroll-cue:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 4px;
-  }
-  .line {
+
+  .stars {
     position: relative;
-    display: block;
-    width: 1px;
-    height: 72px;
-    overflow: hidden;
-    background: var(--line);
+    order: -1;
+    height: clamp(150px, 26svh, 260px);
   }
-  .line::after {
-    content: '';
+  .stars svg {
     position: absolute;
     inset: 0;
-    background: var(--accent-gradient);
-    animation: cue 2.2s var(--ease-out) infinite;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    /* The line is drawn from one star to the next. */
+    animation: link 1.4s var(--ease-out) 0.9s backwards;
   }
-  @keyframes cue {
+  .stars line {
+    stroke: hsl(222 90% 80% / 0.6);
+    stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
+  }
+  .stars a {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--space-1);
+    min-width: 44px;
+    min-height: 44px;
+    /* The star itself, not the box, sits on the line. */
+    transform: translate(-50%, -14px);
+    border-radius: var(--radius-1);
+    animation: rise 0.8s var(--ease-out) calc(0.6s + var(--i) * 0.5s) backwards;
+  }
+  .star {
+    display: block;
+    width: 28px;
+    height: 28px;
+    background: radial-gradient(circle, #fff 0 3.5px, hsl(222 95% 78% / 0.55) 4.5px, transparent 13px);
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  .name {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .stars a:is(:hover, :focus-visible) .star {
+    transform: scale(1.7);
+  }
+  .stars a:active .star {
+    transform: scale(1.35);
+    transition-duration: 0.1s;
+  }
+  /* The middle star is the top of the figure: its name goes above, clear of the lines. */
+  .stars a:nth-of-type(2) {
+    transform: translate(-50%, calc(14px - 100%));
+  }
+  .stars a:nth-of-type(2) .star {
+    order: 1;
+  }
+  @keyframes link {
     from {
-      transform: translateY(-100%);
+      clip-path: inset(-4px 100% -4px 0);
     }
     to {
-      transform: translateY(100%);
+      clip-path: inset(-4px 0 -4px 0);
     }
   }
-  .arrow {
-    font-size: 1rem;
-    line-height: 1;
+  @keyframes rise {
+    from {
+      opacity: 0;
+    }
   }
-  @media (max-width: 640px) {
-    .scroll-cue {
-      display: none;
+  @media (min-width: 900px) {
+    .inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+      align-items: end;
+    }
+    .stars {
+      order: 0;
+      align-self: stretch;
+      height: auto;
+      min-height: 420px;
+    }
+    .name {
+      font-size: 1.25rem;
+    }
+    .star {
+      width: 36px;
+      height: 36px;
+    }
+    .stars a {
+      transform: translate(-50%, -18px);
+    }
+    .stars a:nth-of-type(2) {
+      transform: translate(-50%, calc(18px - 100%));
     }
   }
 </style>

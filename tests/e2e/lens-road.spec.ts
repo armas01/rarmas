@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-const lens = (page: Page) => page.locator('#photography .visual');
+const lens = (page: Page) => page.locator('#strategy .visual');
 const road = (page: Page) => page.locator('#motorcycling .visual');
 
 async function openLens(page: Page) {
@@ -32,11 +32,11 @@ test('the lens follows the pointer and goes back to rest', async ({ page }) => {
 test('the arrow keys move the lens and Home brings it back', async ({ page }) => {
   await openLens(page);
   const rest = await ringCentre(page);
-  const steer = lens(page).getByRole('application', { name: /Move the lens/ });
+  const steer = lens(page).getByRole('application', { name: /move the lens/ });
   await steer.focus();
   await expect(steer).toHaveCSS('outline-style', 'solid');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x - 0.32, 1);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x + 0.16, 1);
   const scrolled = await page.evaluate(() => window.scrollY);
   await page.keyboard.press('ArrowUp');
   await expect.poll(async () => (await ringCentre(page)).y).toBeLessThan(rest.y - 0.04);
@@ -120,8 +120,10 @@ test('a vertical swipe leaves the lens alone, a sideways drag moves it', async (
   await drag(4, 60);
   await page.waitForTimeout(900);
   expect((await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
-  await drag(-60, 8);
-  await expect.poll(async () => (await ringCentre(page)).x).toBeLessThan(rest.x - 0.2);
+  // Grabbed away from its centre, the lens keeps that distance: it moves by what the finger moved.
+  await drag(100, 8);
+  const { width } = (await lens(page).boundingBox())!;
+  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x + 100 / width, 1);
 });
 
 for (const [width, height] of [
@@ -143,7 +145,7 @@ for (const [width, height] of [
 test('the aperture works with the arrow keys and announces the stop', async ({ page }) => {
   await openLens(page);
   const slider = page.getByRole('slider', { name: 'Aperture' });
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/2.8');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'f/4');
   const clip = () =>
     lens(page)
       .locator('[data-sharp]')
@@ -155,11 +157,11 @@ test('the aperture works with the arrow keys and announces the stop', async ({ p
   const [clipBefore, blurBefore] = [await clip(), await blur()];
   await slider.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/4');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'f/5.6');
   await expect.poll(clip).not.toBe(clipBefore);
   expect(await blur()).not.toBe(blurBefore);
   await page.keyboard.press('ArrowLeft');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/2.8');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'f/4');
   expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 

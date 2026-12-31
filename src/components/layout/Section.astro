@@ -1,13 +1,17 @@
 ---
+import type { Scene } from '../../motion/visuals/backdrop';
+
 interface Props {
   id: string;
   theme?: 'dark' | 'light';
   labelledby?: string;
+  /** The light of the backdrop while this section is in view. Lets the backdrop through. */
+  scene?: Scene;
 }
-const { id, theme = 'dark', labelledby } = Astro.props;
+const { id, theme = 'dark', labelledby, scene } = Astro.props;
 ---
 
-<section id={id} data-theme={theme} aria-labelledby={labelledby} class="section">
+<section id={id} data-theme={theme} data-scene={scene} aria-labelledby={labelledby} class="section">
   <slot />
 </section>
 
@@ -16,5 +20,8 @@ const { id, theme = 'dark', labelledby } = Astro.props;
     padding-block: clamp(96px, 14vw, 160px);
     background: var(--bg);
     color: var(--text);
+  }
+  .section[data-scene] {
+    background: none;
   }
 </style>

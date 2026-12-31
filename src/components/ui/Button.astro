@@ -78,7 +78,9 @@ const { href, variant = 'primary', magnetic = false, external = false, class: cl
   .btn:hover .btn-arrow {
     transform: translate(2px, -2px);
   }
+  /* The press is felt at once; letting go is soft. */
   .btn:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
+    transition-duration: 0.1s;
   }
 </style>

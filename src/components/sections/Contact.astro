@@ -8,8 +8,7 @@ const content = getContent(Astro.currentLocale);
 const { contact } = content;
 ---
 
-<Section id="contact" labelledby="contact-title">
-  <div class="orb" aria-hidden="true"></div>
+<Section id="contact" scene="dawn" labelledby="contact-title">
   <div class="shell inner">
     <p class="eyebrow">{contact.eyebrow}</p>
     <h2 id="contact-title" class="contact-title" data-motion="reveal-words">
@@ -33,23 +32,6 @@ const { contact } = content;
     position: relative;
     overflow: hidden;
   }
-  .orb {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: min(90vw, 900px);
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      var(--accent-a),
-      color-mix(in srgb, var(--accent-b) 55%, transparent) 50%,
-      transparent
-    );
-    opacity: 0.3;
-    pointer-events: none;
-  }
   .inner {
     position: relative;
     display: flex;
@@ -72,6 +54,11 @@ const { contact } = content;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+  /* Room for the tails of g and q, which the clip would cut. */
+  .contact-title :global(.word) {
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
   }
   :global(html.js-motion) .contact-title:has(:global(.word)) {
     background: none;

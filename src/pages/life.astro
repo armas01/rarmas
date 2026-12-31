@@ -14,7 +14,7 @@ const home = es ? '/es/' : '/';
     <meta name="robots" content="noindex" />
     <link rel="canonical" href={new URL(home, 'https://rarmas.cl')} />
     <script is:inline define:vars={{ home }}>
-      const chapters = { '#photography': 'photography', '#making': 'robotics' };
+      const chapters = { '#photography': 'strategy', '#making': 'robotics' };
       chapters['#sport'] = chapters['#adventure'] = 'adventure';
       location.replace(home + '#' + (chapters[location.hash] || 'beyond'));
     </script>

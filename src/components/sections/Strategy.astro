@@ -1,0 +1,467 @@
+---
+import Section from '../layout/Section.astro';
+import { STOPS, STOP_ANGLE, FOCUS, apertureToView, bladePath } from '../../motion/visuals/lens';
+import { getContent } from '../../content/schema';
+const { strategy } = getContent(Astro.currentLocale);
+
+// The static state: f/4, on the first step.
+const INDEX = 2;
+const { radius, blur } = apertureToView(STOPS[INDEX]);
+const x = FOCUS[0].x * 100;
+const y = FOCUS[0].y * 100;
+// circle() percentages are relative to the diagonal over √2 (707 units here).
+const clip = `circle(${((radius / 707.1) * 100).toFixed(2)}% at ${x}% ${y}%)`;
+const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
+
+// An invented series, drawn as a ridge. It leaves the plan at 370 and is back on it at 740.
+const plan = 'M-60 442 C 180 392 300 300 420 262 S 660 190 860 100';
+const real =
+  '-60 446 L-10 428 L30 432 L70 402 L104 414 L142 382 L176 388 L212 350 L248 356 L292 318 L330 316 L368 322 L404 366 L440 396 L474 384 L506 352 L540 338';
+const points = real.split(' L').map((p) => p.split(' ').map(Number));
+
+// Everything else on the table: what the lens leaves out. A fixed sequence, so builds are the same.
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const between = (a: number, b: number) => Math.round(a + rand() * (b - a));
+const bars = Array.from({ length: 34 }, (_, i) => ({ x: -40 + i * 26, h: between(20, 190) }));
+const wires = Array.from({ length: 7 }, () => {
+  const base = between(120, 470);
+  return `M${Array.from({ length: 12 }, (_, i) => `${-60 + i * 84} ${base + between(-70, 70)}`).join(' L')}`;
+});
+const dots = Array.from({ length: 70 }, () => ({
+  x: between(-30, 830),
+  y: between(60, 520),
+  r: between(3, 9),
+}));
+const labels = Array.from({ length: 16 }, () => ({
+  x: between(0, 700),
+  y: between(50, 540),
+  w: between(40, 120),
+}));
+---
+
+<Section id="strategy" scene="violet" labelledby="strategy-title">
+  <div class="shell wide">
+    <div class="visual" data-motion="lens" role="group" aria-label={strategy.chartAlt}>
+      <div class="scene" data-scene-art aria-hidden="true">
+        <svg
+          class="view soft"
+          data-blur
+          style={`filter:blur(${(blur * 0.6).toFixed(1)}px)`}
+          viewBox="0 0 800 600"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          {bars.map((b) => (
+            <rect class="bar" x={b.x} y={520 - b.h} width="15" height={b.h} />
+          ))}
+          <path class="mass" d={`M${real} L640 372 L720 330 L860 300 V660 H-60 Z`} />
+          {wires.map((d, i) => (
+            <path class={`wire w${i % 3}`} d={d} />
+          ))}
+          {dots.map((d) => (
+            <circle class="dot" cx={d.x} cy={d.y} r={d.r} />
+          ))}
+          {labels.map((l) => (
+            <rect class="label" x={l.x} y={l.y} width={l.w} height="9" rx="4" />
+          ))}
+        </svg>
+        <svg
+          class="view sharp"
+          data-sharp
+          style={`clip-path:${clip}`}
+          viewBox="0 0 800 600"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <linearGradient id="ridge-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="hsl(265 60% 46%)" stop-opacity="0.75"></stop>
+              <stop offset="0.7" stop-color="hsl(265 50% 26%)" stop-opacity="0.1"></stop>
+            </linearGradient>
+          </defs>
+          <rect class="paper" x="-60" y="-60" width="920" height="720"></rect>
+          <path class="rule" d="M-60 180 H860 M-60 270 H860 M-60 360 H860 M-60 450 H860 M-60 520 H860"></path>
+          <path class="mass" fill="url(#ridge-fill)" d={`M${real} L540 660 H-60 Z`}></path>
+          <path
+            class="gap"
+            d="M368 322 L404 366 L440 396 L474 384 L506 352 L540 338 L540 222 L420 262 L368 281 Z"
+          ></path>
+          <path class="plan" d={plan}></path>
+          <path class="real" d={`M${real}`}></path>
+          {points.map(([px, py]) => (
+            <circle class="point" cx={px} cy={py} r="4.5" />
+          ))}
+          <path
+            class="measure"
+            d="M440 266 V384 M432 274 L440 264 L448 274 M432 376 L440 386 L448 376"
+          ></path>
+          <path class="option" d="M540 338 C 620 352 700 356 860 350"></path>
+          <path class="option" d="M540 338 C 620 326 690 280 860 262"></path>
+          <path class="choice" d="M540 338 C 600 318 640 232 742 152"></path>
+          <circle class="start" cx="540" cy="338" r="7"></circle>
+          <path class="flag" d="M742 152 V112 L772 122 L742 133"></path>
+        </svg>
+        <svg
+          class="ring"
+          data-ring
+          viewBox="-132 -132 264 264"
+          style={`left:${x}%;top:${y}%;width:${((radius * 2.64) / 8).toFixed(2)}%`}
+        >
+          <path class="blades" data-blades d={bladePath(STOPS[INDEX])}></path>
+          <circle class="band" r="113"></circle>
+          <circle class="edge" r="101"></circle>
+          <circle class="edge" r="126"></circle>
+          {ticks.map((a) => (
+            <path class="tick" d="M0 -126 V-121.5" transform={`rotate(${a})`} />
+          ))}
+          <g class="marks" data-marks style={`transform:rotate(${-INDEX * STOP_ANGLE}deg)`}>
+            {STOPS.map((f, i) => (
+              <text transform={`rotate(${i * STOP_ANGLE})`} y="-106">
+                {f}
+              </text>
+            ))}
+          </g>
+          <path class="index" d="M-5 -135 H5 L0 -125 Z"></path>
+        </svg>
+      </div>
+
+      {/* Arrow keys move the lens; only there once the script is. */}
+      <div class="steer" data-steer tabindex="0" role="application" aria-label={strategy.hint}></div>
+
+      <div class="control" data-control>
+        <span aria-hidden="true">{strategy.aperture}</span>
+        <input
+          type="range"
+          min="0"
+          max={STOPS.length - 1}
+          step="1"
+          value={INDEX}
+          aria-label={strategy.aperture}
+          aria-valuetext={`f/${STOPS[INDEX]}`}
+        />
+        <output aria-hidden="true">f/{STOPS[INDEX]}</output>
+      </div>
+    </div>
+
+    <div class="text" data-motion="reveal-up">
+      <p class="eyebrow">{strategy.eyebrow}</p>
+      <h2 id="strategy-title">{strategy.title}</h2>
+      <p class="body">{strategy.body}</p>
+      <ol class="steps">
+        {strategy.steps.map((s, i) => (
+          <li>
+            <h3>
+              <button type="button" data-step aria-pressed={i === 0 ? 'true' : 'false'}>
+                {s.title}
+              </button>
+            </h3>
+            <p>{s.body}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="hint">{strategy.hint}</p>
+    </div>
+  </div>
+</Section>
+
+<style>
+  .wide {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 80px);
+    align-items: center;
+  }
+  @media (min-width: 900px) {
+    .wide {
+      grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+    }
+  }
+  .visual {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-3);
+    border: 1px solid var(--line);
+    background: hsl(262 40% 9% / 0.55);
+    box-shadow: var(--edge);
+    touch-action: pan-y;
+  }
+  .visual[data-ready] {
+    cursor: crosshair;
+  }
+  /* Larger than the frame so the blur never shows a faded border. */
+  .scene {
+    position: absolute;
+    inset: -20px;
+  }
+  .view {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .soft {
+    will-change: transform;
+  }
+  .soft .mass {
+    fill: hsl(262 46% 38% / 0.8);
+  }
+  .bar {
+    fill: hsl(265 55% 66% / 0.42);
+  }
+  .wire {
+    fill: none;
+    stroke: hsl(265 75% 80% / 0.8);
+    stroke-width: 4;
+  }
+  .w1 {
+    stroke: hsl(222 90% 74% / 0.75);
+  }
+  .w2 {
+    stroke: hsl(310 65% 74% / 0.65);
+  }
+  .dot {
+    fill: hsl(265 85% 88% / 0.75);
+  }
+  .label {
+    fill: hsl(265 40% 90% / 0.65);
+  }
+
+  .paper {
+    fill: hsl(262 42% 8%);
+  }
+  .sharp :is(path, circle) {
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .rule {
+    stroke: hsl(265 40% 80% / 0.14);
+    stroke-width: 1;
+  }
+  .plan {
+    fill: none;
+    stroke: hsl(265 60% 88% / 0.9);
+    stroke-width: 2;
+    stroke-dasharray: 3 7;
+  }
+  .real {
+    fill: none;
+    stroke: hsl(265 95% 80%);
+    stroke-width: 3;
+  }
+  .point {
+    fill: hsl(262 42% 8%);
+    stroke: hsl(265 95% 86%);
+    stroke-width: 2;
+  }
+  .gap {
+    fill: hsl(20 92% 58% / 0.26);
+  }
+  .measure {
+    fill: none;
+    stroke: hsl(24 96% 68%);
+    stroke-width: 2.25;
+  }
+  .option {
+    fill: none;
+    stroke: hsl(265 35% 80% / 0.4);
+    stroke-width: 2;
+    stroke-dasharray: 2 7;
+  }
+  .choice {
+    fill: none;
+    stroke: hsl(156 66% 62%);
+    stroke-width: 3.5;
+  }
+  .start,
+  .flag {
+    fill: hsl(156 66% 62%);
+    stroke: hsl(156 66% 62%);
+    stroke-width: 2;
+  }
+
+  .ring {
+    position: absolute;
+    aspect-ratio: 1;
+    overflow: visible;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .ring :is(path, circle) {
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .blades {
+    fill: hsl(258 14% 16% / 0.4);
+    stroke: hsl(265 30% 82% / 0.65);
+    stroke-width: 1.25;
+  }
+  .band {
+    fill: none;
+    stroke: #121116;
+    stroke-width: 24;
+    /* the barrel scales with the lens, unlike the line art */
+    vector-effect: none !important;
+  }
+  .edge {
+    fill: none;
+    stroke: hsl(265 35% 88%);
+    stroke-width: 1.75;
+  }
+  .tick {
+    stroke: hsl(265 30% 82% / 0.65);
+    stroke-width: 1;
+  }
+  .marks {
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  text {
+    fill: hsl(265 40% 90%);
+    font-size: 12px;
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .index {
+    fill: hsl(265 90% 72%);
+  }
+
+  .steer {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .steer:focus-visible {
+    outline: 2px solid hsl(265 90% 80%);
+    outline-offset: -4px;
+  }
+  .visual[data-ready] .steer {
+    display: block;
+  }
+  /* Narrow frames: the picture sits higher, so its subject clears the aperture control. */
+  .visual[data-compact] .scene {
+    top: -84px;
+    bottom: -6px;
+  }
+
+  .control {
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+    display: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: rgb(10 10 11 / 0.82);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: auto;
+  }
+  .visual[data-ready] .control {
+    display: flex;
+  }
+  output {
+    min-width: 4.5ch;
+    color: hsl(265 90% 82%);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    accent-color: hsl(265 85% 72%);
+    cursor: pointer;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  h2 {
+    margin-top: var(--space-4);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .body {
+    margin-top: var(--space-5);
+    max-width: 48ch;
+    color: var(--muted);
+  }
+  .steps {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    position: relative;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-1);
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out);
+  }
+  .steps li:has(button[aria-pressed='true']) {
+    border-color: hsl(265 70% 76% / 0.4);
+    background: hsl(265 60% 55% / 0.16);
+  }
+  .steps button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* The whole step is the button. */
+  .steps button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .steps button:focus-visible {
+    outline: 2px solid hsl(265 90% 80%);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  /* Answers the press itself, not the release. */
+  .steps li:has(button:active) {
+    transform: scale(0.985);
+    transition-duration: 0.1s;
+  }
+  .steps p {
+    margin-top: var(--space-1);
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .hint {
+    margin-top: var(--space-4);
+    padding-inline: var(--space-4);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(265 85% 80%);
+  }
+</style>

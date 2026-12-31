@@ -22,8 +22,8 @@
     ],
     "links": [
       {
-        "label": "Work",
-        "href": "#work"
+        "label": "Strategy",
+        "href": "#strategy"
       },
       {
         "label": "AI agents",
@@ -48,17 +48,31 @@
     }
   },
   "hero": {
-    "eyebrow": "Rodo Armas · Santiago, Chile",
-    "headline": "Curiosity, engineered.",
-    "lede": "Strategy & Planning at Uber Eats. Engineer at heart. I pair strategic thinking with AI agents to turn ideas into action.",
+    "headline": "I plan the route, then build the machine.",
+    "lede": "I'm Rodo, a strategy analyst at Uber Eats and an engineer from Santiago. I work out where to go, then build the AI agents that help get there.",
     "primary": {
       "label": "See my work",
-      "href": "#work"
+      "href": "#strategy"
     },
     "secondary": {
-      "label": "About me",
-      "href": "#about"
-    }
+      "label": "My path",
+      "href": "#timeline"
+    },
+    "starsLabel": "What I do",
+    "stars": [
+      {
+        "label": "Strategy",
+        "href": "#strategy"
+      },
+      {
+        "label": "Agentic AI",
+        "href": "#agents"
+      },
+      {
+        "label": "Projects",
+        "href": "#projects"
+      }
+    ]
   },
   "card": {
     "name": "Rodo Armas",
@@ -90,60 +104,25 @@
     "ownerExit": "See it as a visitor",
     "cv": "CV"
   },
-  "stats": [
-    {
-      "value": 1,
-      "suffix": "",
-      "label": "National #1 score, university admission test"
-    },
-    {
-      "value": 1,
-      "suffix": "%",
-      "label": "Top of my engineering class, summa cum laude"
-    },
-    {
-      "value": 36,
-      "suffix": "h",
-      "label": "To ship an AI MVP at Platanus Hack"
-    },
-    {
-      "value": 4,
-      "suffix": "",
-      "label": "Years teaching at university"
-    }
-  ],
-  "about": {
-    "eyebrow": "About",
-    "body": "I'm an industrial engineer from PUC Chile with a soft spot for robots and night skies. By day I work on strategy and planning at Uber Eats, building with AI agents so more of my time goes to the decisions that matter. Further down, beyond the CV, is what I do when nobody's asking.",
-    "portrait": {
-      "src": null,
-      "alt": "Portrait of Rodo Armas"
-    }
-  },
-  "work": {
-    "eyebrow": "Work",
-    "title": "Where ideas become real",
-    "projects": [
+  "strategy": {
+    "eyebrow": "Strategy",
+    "title": "Deciding what to leave out",
+    "body": "I help plan growth for Uber Eats across Latin America. It works like photography: there is always too much in the frame, and one thing that matters.",
+    "hint": "Pick a step, or move the lens yourself",
+    "aperture": "Aperture",
+    "chartAlt": "Illustration: a blurred, crowded chart that becomes clear through a camera lens.",
+    "steps": [
       {
-        "tag": "Strategy",
-        "title": "Strategy & Planning at Uber Eats",
-        "summary": "Planning and growth questions across Latin America, from diagnosis to decision.",
-        "href": "#timeline",
-        "cta": "See the timeline"
+        "title": "Set the line",
+        "body": "Forecasts and demand models that say where we expect to land."
       },
       {
-        "tag": "Agentic AI",
-        "title": "Agentic strategy & development",
-        "summary": "An MCP knowledge bridge that lets my team's AI agents find queries, docs, decks and skills. Also: Lucas, an AI finance analyst shipped in 36 hours.",
-        "href": "#agents",
-        "cta": "How it works"
+        "title": "Find the gap",
+        "body": "When reality leaves the plan, I work out why before we debate what to do."
       },
       {
-        "tag": "Robotics",
-        "title": "Autonomous bench-press spotter",
-        "summary": "Capstone team build where I led the mechanical design. Detects a failed rep and steps in, for under $100.",
-        "href": "#robotics",
-        "cta": "See it in robotics"
+        "title": "Pick the way back",
+        "body": "I size the options, drop most of them, and bring one worth acting on."
       }
     ]
   },
@@ -253,7 +232,7 @@
   "beyond": {
     "eyebrow": "Beyond the CV",
     "title": "What keeps me curious",
-    "body": "Five things that explain me better than a job title. Go ahead, touch them.",
+    "body": "A few things that explain me better than a job title. Go ahead, touch them.",
     "chapters": [
       {
         "id": "astronomy",
@@ -277,37 +256,6 @@
             "src": null,
             "alt": "Observatory photo coming soon",
             "caption": "Observatory"
-          }
-        ]
-      },
-      {
-        "id": "photography",
-        "eyebrow": "Photography",
-        "title": "Through my lens",
-        "body": "I always carry a camera. Framing is mostly deciding what to leave out, which turns out to be good practice for everything else.",
-        "hint": "Move the lens, then change the aperture",
-        "labels": {
-          "aperture": "Aperture"
-        },
-        "cta": {
-          "label": "More on Instagram",
-          "href": "https://www.instagram.com/rodo_armass/"
-        },
-        "photos": [
-          {
-            "src": null,
-            "alt": "Landscape photo coming soon",
-            "caption": "Landscape"
-          },
-          {
-            "src": null,
-            "alt": "Street photo coming soon",
-            "caption": "Street"
-          },
-          {
-            "src": null,
-            "alt": "Portrait photo coming soon",
-            "caption": "Portrait"
           }
         ]
       },

@@ -1,0 +1,216 @@
+---
+// The landscape behind the whole Professional page. Without JavaScript it stays at night.
+import { SCENES, SPAN, ridge } from '../../motion/visuals/backdrop';
+
+const STEPS = 130;
+const outline = (layer: 0 | 1 | 2) =>
+  Array.from({ length: STEPS + 1 }, (_, i) => {
+    const u = (i / STEPS) * SPAN;
+    return `${((i / STEPS) * 1000).toFixed(1)} ${(100 - ridge(layer, u) * 100).toFixed(1)}`;
+  }).join(' L');
+const layers = [0, 1, 2] as const;
+---
+
+<div class="backdrop" data-backdrop data-at="night" data-motion="backdrop" aria-hidden="true">
+  {SCENES.map((name) => (
+    <div class={`light ${name}`} data-light={name}></div>
+  ))}
+  <canvas class="sky" data-motion="night-sky"></canvas>
+  {layers.map((layer) => (
+    <svg class={`ridge r${layer}`} data-ridge viewBox="0 0 1000 100" preserveAspectRatio="none">
+      <path class="mass" d={`M0 101 L${outline(layer)} L1000 101 Z`} />
+      <path class="edge" d={`M${outline(layer)}`} />
+    </svg>
+  ))}
+  <div class="rider" data-rider>
+    <svg viewBox="0 0 48 34">
+      <defs>
+        <linearGradient id="beam">
+          <stop offset="0" stop-color="#ffecc4" stop-opacity="0.5"></stop>
+          <stop offset="1" stop-color="#ffecc4" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
+      <path class="beam" d="M39 15 L92 6 V32 Z" />
+      <circle class="wheel" cx="10" cy="26" r="6.5" />
+      <circle class="wheel" cx="37" cy="26" r="6.5" />
+      <path
+        class="body"
+        d="M10 26 L17 17 H30 L37 26 M30 17 L33 11 H37 M14 17 H7 V11 H14 Z M17 17 L24 25 L31 18"
+      />
+      <path class="body" d="M20 16 L22 7 L31 12" />
+      <circle class="head" cx="23" cy="4" r="3.6" />
+    </svg>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    /* The tallest the screen gets, so a phone's address bar never uncovers the end of it. */
+    height: 100lvh;
+    z-index: -1;
+    overflow: hidden;
+    background: #07080f;
+    pointer-events: none;
+    contain: strict;
+  }
+  .light,
+  .sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* Still gradients that only cross-fade: nothing is repainted while scrolling. */
+  .light {
+    visibility: hidden;
+    opacity: 0;
+    background:
+      radial-gradient(
+        var(--size, 62vmax 52vmax) at var(--at),
+        hsl(var(--glow) / var(--power, 0.42)),
+        hsl(var(--glow) / calc(var(--power, 0.42) * 0.45)) 32%,
+        hsl(var(--glow) / calc(var(--power, 0.42) * 0.12)) 64%,
+        transparent
+      ),
+      linear-gradient(to bottom, var(--top), var(--mid) 58%, var(--low));
+  }
+  .night {
+    visibility: visible;
+    opacity: 1;
+    --top: #07080f;
+    --mid: #0a0e1e;
+    --low: #14204a;
+    --glow: 222 90% 58%;
+    --at: 82% 22%;
+  }
+  .violet {
+    --top: #0a0811;
+    --mid: #130e22;
+    --low: #2b1c50;
+    --glow: 265 78% 60%;
+    --at: 74% 40%;
+  }
+  .deep {
+    --top: #06080f;
+    --mid: #0a1024;
+    --low: #1a2560;
+    --glow: 236 82% 62%;
+    --at: 28% 22%;
+    --power: 0.36;
+  }
+  .cyan {
+    --top: #060b0e;
+    --mid: #09161c;
+    --low: #0f3a46;
+    --glow: 190 82% 44%;
+    --at: 76% 34%;
+    --power: 0.34;
+  }
+  .ember {
+    --top: #0d0809;
+    --mid: #1d0f0d;
+    --low: #5a2814;
+    --glow: 20 92% 52%;
+    --at: 58% 86%;
+    --size: 70vmax 46vmax;
+  }
+  .green {
+    --top: #060b0a;
+    --mid: #0a1a15;
+    --low: #15493a;
+    --glow: 156 62% 40%;
+    --at: 24% 66%;
+    --power: 0.36;
+  }
+  .dawn {
+    --top: #0b0c1c;
+    --mid: #2a1836;
+    --low: #c0613e;
+    --glow: 30 96% 62%;
+    --at: 50% 98%;
+    --size: 80vmax 44vmax;
+    --power: 0.8;
+  }
+  .ridge {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    /* A floor, so phones get a stretch of the range instead of all of it squeezed into spikes. */
+    width: max(130%, 1150px);
+    max-width: none;
+    will-change: transform;
+  }
+  .r0 {
+    height: 34vh;
+    height: 34lvh;
+  }
+  .r1 {
+    height: 23vh;
+    height: 23lvh;
+  }
+  .r2 {
+    height: 11vh;
+    height: 11lvh;
+  }
+  .mass {
+    fill: #08080d;
+  }
+  .r0 .mass {
+    opacity: 0.38;
+  }
+  .r1 .mass {
+    opacity: 0.62;
+  }
+  .edge {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.11);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .r2 .edge {
+    stroke: rgb(255 255 255 / 0.3);
+  }
+  .rider {
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 0;
+    height: 0;
+    /* Appears once the script knows where the ridge is. */
+    opacity: 0;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  /* In full only where nothing is written over the ridge: the start and the end. */
+  .backdrop[data-ready]:is([data-at='night'], [data-at='dawn']) .rider {
+    opacity: 1;
+  }
+  @media (min-width: 900px) {
+    .backdrop[data-ready] .rider {
+      opacity: 0.3;
+    }
+  }
+  .rider svg {
+    position: absolute;
+    left: -17px;
+    bottom: 0;
+    width: 34px;
+    max-width: none;
+    overflow: visible;
+  }
+  .rider :is(.wheel, .body) {
+    fill: none;
+    stroke: #f5f5f7;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .head {
+    fill: #f5f5f7;
+  }
+  .beam {
+    fill: url(#beam);
+  }
+</style>

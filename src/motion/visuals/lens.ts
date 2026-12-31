@@ -1,8 +1,14 @@
 import type { MotionModule } from '../types';
 
 export const STOPS = [1.8, 2.8, 4, 5.6, 8, 11, 16] as const;
-/** Where the lens rests, as fractions of the scene: on the refuge, the araucaria and the hiker. */
-export const REST = { x: 0.688, y: 0.542 };
+/** Where the lens looks at each step of Strategy, as fractions of the scene. It starts on the first. */
+export const FOCUS = [
+  { x: 0.27, y: 0.56 },
+  { x: 0.55, y: 0.54 },
+  { x: 0.76, y: 0.4 },
+] as const;
+/** Moved by hand, the lens is on a step from this close. */
+const CLOSE = 0.11;
 /** Degrees between two engraved stops on the ring. */
 export const STOP_ANGLE = 22;
 
@@ -65,8 +71,13 @@ export function irisPath(a: number): string {
 
 export const bladePath = (f: number): string => irisPath(bladeOpening(f));
 
+/** The step whose subject is under the lens, or -1. */
+export const stepAt = (at: { x: number; y: number }): number =>
+  FOCUS.findIndex((f) => Math.hypot(f.x - at.x, f.y - at.y) < CLOSE);
+
 const lens: MotionModule = (el, { gsap }) => {
-  const scene = el.querySelector<HTMLElement>('[data-scene]');
+  const steps = Array.from(el.closest('section')?.querySelectorAll<HTMLButtonElement>('[data-step]') ?? []);
+  const scene = el.querySelector<HTMLElement>('[data-scene-art]');
   const sharp = el.querySelector<HTMLElement>('[data-sharp]');
   const soft = el.querySelector<HTMLElement>('[data-blur]');
   const ring = el.querySelector<HTMLElement>('[data-ring]');
@@ -79,7 +90,8 @@ const lens: MotionModule = (el, { gsap }) => {
   if (!scene || !sharp || !soft || !ring || !blades || !input || !control || !steer) return;
 
   const stop = () => STOPS[Number(input.value)];
-  const state = { ...REST, radius: apertureToView(stop()).radius, open: bladeOpening(stop()) };
+  let rest: { x: number; y: number } = FOCUS[0];
+  const state = { ...rest, radius: apertureToView(stop()).radius, open: bladeOpening(stop()) };
   let width = 0;
   let height = 0;
   // Scene radius to pixels on screen.
@@ -94,7 +106,8 @@ const lens: MotionModule = (el, { gsap }) => {
   const span = (v: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(v, min, max));
   /** Centre of the lens in scene pixels for a wanted position, keeping the ring in view. */
   const place = (at: { x: number; y: number }, r: number) => {
-    const edge = room ? r * RING : r * 0.6 + 16;
+    // The scene is larger than the frame by this much on each side.
+    const edge = r * RING - scene.offsetLeft;
     return {
       x: span(at.x * width, edge, width - edge),
       y: room
@@ -147,21 +160,41 @@ const lens: MotionModule = (el, { gsap }) => {
     render();
   };
 
-  const target = { ...REST };
-  const moveTo = (x: number, y: number) => {
+  const mark = (step: number) => steps.forEach((s, i) => s.setAttribute('aria-pressed', String(i === step)));
+  const target = { ...rest };
+  /** `duration` is how closely the lens follows: near zero under a finger, slower when it travels alone. */
+  const moveTo = (x: number, y: number, duration = 0.7) => {
     Object.assign(target, { x, y });
-    gsap.to(state, { x, y, duration: 0.7, ease: 'power3.out', overwrite: 'auto', onUpdate: render });
+    const step = stepAt(target);
+    if (step >= 0) {
+      rest = FOCUS[step];
+      mark(step);
+    }
+    gsap.to(state, { x, y, duration, ease: 'power3.out', overwrite: 'auto', onUpdate: render });
   };
 
   const point = (e: PointerEvent) => {
     const box = scene.getBoundingClientRect();
-    moveTo((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+    moveTo((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, 0.35);
   };
   // A finger has to move sideways before it takes the lens, so that scrolling past leaves it be.
-  let touch: { x: number; y: number; dragging: boolean } | null = null;
+  // From then on it stays under the finger, held where it was grabbed, and a flick carries it on.
+  let touch: { x: number; y: number; dragging: boolean; from: { x: number; y: number } } | null = null;
+  let trail: { x: number; y: number; at: number }[] = [];
   const onControl = (e: Event) => (e.target as Element).closest('[data-control]') !== null;
   const down = (e: PointerEvent) => {
-    if (e.pointerType === 'touch' && !onControl(e)) touch = { x: e.clientX, y: e.clientY, dragging: false };
+    if (e.pointerType !== 'touch' || onControl(e)) return;
+    touch = { x: e.clientX, y: e.clientY, dragging: false, from: { x: state.x, y: state.y } };
+    trail = [];
+  };
+  /** Follows the finger from where the lens was grabbed, plus a throw in pixels. */
+  const drag = (e: PointerEvent, throwX: number, throwY: number, duration: number) => {
+    if (!touch) return;
+    const at = {
+      x: touch.from.x + (e.clientX - touch.x + throwX) / width,
+      y: touch.from.y + (e.clientY - touch.y + throwY) / height,
+    };
+    moveTo(clamp(at.x, 0, 1), clamp(at.y, 0, 1), duration);
   };
   const move = (e: PointerEvent) => {
     if (onControl(e)) return;
@@ -171,15 +204,23 @@ const lens: MotionModule = (el, { gsap }) => {
       const dy = Math.abs(e.clientY - touch.y);
       touch.dragging ||= dx > 8 && dx > dy;
       if (!touch.dragging) return;
+      trail = [...trail.slice(-4), { x: e.clientX, y: e.clientY, at: e.timeStamp }];
+      return drag(e, 0, 0, 0.08);
     }
     point(e);
   };
   const up = (e: PointerEvent) => {
     if (onControl(e)) return;
-    // A tap, or the end of a drag.
-    if (
+    if (touch?.dragging) {
+      const first = trail[0];
+      const last = trail[trail.length - 1];
+      const ms = last.at - first.at;
+      // Pixels per millisecond, run down as a scroll does. Holding still before letting go throws nothing.
+      const speed = (d: number) => (ms > 0 && e.timeStamp - last.at < 80 ? (d / ms) * 90 : 0);
+      drag(e, speed(last.x - first.x), speed(last.y - first.y), 0.5);
+    } else if (
       e.pointerType !== 'touch' ||
-      (touch && (touch.dragging || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 8))
+      (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 8)
     )
       point(e);
     touch = null;
@@ -193,14 +234,14 @@ const lens: MotionModule = (el, { gsap }) => {
     const step = ARROWS[e.key];
     if (!step && e.key !== 'Home') return;
     e.preventDefault();
-    if (!step) return moveTo(REST.x, REST.y);
+    if (!step) return moveTo(rest.x, rest.y);
     // Start from where the lens can actually be, so presses against an edge don't pile up.
     const from = place(target, pixels(apertureToView(stop()).radius));
     moveTo(clamp(from.x / width + step[0], 0, 1), clamp(from.y / height + step[1], 0, 1));
   };
   const leave = (e: PointerEvent) => {
     // A finger lifting also "leaves": the lens stays where it was put.
-    if (e.pointerType === 'mouse') moveTo(REST.x, REST.y);
+    if (e.pointerType === 'mouse') moveTo(rest.x, rest.y);
   };
   const change = () => {
     const f = stop();
@@ -225,6 +266,11 @@ const lens: MotionModule = (el, { gsap }) => {
   steer.addEventListener('keydown', key);
   el.addEventListener('pointerleave', leave);
   input.addEventListener('input', change);
+  const off = new AbortController();
+  steps.forEach((s, i) =>
+    s.addEventListener('click', () => moveTo(FOCUS[i].x, FOCUS[i].y), { signal: off.signal }),
+  );
+  mark(0);
   // First: it shows the control, whose place the measuring needs.
   el.setAttribute('data-ready', '');
   const resize = new ResizeObserver(measure);
@@ -240,6 +286,7 @@ const lens: MotionModule = (el, { gsap }) => {
     steer.removeEventListener('keydown', key);
     el.removeEventListener('pointerleave', leave);
     input.removeEventListener('input', change);
+    off.abort();
     resize.disconnect();
     gsap.killTweensOf(state);
     el.removeAttribute('data-ready');

@@ -1,7 +1,6 @@
 ---
 import Section from '../layout/Section.astro';
 import Astronomy from '../chapters/Astronomy.astro';
-import Photography from '../chapters/Photography.astro';
 import Motorcycling from '../chapters/Motorcycling.astro';
 import Robotics from '../chapters/Robotics.astro';
 import Adventure from '../chapters/Adventure.astro';
@@ -11,14 +10,13 @@ const content = getContent(Astro.currentLocale);
 const { beyond } = content;
 const components = {
   astronomy: Astronomy,
-  photography: Photography,
   motorcycling: Motorcycling,
   robotics: Robotics,
   adventure: Adventure,
 };
 ---
 
-<Section id="beyond" labelledby="beyond-title">
+<Section id="beyond" scene="cyan" labelledby="beyond-title">
   <div class="shell">
     <p class="eyebrow">{beyond.eyebrow}</p>
     <h2 id="beyond-title" class="h2 beyond-title" data-motion="reveal-words">
