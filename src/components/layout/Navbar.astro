@@ -77,7 +77,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     )}
   </div>
   {!compact && (
-    <div id="mobile-menu" class="nav-overlay" hidden>
+    <div id="mobile-menu" class="nav-overlay" data-lenis-prevent hidden>
       <div class="overlay-links">
         {links.map((l, i) => (
           <a href={l.href} style={`--i:${i}`}>
@@ -198,6 +198,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     display: none;
   }
   .lang {
+    position: relative;
     display: inline-grid;
     place-items: center;
     min-width: 40px;
@@ -210,6 +211,16 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     letter-spacing: 0.08em;
     color: var(--muted);
     white-space: nowrap;
+  }
+  /* Invisible hit area: at least 44px without making the control look bigger. */
+  .lang::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
   .lang:hover {
     color: var(--text);
@@ -408,7 +419,9 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     z-index: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     gap: var(--space-7, 40px);
     padding: calc(var(--nav-h) + 24px) clamp(20px, 6vw, 48px) 48px;
     background: var(--bg);
@@ -430,6 +443,10 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     border-radius: 12px;
   }
   .overlay-lang {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
     align-self: flex-start;
     font-size: 1rem;
     font-weight: 600;

@@ -64,4 +64,13 @@ const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
     line-height: 1.2;
     color: var(--text);
   }
+  /* Over a photo, a scrim keeps light text readable however bright the picture is. */
+  img + figcaption {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--space-6) var(--space-2) var(--space-2);
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.75) 60%);
+    color: #fff;
+  }
 </style>

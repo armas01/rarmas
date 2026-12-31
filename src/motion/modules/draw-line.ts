@@ -3,6 +3,15 @@ import type { MotionModule } from '../types';
 export const drawLine: MotionModule = (el, { gsap, ScrollTrigger }) => {
   const fill = el.querySelector<HTMLElement>('[data-line-fill]');
   const entries = Array.from(el.querySelectorAll<HTMLElement>('[data-entry]'));
+  const triggers = entries.map((entry) =>
+    ScrollTrigger.create({
+      trigger: entry,
+      start: 'top 70%',
+      onEnter: () => entry.setAttribute('data-active', ''),
+      onLeaveBack: () => entry.removeAttribute('data-active'),
+    }),
+  );
+  // Last, so that a failure above never leaves the line half-drawn.
   const tween = fill
     ? gsap.fromTo(
         fill,
@@ -14,14 +23,6 @@ export const drawLine: MotionModule = (el, { gsap, ScrollTrigger }) => {
         },
       )
     : null;
-  const triggers = entries.map((entry) =>
-    ScrollTrigger.create({
-      trigger: entry,
-      start: 'top 70%',
-      onEnter: () => entry.setAttribute('data-active', ''),
-      onLeaveBack: () => entry.removeAttribute('data-active'),
-    }),
-  );
   el.dataset.motionState = 'done';
   return () => {
     triggers.forEach((t) => t.kill());
