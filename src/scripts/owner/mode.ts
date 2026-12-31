@@ -1,7 +1,7 @@
 // Owner mode: the account button and the bar. Loaded on demand.
 import css from '../../styles/owner.css?inline';
 import { getClient, signIn, signOut, verifyOwner } from './client';
-import { RETURN_KEY, announce, hasStoredSession, type Verdict } from './session';
+import { AUTH_KEY, RETURN_KEY, announce, hasStoredSession, type Verdict } from './session';
 
 const LINKS = [
   ['AI Designing', '/ai-designing/'],
@@ -9,10 +9,26 @@ const LINKS = [
   ['agricultura', '/agricultura/'],
 ] as const;
 
+/** Removes the signed-in state from the page. Set only while the page shows it. */
+let takeOff: (() => void) | undefined;
+
+function end(win: Window): void {
+  // A reload is the surest way to take every owner-only thing off the page, but needs a connection.
+  if (win.navigator.onLine) win.location.reload();
+  else takeOff?.();
+}
+
 async function leave(win: Window): Promise<void> {
   await signOut(win);
-  // A reload is the surest way to take every owner-only thing off the page.
-  win.location.reload();
+  end(win);
+}
+
+/** Notices a sign-out in another tab, or one that happened before Back restored this page. */
+function watch(win: Window): void {
+  // A token refresh rewrites the key, so only its absence counts.
+  const check = () => takeOff && !hasStoredSession(win) && end(win);
+  win.addEventListener('storage', (e) => (e.key === AUTH_KEY || e.key === null) && check());
+  win.addEventListener('pageshow', (e) => e.persisted && check());
 }
 
 /** A click on the account button. Rejects if Google cannot be opened. */
@@ -67,6 +83,14 @@ function mountBar(doc: Document, win: Window): void {
 
 export async function startOwnerMode(doc: Document, win: Window): Promise<Verdict> {
   const restore = signedInLabel(doc);
+  takeOff = () => {
+    takeOff = undefined;
+    restore();
+    doc.documentElement.removeAttribute('data-is-owner');
+    doc.querySelector('[data-owner-bar]')?.remove();
+    announce('denied');
+  };
+  watch(win);
   let sb: ReturnType<typeof getClient> | undefined;
   let verdict: Verdict = 'offline';
   try {
@@ -78,7 +102,8 @@ export async function startOwnerMode(doc: Document, win: Window): Promise<Verdic
   if (verdict === 'owner') {
     doc.documentElement.setAttribute('data-is-owner', '');
     mountBar(doc, win);
-  } else if (verdict === 'denied') {
+  } else if (verdict === 'denied' || !hasStoredSession(win)) {
+    takeOff = undefined;
     restore();
     win.sessionStorage.removeItem(RETURN_KEY);
   }

@@ -1,28 +1,55 @@
 // Everything that needs Supabase. Loaded on demand.
-import { createClient, isAuthApiError, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import cfg from '../../data/privado.json';
 import { OWNER_KEY, write } from '../card-shared';
-import { AUTH_KEY, RETURN_KEY, type Verdict } from './session';
+import { AUTH_KEY, RETURN_KEY, hasStoredSession, type Verdict } from './session';
 
 const TIMEOUT = 8000;
 let client: SupabaseClient | undefined;
 
+// What the last token refresh really answered. auth-js can delete an expired session after a
+// rate limit or a server fault and then report no error at all.
+let refresh: 'refused' | 'failed' | undefined;
+
+const watched: typeof fetch = async (input, init) => {
+  if (!String(input).includes('grant_type=refresh_token')) return fetch(input, init);
+  refresh = 'failed';
+  const res = await fetch(input, init);
+  if (res.ok) {
+    // A captive portal answers 200 with a page of its own.
+    if (await res.clone().json().catch(() => null)) refresh = undefined;
+  } else if (res.status < 500 && res.status !== 429) {
+    const body = await res.clone().json().catch(() => null);
+    if (body?.error_code || body?.code || body?.error) refresh = 'refused';
+  }
+  return res;
+};
+
+/** True while the last refresh failed for a reason that says nothing about who this is. */
+export const refreshFailed = (): boolean => refresh === 'failed';
+
 export function getClient(): SupabaseClient {
-  return (client ??= createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce' } }));
+  return (client ??= createClient(cfg.url, cfg.key, {
+    auth: { flowType: 'pkce' },
+    global: { fetch: watched },
+  }));
 }
 
 const within = <T>(ms: number, work: Promise<T>, late: T) =>
   Promise.race([work, new Promise<T>((done) => setTimeout(done, ms, late))]).catch(() => late);
 
 async function ask(sb: SupabaseClient): Promise<Verdict> {
-  const { data: stored, error: refresh } = await sb.auth.getSession();
+  const { data: stored, error: lost } = await sb.auth.getSession();
   if (!stored.session) {
-    // No live session: either the server refused it, or it could not be reached to renew it.
-    return refresh && !(isAuthApiError(refresh) && refresh.status !== 429) ? 'offline' : 'denied';
+    // Denied if the server refused the refresh, or if what was stored was never a session.
+    if (refresh) return refresh === 'refused' ? 'denied' : 'offline';
+    return lost ? 'offline' : 'denied';
   }
   const { data, error, status } = await sb.rpc('soy_dueno');
-  if (status === 401 || status === 403) return 'denied';
-  if (!error && data === true) return 'owner';
+  // Only the database's own refusal counts, not a 401 or 403 from something in between.
+  if ((status === 401 || status === 403) && /^(PGRST\d+|[\dA-Z]{5})$/.test(error?.code ?? ''))
+    return 'denied';
+  if (!error && data === true) return hasStoredSession(window) ? 'owner' : 'offline';
   if (!error && data === false) return 'denied';
   return 'offline';
 }
