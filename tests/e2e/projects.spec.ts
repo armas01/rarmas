@@ -51,7 +51,8 @@ test('the owner can open agricultura and sees the projects that are only in the 
   await page.goto('/');
   const open = card(page, 'agricultura').getByRole('link', { name: 'Open Agricultura' });
   await expect(open).toHaveAttribute('href', '/agricultura/');
-  await expect(card(page, 'agricultura').getByText('Private', { exact: true })).toHaveCount(0);
+  // Still marked, so it is clear that visitors cannot open it.
+  await expect(card(page, 'agricultura').getByText('Private', { exact: true })).toHaveAttribute('lang', 'en');
 
   await expect(extras(page)).toHaveCount(3);
   await expect(extras(page).locator('h3')).toHaveText(['Alpha', 'Beta', 'Gamma']);
@@ -83,7 +84,24 @@ test('database text stays text and unsafe addresses are not links', async ({ pag
     dialogs.push(d.message());
     void d.dismiss();
   });
-  const bad = ['javascript:alert(1)', 'http://example.com/', '//example.com/', '/\\example.com', 'https:/x'];
+  const bad = [
+    'javascript:alert(1)',
+    'http://example.com/',
+    '//example.com/',
+    '/\\example.com',
+    'https:/x',
+    'https://user:secret@example.com/',
+    'https://user@example.com/',
+    'https://example.com\\@other.example/',
+    'https://exa mple.com/',
+    'https://example.com/a b',
+    ' https://example.com/',
+    'https://example.com/\n',
+    'https://example.com/\u0001',
+    '/a b',
+    '/a\tb',
+    'https://',
+  ];
   await asOwnerWith(page, [row('xss', XSS), ...bad.map((url, i) => row(`bad-${i}`, `Bad ${i}`, url))]);
   await page.goto('/');
   await expect(card(page, 'xss').locator('h3')).toHaveText(XSS);
@@ -92,6 +110,57 @@ test('database text stays text and unsafe addresses are not links', async ({ pag
   await expect(extras(page).getByRole('link')).toHaveCount(0);
   expect(dialogs).toEqual([]);
 });
+
+test('only the English words are marked as English', async ({ page }) => {
+  await asOwnerWith(page, [row('alpha', 'Alpha', '/alpha/')]);
+  await page.goto('/es/');
+  const alpha = card(page, 'alpha');
+  await expect(alpha.getByText('Private', { exact: true })).toHaveAttribute('lang', 'en');
+  await expect(alpha.getByText('Open', { exact: true })).toHaveAttribute('lang', 'en');
+  await expect(alpha.getByRole('img')).toHaveAttribute('lang', 'en');
+  // The frame's visible words and everything from the database keep the page's language.
+  await expect(alpha.getByRole('img').locator('span')).toHaveAttribute('lang', 'es-CL');
+  for (const part of ['.status', 'h3', '.summary'])
+    expect(await alpha.locator(part).evaluate((el) => el.closest('[lang]')!.getAttribute('lang'))).toBe(
+      'es-CL',
+    );
+  await expect(card(page, 'agricultura').getByText('Abrir', { exact: true })).not.toHaveAttribute('lang');
+});
+
+test('says so when the private part cannot be downloaded', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await asOwnerWith(page, []);
+  await page.route('**/_astro/projects-owner*.js', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#projects').getByRole('status')).toHaveText("Couldn't load private projects");
+  await expect(page.locator('#projects [data-project]')).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
+
+for (const count of [1, 2]) {
+  test(`on desktop ${count} private card(s) fill their row`, async ({ page }) => {
+    await page.setViewportSize({ width: 1360, height: 850 });
+    await asOwnerWith(page, [row('alpha', 'Alpha'), row('beta', 'Beta')].slice(0, count));
+    await page.goto('/');
+    await expect(extras(page)).toHaveCount(count);
+    const list = page.locator('#projects ul');
+    await list.scrollIntoViewIfNeeded();
+    await expect(list).toHaveAttribute('data-motion-state', 'done');
+    const listBox = (await list.boundingBox())!;
+    const boxes = await Promise.all((await extras(page).all()).map(async (c) => (await c.boundingBox())!));
+    const gap = 24;
+    for (const box of boxes) expect(box.width).toBeCloseTo((listBox.width - gap * (count - 1)) / count, 0);
+    if (count === 1) {
+      const slot = (await extras(page).locator('.slot').boundingBox())!;
+      const info = (await extras(page).locator('.info').boundingBox())!;
+      expect(info.x).toBeGreaterThan(slot.x + slot.width);
+      expect(slot.height).toBeLessThanOrEqual(360);
+    } else {
+      expect(boxes[0]!.y).toBeCloseTo(boxes[1]!.y, 0);
+    }
+  });
+}
 
 test('a database error leaves the public cards and says so', async ({ page }) => {
   await asOwnerWith(page, { message: 'fault' }, 500);

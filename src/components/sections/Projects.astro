@@ -53,6 +53,7 @@ const { projects } = content;
         );
       })}
     </ul>
+    <p role="status" lang="en" data-projects-note></p>
     {/* The empty image frame for cards that the owner's script adds. */}
     <template data-project-slot>
       <PhotoSlot src={null} alt="" ratio="16 / 9" />
@@ -62,7 +63,14 @@ const { projects } = content;
 
 <script>
   import { onOwner } from '../../scripts/owner/session';
-  onOwner((sb) => void import('../../scripts/projects-owner').then((m) => m.showPrivate(sb)));
+  onOwner(
+    (sb) =>
+      void import('../../scripts/projects-owner')
+        .then((m) => m.showPrivate(sb))
+        .catch(() => {
+          document.querySelector('[data-projects-note]')!.textContent = "Couldn't load private projects";
+        }),
+  );
 </script>
 
 <style>
@@ -200,7 +208,7 @@ const { projects } = content;
     align-items: center;
     gap: var(--space-3);
   }
-  .grid + :global([role='status']) {
+  [role='status']:not(:empty) {
     margin-top: var(--space-5);
   }
 
@@ -229,6 +237,28 @@ const { projects } = content;
     margin-top: var(--space-2);
   }
 
+  /* Desktop: three to a row. Six tracks let a short last row still fill the width. */
+  @media (min-width: 1024px) {
+    .grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .grid :global(.project) {
+      grid-column: span 2;
+    }
+    /* Two left over share the row. */
+    .grid :global(.project:nth-child(3n + 2):nth-last-child(2)),
+    .grid :global(.project:nth-child(3n + 3):last-child) {
+      grid-column: span 3;
+    }
+    /* One left over takes it, laid out like the first. */
+    .grid :global(.project:nth-child(3n + 2):last-child) {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-6);
+    }
+  }
   @media (max-width: 1023px) {
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));

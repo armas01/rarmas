@@ -20,11 +20,26 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 /** Only https addresses and paths on this site become links. */
 function safeHref(url: string | null): string | null {
-  if (url?.startsWith('https://')) return URL.canParse(url) ? url : null;
-  return safeReturnPath(url);
+  // The URL parser forgives these, so they are refused before it sees them.
+  if (!url || /[\\\s\p{Cc}]/u.test(url)) return null;
+  try {
+    const { username, password } = new URL(url, location.origin);
+    if (username || password) return null;
+  } catch {
+    return null;
+  }
+  return url.startsWith('https://') ? url : safeReturnPath(url);
 }
 
-function link(href: string, label: string, name: string): HTMLAnchorElement {
+/** The mark on whatever visitors cannot open. */
+function privateMark(): HTMLParagraphElement {
+  const mark = el('p', 'badge', 'Private');
+  mark.lang = 'en';
+  return mark;
+}
+
+/** `lang` is for a label that is not in the page's language; the name comes from the database. */
+function link(href: string, label: string, name: string, lang?: string): HTMLAnchorElement {
   const external = href.startsWith('https:');
   const a = el('a', 'go');
   a.href = href;
@@ -34,8 +49,10 @@ function link(href: string, label: string, name: string): HTMLAnchorElement {
   }
   const arrow = el('span', 'arrow', external ? '↗' : '→');
   arrow.setAttribute('aria-hidden', 'true');
+  const text = el('span', '', label);
+  if (lang) text.lang = lang;
   // The space keeps the accessible name two words.
-  a.append(el('span', '', label), ' ', el('span', 'visually-hidden', name), arrow);
+  a.append(text, ' ', el('span', 'visually-hidden', name), arrow);
   return a;
 }
 
@@ -44,16 +61,21 @@ function card(p: Project, frame: DocumentFragment): HTMLLIElement {
   const li = el('li', href ? 'project linked' : 'project');
   li.dataset.project = p.id;
   li.setAttribute('data-owner-card', '');
-  frame.querySelector('.placeholder')?.setAttribute('aria-label', `${p.nombre} photo coming soon`);
+  // The frame's label is English; the words it shows are in the page's language.
+  const photo = frame.querySelector<HTMLElement>('.placeholder');
+  if (photo) {
+    photo.setAttribute('aria-label', `${p.nombre} photo coming soon`);
+    photo.lang = 'en';
+    photo.querySelectorAll('span').forEach((s) => (s.lang = document.documentElement.lang));
+  }
 
   const tags = el('div', 'tags');
-  tags.lang = 'en';
-  tags.append(el('p', 'badge', 'Private'));
+  tags.append(privateMark());
   if (p.estado) tags.append(el('p', 'status', p.estado));
   const info = el('div', 'info');
   info.append(tags, el('h3', '', p.nombre));
   if (p.resumen) info.append(el('p', 'summary', p.resumen));
-  if (href) info.append(link(href, href.startsWith('https:') ? 'Visit' : 'Open', p.nombre));
+  if (href) info.append(link(href, href.startsWith('https:') ? 'Visit' : 'Open', p.nombre, 'en'));
   li.append(frame, info);
   return li;
 }
@@ -62,7 +84,8 @@ export async function showPrivate(sb: SupabaseClient): Promise<void> {
   const section = document.getElementById('projects');
   const list = section?.querySelector('ul');
   const slot = section?.querySelector<HTMLTemplateElement>('[data-project-slot]');
-  if (!section || !list || !slot) return;
+  const note = section?.querySelector('[data-projects-note]');
+  if (!list || !slot || !note) return;
 
   const undo: (() => void)[] = [];
   let denied = false;
@@ -71,6 +94,7 @@ export async function showPrivate(sb: SupabaseClient): Promise<void> {
     denied = true;
     undo.splice(0).forEach((u) => u());
   });
+  if (denied) return;
 
   list.querySelectorAll<HTMLElement>('[data-owner-href]').forEach((badge) => {
     const host = badge.closest('li')!;
@@ -78,17 +102,18 @@ export async function showPrivate(sb: SupabaseClient): Promise<void> {
     const open = link(ownerHref, ownerLabel, host.querySelector('h3')!.textContent!);
     badge.replaceWith(open);
     host.classList.add('linked');
+    const status = host.querySelector('.status')!;
+    const tags = el('div', 'tags');
+    status.replaceWith(tags);
+    tags.append(privateMark(), status);
     undo.push(() => {
       open.replaceWith(badge);
+      tags.replaceWith(status);
       host.classList.remove('linked');
     });
   });
 
-  const note = el('p', '');
-  note.lang = 'en';
-  note.setAttribute('role', 'status');
-  list.after(note);
-  undo.push(() => note.remove());
+  undo.push(() => (note.textContent = ''));
 
   try {
     const { data, error } = await sb
