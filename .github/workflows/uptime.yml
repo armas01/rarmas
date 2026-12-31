@@ -1,0 +1,36 @@
+# Checks that the live site and its database answer. A failed run makes GitHub email the owner.
+name: Uptime
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Site
+        run: node scripts/smoke.mjs https://rarmas.cl
+
+      # The URL and publishable key are public: they ship to every browser. No secrets here.
+      - name: Database
+        if: always()
+        run: |
+          url=$(jq -r .url src/data/privado.json)
+          key=$(jq -r .key src/data/privado.json)
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 -H "apikey: $key" "$url/auth/v1/health")
+          echo "database health: $code"
+          test "$code" = 200

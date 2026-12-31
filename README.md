@@ -1,51 +1,109 @@
-# Rodo Armas — personal site
+# Rodo Armas, personal site
 
 Static Astro site for `https://rarmas.cl`, deployed with GitHub Pages from `armas01/rarmas`.
 
 ## Local use
 
-Use Node 22+, then run `npm ci`, `npm run sync`, and `npm run dev`. `npm run build` is offline-safe because it reads checked-in fallbacks if no generated snapshots exist. `npm run check` and `npm test` validate the project before deployment.
+Use Node 22.12 or later, then `npm ci`, `npm run sync` and `npm run dev`. `npm run build` works offline: it reads the checked-in fallbacks when there are no generated snapshots.
 
-## Content
+## How it is put together
 
-All visible copy is lorem ipsum placeholder text in `src/content/content.json`. Edit that file and rebuild; its shape is validated by the zod schema in `src/content/schema.ts`. Replace the placeholders before launch (see `CONTENT_TODO.md`). Synced GitHub and LinkedIn data still lives in `src/data/`.
+| Page | What it is |
+| --- | --- |
+| `/`, `/es/` | Professional: work, interest chapters (`#beyond`), side projects (`#projects`) |
+| `/card/`, `/es/card/` | Business card, works offline through a service worker |
+| `/ai-designing/`, `/es/ai-designing/` | Library of design, safety and engineering checks |
+| `/privacy/`, `/es/privacy/` | What is counted and how to opt out |
+| `/agricultura/` | Private panel, also where sign-in returns |
+| `/life/` | Old Personal page; redirects into the Professional page |
 
-## Motion system
+- Pages are built ahead of time and hold only public content. Anything private is fetched after sign-in, never built into a page or committed here.
+- All public text is in `src/content/content.json` and `content.es.json`, validated by `src/content/schema.ts`. Change both together. Owner-only screens are in English.
+- Synced GitHub and LinkedIn data, identity and links live in `src/data/`.
 
-The `/` page is animated by a small declarative registry in `src/motion/`. Rules:
+## Sign-in and owner mode
 
-- Markup opts in with `data-motion="name"` (space-separated names for several modules). Options are `data-motion-*` attributes, camelCased and passed to the module as `ctx.options`.
-- `src/motion/registry.ts` finds every `[data-motion]`, looks the name up in `src/motion/modules/index.ts` and calls the module with `(el, ctx)`. A module may return a cleanup function. Unknown names or thrown errors reveal the element in its final state instead of leaving it hidden.
-- Modules: counter, cursor-glow, draw-line, hero-scale, magnetic, marquee, pin-story, reveal-up, reveal-words, scrub-words, stack-cards, tilt.
-- To add one: create `src/motion/modules/<name>.ts` exporting a `MotionModule`, register it in `src/motion/modules/index.ts`, then add `data-motion="<name>"` to markup.
-- Reduced motion: with `prefers-reduced-motion: reduce` every `[data-motion]` element is revealed in its final state, and no pinned or scrubbed animation runs.
-- Fail-safe: an inline head script adds `html.js-motion` (which hides elements pending animation) and removes it after 2.5 s unless the motion bundle sets `motion-ready`. Without JavaScript all content is visible.
-- Client JS is budgeted at 60 KB gzip (`npm run budget`).
+There is one Google login for the whole site, through the `agricultura` Supabase project (URL and publishable key in `src/data/privado.json`; both are public by design). Signing in from any page sends Google back to `/agricultura/`, which returns you to the page you started from. That address has to stay in the project's allowed redirect URLs.
 
-## Scripts
+Ownership is decided by the database (`soy_dueno()`) on each load, never by what the browser has stored. Other accounts are refused by the database. Visitors who never sign in download no login code.
 
-| Script               | Purpose                                                        |
-| -------------------- | -------------------------------------------------------------- |
-| `npm run dev`        | Astro dev server on 127.0.0.1                                  |
-| `npm run build`      | Static build into `dist/`                                      |
-| `npm run preview`    | Astro preview server (daemonizes by default in Astro 7)        |
-| `npm run preview:ci` | Foreground static server for `dist/` (used by Playwright)      |
-| `npm run sync`       | Run GitHub and LinkedIn syncs (`sync:github`, `sync:linkedin`) |
-| `npm run check`      | `astro check` type validation                                  |
-| `npm test`           | Node and Vitest unit tests                                     |
-| `npm run test:e2e`   | Playwright e2e and axe accessibility tests (build first)       |
-| `npm run budget`     | Fail if client JS exceeds 60 KB gzip                           |
-| `npm run lint`       | ESLint                                                         |
-| `npm run format`     | Prettier write                                                 |
+For the owner a slim bar appears with AI Designing checklists, Card stats, agricultura and Sign out. The Card remembers that the device is yours, so sharing and the QR keep working without signal; statistics need a live session. Signing out removes the tools.
 
-CI (`.github/workflows/deploy.yml`) runs sync, check, tests, build, budget and e2e on every push and pull request, and deploys to GitHub Pages from main.
+## Database
 
-## GitHub data and Pages
+Everything is in the same `agricultura` project. `supabase/migrations/` holds what this site added, in order:
 
-`npm run sync:github` fetches only allowlisted public repositories using the GitHub REST API. It uses a least-privilege `GITHUB_TOKEN` when available, has an 8-second timeout, and keeps the checked-in seed on failure. Generated data is ignored by Git. The workflow builds on main, runs daily at 07:23 UTC, and can be launched manually. GitHub may delay schedules and disables schedules after 60 days of inactivity on public repositories; manually re-enable the workflow in Actions if needed. The site remains usable from its committed content when syncs stop.
+| Object | Access |
+| --- | --- |
+| `sitio_proyectos`, `sitio_checks` | Projects and their checklists. Owner only (row-level security) |
+| `card_events` | Anonymous counts. Visitors can insert, never read; at most 120 per minute |
+| `soy_dueno()`, `card_stats(days)` | Signed-in calls; `card_stats` refuses anyone but the owner |
 
-## LinkedIn sync
+`soy_dueno()` and `private.es_dueno()` already existed in that project.
 
-`npm run sync:linkedin` reads the authenticated member's latest posts from LinkedIn's official Posts API, normalizes up to three public entries, validates the response, deduplicates URLs, and saves only public display fields in the ignored generated snapshot. Credentials remain server-side in GitHub Actions and never enter browser code.
+To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL editor (or with `psql -f`). It acts as a visitor, a stranger and the owner, ends with `all assertions passed` and rolls everything back. Run it after any change to tables or policies. Automated tests never call the real database, login or analytics.
 
-Configure repository secrets `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_PERSON_URN` (for example `urn:li:person:...`), plus repository variable `LINKEDIN_VERSION` in YYYYMM format. Reading member posts requires an approved LinkedIn app with the restricted member-social read permission. If credentials are absent, expired, timed out, or rejected, the site keeps `src/data/linkedin.json` as its safe fallback.
+## Adding content
+
+**A photo.** Put the file under `public/photos/` (resize it first; aim for well under 300 KB). In both content files set `src` on the slot, for example `"/photos/andes.jpg"`, with a real `alt` and `caption`. Slots are `about.portrait`, each `beyond.chapters[].photos[]` and each `projects.items[].image`. A `null` `src` shows the placeholder frame. No code change is needed.
+
+**A public project.** Add an entry to `projects.items` in both content files: `id`, `name`, `summary`, `status`, `href` (public link or `null`), `ownerHref` (link only the owner gets, or `null`) and `image`.
+
+**A project that is not public yet.** Add it while signed in, from AI Designing. It is stored only in the database; do not write its name in this repository.
+
+**CV.** Edit `scripts/cv/cv.json`, run `npm run cv`, then open `public/cv/Rodo-Armas-CV.pdf` and check it is still one page. The file is public: no phone number and no internal company figures.
+
+**Link previews.** After changing headlines or the card, run `npm run og`.
+
+**Card links.** `rarmas.cl/card/?met=BCG` greets the reader with the event name.
+
+## Motion and lazy visuals
+
+`src/motion/` is a small registry. Markup opts in with `data-motion="name"`; options are `data-motion-*` attributes, passed as `ctx.options`. `registry.ts` looks each name up in `modules/index.ts` and calls the module with `(el, ctx)`; it may return a cleanup function. An unknown name or a thrown error shows the element in its final state.
+
+Anything heavy is wrapped in `lazyVisual` (`src/motion/lazy.ts`), so its code is downloaded only when the element is near the screen. The interest visuals in `src/motion/visuals/` work this way: use the `gsap` and `ScrollTrigger` given in `ctx`, stop any animation loop off screen and in a hidden tab, and keep the static drawing complete without JavaScript.
+
+The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION` in `src/motion/prefers.ts`). Without JavaScript all content is visible.
+
+**JavaScript budget:** at most 60 KB gzip of initial JavaScript per page (`npm run budget`). Put new behaviour behind `import()`.
+
+## Checks
+
+| Script | What it does |
+| --- | --- |
+| `npm run check` | Type check (`astro check`) |
+| `npm test` | Node and Vitest unit tests |
+| `npm run lint` | ESLint |
+| `npm run build` | Static build into `dist/` |
+| `npm run budget` | Fails if a page is over the JavaScript budget |
+| `npm run test:e2e` | Playwright and axe tests (build first; `PORT` picks the port) |
+| `node scripts/smoke.mjs <url>` | Every main page and file answers with the right content |
+| `npm run preview:ci` | Static server for `dist/` |
+| `npm run format` | Prettier |
+
+Run `check`, `test` and `lint` before every commit.
+
+## Deploy and monitoring
+
+`.github/workflows/deploy.yml` runs on every push and pull request and daily: dependency audit (critical blocks, high only warns), sync, type check, unit tests, build, budget and end-to-end tests (lint is run locally). From `main` it then deploys to GitHub Pages and smoke-tests `https://rarmas.cl`.
+
+`.github/workflows/uptime.yml` runs every 6 hours: the smoke test against the live site and a health request to the database. A failed run makes GitHub email the repository owner.
+
+GitHub turns scheduled workflows off after 60 days without repository activity (and may run them late). If that happens, the daily rebuild and the uptime check stop until you re-enable them in the Actions tab. The published site keeps working.
+
+## Rollback
+
+Revert the merge commit and push; the workflow rebuilds and publishes the previous version:
+
+```sh
+git revert -m 1 <merge-commit>
+git push
+```
+
+For a single ordinary commit, leave out `-m 1`. This does not undo database migrations.
+
+## GitHub and LinkedIn sync
+
+`npm run sync:github` fetches only allowlisted public repositories, with a timeout, and keeps the checked-in seed on failure.
+
+`npm run sync:linkedin` reads the latest posts from LinkedIn's Posts API and saves only public display fields. It needs the repository secrets `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_PERSON_URN`, the variable `LINKEDIN_VERSION` (YYYYMM) and a LinkedIn app approved to read member posts. Without them the site uses `src/data/linkedin.json`; add a new post there (`id`, `canonicalUrl`, `publishedAt`, `text`, `draft: false`).

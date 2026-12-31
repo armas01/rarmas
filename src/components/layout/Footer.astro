@@ -4,6 +4,7 @@ import site from '../../data/site.json';
 import Button from '../ui/Button.astro';
 const content = getContent(Astro.currentLocale);
 const year = new Date().getFullYear();
+const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
 ---
 
 <footer class="footer">
@@ -33,7 +34,12 @@ const year = new Date().getFullYear();
         </Button>
       </div>
     </div>
-    <p class="copy">© {year} Rodo Armas</p>
+    <div class="copy">
+      <p>© {year} Rodo Armas</p>
+      <a class="privacy" href={privacyHref}>
+        {content.ui.privacy}
+      </a>
+    </div>
   </div>
 </footer>
 
@@ -76,8 +82,23 @@ const year = new Date().getFullYear();
     gap: 12px;
   }
   .copy {
-    margin: var(--space-8, 64px) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-5);
+    margin-top: var(--space-8);
     font-size: 0.8125rem;
     color: var(--muted);
+  }
+  .privacy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .privacy:hover {
+    color: var(--text);
   }
 </style>

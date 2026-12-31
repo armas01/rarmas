@@ -33,6 +33,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Dependency audit (critical blocks the deploy)
+        run: npm audit --omit=dev --audit-level=critical
+
+      # A high advisory without a fix (a build-only package) must not stop every deploy.
+      - name: Dependency audit (high is a warning)
+        run: npm audit --omit=dev --audit-level=high || echo "::warning title=npm audit::High severity advisories found. See the log of this step."
+
       - name: Sync data
         run: npm run sync
         env:
@@ -76,3 +83,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Pages takes a moment to serve the new files.
+      - name: Smoke test the live site
+        run: |
+          for attempt in 1 2 3 4 5; do
+            sleep 30
+            node scripts/smoke.mjs https://rarmas.cl && exit 0
+          done
+          exit 1
