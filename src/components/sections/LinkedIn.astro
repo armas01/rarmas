@@ -16,11 +16,11 @@ let generated: unknown = undefined;
 try {
   generated = JSON.parse(await readFile(new URL('../../generated/linkedin.json', import.meta.url), 'utf8'));
 } catch {}
-const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
+const posts = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
 ---
 
 {/* With nothing to show, there is no section: it comes back with the next post. */}
-{latest && (
+{posts.length > 0 && (
   <Section id="linkedin" scene="green" labelledby="linkedin-title">
     <div class="shell">
       <div class="head">
@@ -34,13 +34,41 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
           {linkedin.cta}
         </Button>
       </div>
-      <a class="post" href={latest.href} target="_blank" rel="noreferrer" data-motion="reveal-up">
-        <p class="date">{latest.date}</p>
-        <p class="text">{latest.title}</p>
-        <span class="read">
-          {content.ui.readOnLinkedIn} <span aria-hidden="true">↗</span>
-        </span>
-      </a>
+    </div>
+    {/* A plain row that scrolls sideways; the script gives it depth and the buttons. */}
+    <div class="carousel" data-motion="deck">
+      <ul class="deck" data-deck>
+        {posts.map((post) => (
+          <li>
+            <a class="post" href={post.href} target="_blank" rel="noreferrer">
+              <span class="date">{post.date}</span>
+              <span class="text" lang={post.lang}>
+                {post.title}
+              </span>
+              <span class="read">
+                {content.ui.readOnLinkedIn} <span aria-hidden="true">↗</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {posts.length > 1 && (
+        <div class="turn">
+          <button type="button" data-step="-1" aria-label={linkedin.prev}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14.5 6 8.500 12l6 6" />
+            </svg>
+          </button>
+          <span class="count" aria-hidden="true" data-count>
+            1 / {posts.length}
+          </span>
+          <button type="button" data-step="1" aria-label={linkedin.next}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9.500 6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   </Section>
 )}
@@ -62,13 +90,83 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
     letter-spacing: -0.03em;
     text-wrap: balance;
   }
+  .deck {
+    display: flex;
+    margin: var(--space-6) 0 0;
+    padding: var(--space-4) max(calc(50% - var(--card) / 2), 0px) var(--space-6);
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    --card: min(78vw, 560px);
+  }
+  .deck::-webkit-scrollbar {
+    display: none;
+  }
+  .deck li {
+    position: relative;
+    flex: 0 0 var(--card);
+    scroll-snap-align: center;
+    padding-inline: var(--space-2);
+    will-change: transform;
+  }
+  .carousel[data-pull] .deck {
+    animation: pull 0.5s var(--ease-out);
+  }
+  /* Past the end it gives a little and comes back. */
+  @keyframes pull {
+    35% {
+      transform: translateX(calc(var(--pull) * -28px));
+    }
+  }
+  .turn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+  .turn button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  .turn button:active {
+    transform: scale(0.94);
+    transition-duration: 0.1s;
+  }
+  .turn svg {
+    width: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .count {
+    min-width: 5ch;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  :global(html:not(.js-motion)) .turn {
+    display: none;
+  }
   .post {
-    margin-top: var(--space-8);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 860px;
-    padding: clamp(24px, 4vw, 48px);
+    height: 100%;
+    padding: clamp(24px, 3vw, 40px);
     border-radius: var(--radius-3);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -78,11 +176,6 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
     transition:
       transform var(--dur-1) var(--ease-out),
       box-shadow var(--dur-1) var(--ease-out);
-  }
-  .post:hover,
-  .post:focus-visible {
-    transform: translateY(-6px);
-    box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.4);
   }
   /* Answers the press itself. */
   .post:active {
@@ -101,12 +194,7 @@ const [latest] = selectPosts(generated, fallbackPosts, [], Astro.currentLocale);
     font-weight: 600;
     line-height: 1.4;
     letter-spacing: -0.01em;
-    white-space: pre-line;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
-    overflow: hidden;
+    flex: 1;
   }
   .read {
     font-weight: 600;

@@ -14,6 +14,8 @@ export const modules: Record<string, MotionModule> = {
   magnetic: lazyVisual(() => import('./magnetic').then((m) => ({ default: m.magnetic }))),
   backdrop: lazyVisual(() => import('../visuals/backdrop')),
   'night-sky': lazyVisual(() => import('../visuals/night-sky')),
+  deck: lazyVisual(() => import('../visuals/deck')),
+  expand: lazyVisual(() => import('../visuals/expand')),
   constellations: lazyVisual(() => import('../visuals/constellations')),
   lens: lazyVisual(() => import('../visuals/lens')),
   road: lazyVisual(() => import('../visuals/road')),

@@ -101,7 +101,7 @@ export const ContentSchema = z.object({
     hint: Text,
     stops: z.array(z.object({ date: Text, title: Text, org: Text, body: Text })).length(7),
   }),
-  linkedin: z.object({ eyebrow: Text, title: Text, cta: Text }),
+  linkedin: z.object({ eyebrow: Text, title: Text, cta: Text, prev: Text, next: Text }),
   projects: z.object({
     eyebrow: Text,
     title: Text,
@@ -129,6 +129,8 @@ export const ContentSchema = z.object({
     eyebrow: Text,
     title: Text,
     body: Text,
+    expand: Text,
+    close: Text,
     cta: Link,
     photos: z
       .array(

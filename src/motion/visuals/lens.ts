@@ -1,4 +1,5 @@
 import type { MotionModule } from '../types';
+import { takeTurns } from './turns';
 
 export const STOPS = [1.8, 2.8, 4, 5.6, 8, 11, 16] as const;
 /** Where the lens looks at each step of Strategy, as fractions of the scene. It starts on the first. */
@@ -271,6 +272,8 @@ const lens: MotionModule = (el, { gsap }) => {
     s.addEventListener('click', () => moveTo(FOCUS[i].x, FOCUS[i].y), { signal: off.signal }),
   );
   mark(0);
+  const section = el.closest('section');
+  const stopTurns = section && takeTurns(section, steps.length, (i) => moveTo(FOCUS[i].x, FOCUS[i].y));
   // First: it shows the control, whose place the measuring needs.
   el.setAttribute('data-ready', '');
   const resize = new ResizeObserver(measure);
@@ -287,6 +290,7 @@ const lens: MotionModule = (el, { gsap }) => {
     el.removeEventListener('pointerleave', leave);
     input.removeEventListener('input', change);
     off.abort();
+    stopTurns?.();
     resize.disconnect();
     gsap.killTweensOf(state);
     el.removeAttribute('data-ready');

@@ -1,0 +1,26 @@
+/* While the choices take turns, the one on stage is bright and the others step back. */
+[data-turns] :is(.steps, .questions) > li {
+  transition:
+    opacity 0.5s var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+[data-turns] :is(.steps, .questions) > li:not(:has(button[aria-pressed='true'])) {
+  opacity: 0.8;
+}
+/* How long is left of its turn. */
+[data-turns] :is(.steps, .questions) > li:has(button[aria-pressed='true'])::after {
+  content: '';
+  position: absolute;
+  inset: auto 14px -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-gradient);
+  transform-origin: left;
+  animation: turn var(--turn, 5s) linear;
+}
+@keyframes turn {
+  from {
+    transform: scaleX(0);
+  }
+}

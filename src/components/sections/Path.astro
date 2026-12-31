@@ -14,6 +14,8 @@ const segments = path.stops.map((_, i) =>
   roads.map((r) => ({ ...r, peak: r.mid + (i % 2 ? -r.swing : r.swing) })),
 );
 const last = path.stops.length - 1;
+// The year on the bike at each stop: when it began, and today at the last one.
+const years = path.stops.map((s, i) => (i === last ? String(new Date().getFullYear()) : s.date.slice(0, 4)));
 const spokes = Array.from({ length: 12 }, (_, i) => i * 30);
 const WHEELS = [
   { x: -66, y: -34, r: 34 },
@@ -33,7 +35,7 @@ const WHEELS = [
     <div class="trip" data-motion="road">
       <ol>
         {path.stops.map((stop, i) => (
-          <li data-lit class={i % 2 ? 'right' : 'left'}>
+          <li data-lit data-year={years[i]} class={i % 2 ? 'right' : 'left'}>
             {/* Every verge lies under every stretch of tar, so joins never show. */}
             {segments[i].map((r) => (
               <Fragment>
@@ -87,6 +89,13 @@ const WHEELS = [
                   <path class="cloth" d="M5 4 C14 0 20 10 31 6 L27 16 L31 25 C20 29 14 19 5 23 Z" />
                 </svg>
                 <div class="bike" data-bike aria-hidden="true">
+                  <div class="year" data-odometer>
+                    {[...years[last]].map((digit) => (
+                      <span>
+                        <i style={`--d:${digit}`}>{'0123456789'.split('').join('\n')}</i>
+                      </span>
+                    ))}
+                  </div>
                   <div class="body" data-body>
                     <svg viewBox="-112 -192 228 200">
                       <ellipse class="shadow" cx="0" cy="1" rx="104" ry="7" />
@@ -437,6 +446,33 @@ const WHEELS = [
   .body {
     width: 0;
     height: 0;
+  }
+  /* Above the rider's head: each digit is a reel that rolls to the year. */
+  .year {
+    position: absolute;
+    bottom: calc(var(--size) * 0.9);
+    left: 0;
+    display: flex;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: rgb(20 10 8 / 0.82);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    transform: translateX(-50%);
+  }
+  .year span {
+    height: 1.4em;
+    overflow: hidden;
+  }
+  .year i {
+    display: block;
+    font-style: normal;
+    white-space: pre;
+    transform: translateY(calc(var(--d) * -1.4em));
+    transition: transform 0.7s var(--ease-out);
   }
   .bike svg {
     position: absolute;

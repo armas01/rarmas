@@ -240,7 +240,9 @@
   "linkedin": {
     "eyebrow": "Latest on LinkedIn",
     "title": "What I'm sharing",
-    "cta": "Follow on LinkedIn"
+    "cta": "Follow on LinkedIn",
+    "prev": "Previous post",
+    "next": "Next post"
   },
   "gallery": {
     "eyebrow": "Off the clock",
@@ -287,7 +289,9 @@
         "alt": "Drawing: 3D printing",
         "src": null
       }
-    ]
+    ],
+    "expand": "See it larger",
+    "close": "Close"
   },
   "contact": {
     "eyebrow": "Contact",

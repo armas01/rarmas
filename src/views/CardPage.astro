@@ -365,19 +365,39 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     align-items: center;
     gap: 8px;
     grid-area: 1 / 1;
-    transition: opacity 0.25s var(--ease-out);
+    /* One label melts into the other: the blur hides the moment both are there. */
+    transition:
+      opacity 0.3s var(--ease-out),
+      filter 0.3s var(--ease-out),
+      visibility 0.3s;
   }
   .done {
     visibility: hidden;
     opacity: 0;
+    filter: blur(6px);
   }
   .act[data-saved] .save-label > :first-child {
     visibility: hidden;
     opacity: 0;
+    filter: blur(6px);
   }
   .act[data-saved] .done {
     visibility: visible;
     opacity: 1;
+    filter: none;
+  }
+  /* One ring says it happened. */
+  .act[data-saved] {
+    position: relative;
+    animation: ring 0.7s var(--ease-out);
+  }
+  @keyframes ring {
+    from {
+      box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55);
+    }
+    to {
+      box-shadow: 0 0 0 16px rgb(255 255 255 / 0);
+    }
   }
   .done path {
     stroke-dasharray: 1;

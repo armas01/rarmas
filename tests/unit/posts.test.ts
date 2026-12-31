@@ -22,7 +22,7 @@ describe('selectPosts', () => {
   it('uses fallback when generated is not an array', () => {
     expect(selectPosts(undefined, [post('f', '2026-02-01')], ph)[0].title).toBe('Post f');
   });
-  it('drops drafts and invalid records, sorts newest first, caps at 3', () => {
+  it('drops drafts and invalid records, sorts newest first, caps at 5', () => {
     const r = selectPosts(
       [
         post('a', '2026-01-01'),
@@ -31,11 +31,13 @@ describe('selectPosts', () => {
         post('d', '2026-04-01', { draft: true }),
         { id: 'x' },
         post('e', '2025-12-01'),
+        post('f', '2025-11-01'),
+        post('g', '2025-10-01'),
       ],
       [],
       ph,
     );
-    expect(r.map((p) => p.title)).toEqual(['Post b', 'Post c', 'Post a']);
+    expect(r.map((p) => p.title)).toEqual(['Post b', 'Post c', 'Post a', 'Post e', 'Post f']);
   });
   it('external posts carry formatted date and href', () => {
     const [p] = selectPosts([post('a', '2026-01-15T00:00:00Z')], [], ph);

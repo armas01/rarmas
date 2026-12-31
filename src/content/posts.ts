@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 export type PlaceholderPost = { date: string; title: string; href: string };
-export type DisplayPost = PlaceholderPost & { external: boolean };
+export type DisplayPost = PlaceholderPost & { external: boolean; lang?: string };
 
 const Post = z.object({
   id: z.string(),
   canonicalUrl: z.url(),
   publishedAt: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   text: z.string().min(1),
+  lang: z.enum(['en', 'es']).optional(),
   draft: z.boolean(),
 });
 
@@ -34,11 +35,12 @@ export function selectPosts(
   if (!posts.length) return placeholders.map((p) => ({ ...p, external: false }));
   return posts
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-    .slice(0, 3)
+    .slice(0, 5)
     .map((p) => ({
       date: fmt.format(new Date(p.publishedAt)),
       title: p.text,
       href: p.canonicalUrl,
       external: true,
+      ...(p.lang && { lang: p.lang }),
     }));
 }

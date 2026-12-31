@@ -109,6 +109,14 @@ const road: MotionModule = (el, { gsap }) => {
   const items = Array.from(el.querySelectorAll<HTMLElement>('ol > li'));
   if (!list || !bike || !body || !items.length) return;
 
+  const reels = Array.from(el.querySelectorAll<HTMLElement>('[data-odometer] i'));
+  let year = '';
+  const roll = (to: string) => {
+    if (to === year) return;
+    year = to;
+    reels.forEach((reel, i) => reel.style.setProperty('--d', to[i]));
+  };
+
   let stretches: Stretch[] = [];
   let listTop = 0;
   const home = { x: 0, y: 0 };
@@ -145,6 +153,8 @@ const road: MotionModule = (el, { gsap }) => {
     draw();
     const rolled = (state.y / ROLL) % 360;
     for (const wheel of spokes) wheel.setAttribute('transform', `rotate(${rolled.toFixed(1)})`);
+    const passed = stretches.filter((s) => state.y >= s.anchor - 2).pop() ?? stretches[0];
+    roll(passed.li.dataset.year ?? '');
     for (const s of stretches) {
       s.li.toggleAttribute('data-lit', state.y >= s.anchor - 2);
       // The lit road is uncovered from the top: the window slides down, its contents stay put.

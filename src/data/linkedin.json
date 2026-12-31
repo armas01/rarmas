@@ -4,6 +4,17 @@
     "canonicalUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7544224406806605824/",
     "publishedAt": "2026-12-31T02:14:23.000Z",
     "text": "Communication is key, and I believe AI has made it matter even more. …",
+    "lang": "en",
+    "topic": null,
+    "image": null,
+    "draft": false
+  },
+  {
+    "id": "urn:li:activity:7534614401853644800",
+    "canonicalUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7534614401853644800/",
+    "publishedAt": "2026-12-04T13:47:00.000Z",
+    "text": "Write code in Santiago. Watch it run around the world 🌍 Uber’s 2027 Software Engineering Internship in Chile is open. …",
+    "lang": "en",
     "topic": null,
     "image": null,
     "draft": false
@@ -16,5 +27,25 @@
     "topic": null,
     "image": null,
     "draft": true
+  },
+  {
+    "id": "urn:li:activity:7395581917321908224",
+    "canonicalUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7395581917321908224/",
+    "publishedAt": "2025-11-15T22:02:00.000Z",
+    "text": "Fui seleccionado para participar en la Platanus Hack 2025. Este año asistiré por mi cuenta, con la intención de buscar equipo y vivir la experiencia completa. …",
+    "lang": "es",
+    "topic": null,
+    "image": null,
+    "draft": false
+  },
+  {
+    "id": "urn:li:activity:7359315889969610752",
+    "canonicalUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7359315889969610752/",
+    "publishedAt": "2025-08-07T20:13:00.000Z",
+    "text": "Con mucha felicidad quiero compartir que he aceptado una oferta para integrarme como Operations & Logistics Intern en Uber. …",
+    "lang": "es",
+    "topic": null,
+    "image": null,
+    "draft": false
   }
 ]

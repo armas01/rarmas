@@ -53,6 +53,11 @@ export function initEmailMenu(doc: Document, win: Window = window): void {
   });
   copyBtn?.addEventListener('click', async () => {
     const ok = await copyText(win, doc, address);
+    if (ok)
+      copyBtn.animate?.(
+        [{ boxShadow: '0 0 0 0 rgb(255 255 255 / 0.5)' }, { boxShadow: '0 0 0 14px rgb(255 255 255 / 0)' }],
+        { duration: 700, easing: 'ease-out' },
+      );
     if (status)
       status.textContent = ok ? (copyBtn.dataset.copied ?? '') : `${copyBtn.dataset.failed ?? ''} ${address}`;
     doc.dispatchEvent(new CustomEvent('email-menu:choose', { detail: 'copy' }));

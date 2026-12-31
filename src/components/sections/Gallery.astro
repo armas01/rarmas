@@ -26,7 +26,7 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
         {gallery.cta.label}
       </Button>
     </div>
-    <ul class="grid" data-motion="reveal-up" data-motion-stagger="0.07">
+    <ul class="grid" data-motion="reveal-up expand" data-motion-stagger="0.07">
       {gallery.photos.map((photo) => {
         const Drawing = drawings[photo.drawing];
         return (
@@ -34,10 +34,24 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
             <PhotoSlot src={photo.src} alt={photo.alt} caption={photo.caption} ratio={null}>
               <Drawing />
             </PhotoSlot>
+            <button
+              type="button"
+              class="open"
+              data-expand
+              aria-label={`${gallery.expand}: ${photo.caption}`}
+            />
           </li>
         );
       })}
     </ul>
+    <dialog class="large" data-large aria-label={gallery.title}>
+      <div data-large-frame></div>
+      <button type="button" class="shut" data-shut aria-label={gallery.close}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </dialog>
   </div>
 </Section>
 
@@ -103,6 +117,63 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
     position: relative;
     border-radius: var(--radius-2);
     box-shadow: var(--edge);
+  }
+  .open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    cursor: zoom-in;
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
+  :global(html:not(.js-motion)) .open {
+    display: none;
+  }
+  .large {
+    width: min(100vw - 32px, 1080px, (100svh - 48px) * 1.6);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-2);
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .large::backdrop {
+    background: rgb(5 5 9 / 0.86);
+  }
+  .large [data-large-frame] {
+    aspect-ratio: 16 / 10;
+  }
+  .large :global(.slot) {
+    height: 100%;
+    border-radius: 0;
+  }
+  .shut {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: rgb(10 10 14 / 0.8);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .shut svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
   li :global(.slot) {
     height: 100%;

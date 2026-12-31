@@ -1,4 +1,5 @@
 import type { MotionModule } from '../types';
+import { takeTurns } from './turns';
 
 /** The knowledge map: the chosen question draws lines from the hub to the sources that answer it. */
 const constellations: MotionModule = (el) => {
@@ -25,9 +26,12 @@ const constellations: MotionModule = (el) => {
   );
   for (const ask of asks) ask.addEventListener('click', () => draw(ask), { signal: off.signal });
   io.observe(sky);
+  const section = el.closest('section');
+  const stopTurns = section && takeTurns(section, asks.length, (i) => draw(asks[i]));
 
   return () => {
     off.abort();
+    stopTurns?.();
     io.disconnect();
     for (const s of [...lines, ...stars]) s.removeAttribute('data-on');
   };
