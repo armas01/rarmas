@@ -1,7 +1,7 @@
 // Owner-only tools, loaded lazily on the owner's devices: flip/QR, share sheet,
 // print-ready QR downloads, and the stats panel (needs the admin key).
 import qrcode from 'qrcode-generator';
-import site from '../data/site.json';
+import { analytics } from '../data/site.json';
 import { track } from './track';
 import {
   ADMIN_KEY,
@@ -237,9 +237,9 @@ interface Stats {
 }
 
 export async function fetchStats(win: Window, key: string, days: number): Promise<Stats> {
-  const res = await win.fetch(`${site.analytics.url}/rest/v1/rpc/card_stats`, {
+  const res = await win.fetch(`${analytics.url}/rest/v1/rpc/card_stats`, {
     method: 'POST',
-    headers: { apikey: site.analytics.key, 'Content-Type': 'application/json' },
+    headers: { apikey: analytics.key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ admin_key: key, days }),
   });
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'key' : `http ${res.status}`);

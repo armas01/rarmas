@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { modules } from '../../src/motion/modules/index';
+import { drawLine } from '../../src/motion/modules/draw-line';
 
 function makeCtx() {
   const created: any[] = [];
@@ -55,24 +56,6 @@ beforeEach(() => {
 });
 
 describe('modules B', () => {
-  it('pin-story sets active chapter and dot from progress', () => {
-    document.body.innerHTML = `<div id="el">${[0, 1, 2, 3]
-      .map(() => `<article data-chapter></article><button data-dot></button>`)
-      .join('')}<div data-shape></div></div>`;
-    const el = document.getElementById('el')!;
-    const { ctx, created } = makeCtx();
-    const cleanup = modules['pin-story'](el, ctx) as () => void;
-    const pin = created.find((s) => s.cfg.pin);
-    expect(pin).toBeTruthy();
-    pin.cfg.onUpdate({ progress: 0.6 });
-    expect(el.dataset.activeIndex).toBe('2');
-    expect(el.querySelectorAll('[data-chapter]')[2].hasAttribute('data-active')).toBe(true);
-    expect(el.querySelectorAll('[data-dot]')[2].getAttribute('aria-current')).toBe('step');
-    pin.cfg.onUpdate({ progress: 1 });
-    expect(el.dataset.activeIndex).toBe('3');
-    cleanup();
-    expect(pin.kill).toHaveBeenCalled();
-  });
   it('stack-cards animates every card but the last and cleans up', () => {
     document.body.innerHTML =
       '<div id="el"><div data-card></div><div data-card></div><div data-card></div></div>';
@@ -87,7 +70,7 @@ describe('modules B', () => {
     document.body.innerHTML =
       '<div id="el"><span data-line-fill></span><div data-entry></div><div data-entry></div></div>';
     const { ctx, created } = makeCtx();
-    const cleanup = modules['draw-line'](document.getElementById('el')!, ctx) as () => void;
+    const cleanup = drawLine(document.getElementById('el')!, ctx) as () => void;
     const entry = document.querySelector('[data-entry]')!;
     const st = created.find((s) => s.cfg.trigger === entry);
     st.cfg.onEnter();
@@ -96,24 +79,5 @@ describe('modules B', () => {
     expect(entry.hasAttribute('data-active')).toBe(false);
     cleanup();
     created.forEach((s) => expect(s.kill).toHaveBeenCalled());
-  });
-  it('marquee glides to a stop on hover, pauses off-screen and cleans up', () => {
-    document.body.innerHTML = '<div id="el"><div data-track></div></div>';
-    const el = document.getElementById('el')!;
-    const remove = vi.spyOn(el, 'removeEventListener');
-    const { ctx, tweens, created } = makeCtx();
-    const cleanup = modules['marquee'](el, ctx) as () => void;
-    const st = created[0];
-    st.cfg.onToggle({ isActive: true });
-    const tick = ctx.gsap.ticker.add.mock.calls.at(-1)[0];
-    el.dispatchEvent(new Event('pointerenter'));
-    for (let i = 0; i < 60; i++) tick(0, 16);
-    expect(tweens[0].timeScale).toHaveBeenLastCalledWith(0);
-    st.cfg.onToggle({ isActive: false });
-    expect(tweens[0].pause).toHaveBeenCalled();
-    expect(ctx.gsap.ticker.remove).toHaveBeenCalledWith(tick);
-    cleanup();
-    expect(tweens[0].kill).toHaveBeenCalled();
-    expect(remove).toHaveBeenCalledWith('pointerenter', expect.any(Function));
   });
 });

@@ -1,4 +1,5 @@
-import site from '../data/site.json';
+// Named import: only this key of site.json is shipped to the browser.
+import { analytics } from '../data/site.json';
 
 export type TrackKind = 'view' | 'save' | 'share' | 'copy' | 'whatsapp';
 export interface TrackData {
@@ -19,7 +20,7 @@ export function isOwnerDevice(win: Window = window): boolean {
 
 /** Only the real site counts (not localhost, previews or CI), and never when the visitor opts out. */
 export function shouldTrack(win: Window, opts: { owner?: boolean } = {}): boolean {
-  if (win.location.hostname !== site.analytics.host) return false;
+  if (win.location.hostname !== analytics.host) return false;
   const nav = win.navigator as Navigator & { globalPrivacyControl?: boolean };
   if (nav.doNotTrack === '1' || nav.globalPrivacyControl) return false;
   // The owner's own visits don't count; the owner's share actions do.
@@ -46,11 +47,11 @@ export function track(
   };
   try {
     void win
-      .fetch(`${site.analytics.url}/rest/v1/card_events`, {
+      .fetch(`${analytics.url}/rest/v1/card_events`, {
         method: 'POST',
         keepalive: true,
         headers: {
-          apikey: site.analytics.key,
+          apikey: analytics.key,
           'Content-Type': 'application/json',
           Prefer: 'return=minimal',
         },

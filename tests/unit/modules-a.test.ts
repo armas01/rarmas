@@ -1,6 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { modules } from '../../src/motion/modules/index';
+import { modules as registered } from '../../src/motion/modules/index';
+import { counter } from '../../src/motion/modules/counter';
+import { cursorGlow } from '../../src/motion/modules/cursor-glow';
+import { magnetic } from '../../src/motion/modules/magnetic';
+import { tilt } from '../../src/motion/modules/tilt';
+import type { MotionModule } from '../../src/motion/types';
+
+// Some modules are registered as lazy loaders; test the modules themselves.
+const modules: Record<string, MotionModule> = {
+  ...registered,
+  counter,
+  'cursor-glow': cursorGlow,
+  magnetic,
+  tilt,
+};
 
 function makeCtx(finePointer = true) {
   const kills: any[] = [];

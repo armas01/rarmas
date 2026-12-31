@@ -1,11 +1,7 @@
 {
   "meta": {
     "title": "Rodo Armas — Strategy & agentic AI",
-    "description": "Strategy & Planning Coordinator at Uber Eats LatAm. Industrial engineer from PUC Chile with a robotics major, building with AI agents."
-  },
-  "lifeMeta": {
-    "title": "Rodo Armas — Off the clock",
-    "description": "Photography, robotics, skiing, tennis and adventure: Rodo Armas outside work."
+    "description": "Strategy & Planning Analyst at Uber Eats LatAm. Industrial engineer from PUC Chile with a robotics major, building with AI agents."
   },
   "cardMeta": {
     "title": "Rodo Armas — Card",
@@ -19,11 +15,6 @@
         "short": "Pro"
       },
       {
-        "label": "Personal",
-        "href": "/life/",
-        "short": "Personal"
-      },
-      {
         "label": "Card",
         "href": "/card/",
         "short": "Card"
@@ -31,11 +22,7 @@
     ],
     "links": [
       {
-        "label": "About",
-        "href": "#about"
-      },
-      {
-        "label": "Projects",
+        "label": "Work",
         "href": "#work"
       },
       {
@@ -43,38 +30,16 @@
         "href": "#agents"
       },
       {
-        "label": "Skills",
-        "href": "#skills"
-      },
-      {
-        "label": "Timeline",
+        "label": "Path",
         "href": "#timeline"
       },
       {
-        "label": "LinkedIn",
-        "href": "#linkedin"
-      }
-    ],
-    "lifeLinks": [
-      {
-        "label": "Interests",
-        "href": "#life"
+        "label": "Beyond",
+        "href": "#beyond"
       },
       {
-        "label": "Photography",
-        "href": "#photography"
-      },
-      {
-        "label": "Sport",
-        "href": "#sport"
-      },
-      {
-        "label": "Adventure",
-        "href": "#adventure"
-      },
-      {
-        "label": "Making",
-        "href": "#making"
+        "label": "Projects",
+        "href": "#projects"
       }
     ],
     "cta": {
@@ -95,22 +60,9 @@
       "href": "#about"
     }
   },
-  "lifeHero": {
-    "eyebrow": "Rodo Armas · Off the clock",
-    "headline": "Life, in focus.",
-    "lede": "Photography, robotics, mountains and courts. The things that keep me curious.",
-    "primary": {
-      "label": "See my photos",
-      "href": "#photography"
-    },
-    "secondary": {
-      "label": "Interests",
-      "href": "#life"
-    }
-  },
   "card": {
     "name": "Rodo Armas",
-    "role": "Strategy & Planning Coordinator",
+    "role": "Strategy & Planning Analyst",
     "org": "Uber Eats · LatAm",
     "tagline": "Strategy, engineering and AI agents.",
     "location": "Santiago, Chile",
@@ -145,9 +97,9 @@
       "label": "National #1 score, university admission test"
     },
     {
-      "value": 13,
-      "suffix": "",
-      "label": "Class rank out of 931 at PUC"
+      "value": 1,
+      "suffix": "%",
+      "label": "Top of my engineering class, summa cum laude"
     },
     {
       "value": 36,
@@ -162,7 +114,7 @@
   ],
   "about": {
     "eyebrow": "About",
-    "body": "Industrial engineer from PUC Chile with a robotics major. Today I coordinate Strategy & Planning at Uber Eats LatAm, where I build with AI agents so more of my time goes to the decisions that matter.",
+    "body": "I'm an industrial engineer from PUC Chile with a soft spot for robots and night skies. By day I work on strategy and planning at Uber Eats, building with AI agents so more of my time goes to the decisions that matter. The rest of this page is about what I do when nobody's asking.",
     "portrait": {
       "src": null,
       "alt": "Portrait of Rodo Armas"
@@ -190,59 +142,9 @@
         "tag": "Robotics",
         "title": "Autonomous bench-press spotter",
         "summary": "Capstone team build where I led the mechanical design. Detects a failed rep and steps in, for under $100.",
-        "href": "#skills",
-        "cta": "See the toolkit"
+        "href": "#robotics",
+        "cta": "See it in robotics"
       }
-    ]
-  },
-  "bento": {
-    "eyebrow": "Approach",
-    "title": "How I work",
-    "tiles": [
-      {
-        "title": "Think in systems",
-        "body": "Every cause has an effect, in machines and in markets.",
-        "size": "lg",
-        "visual": "gradient"
-      },
-      {
-        "title": "Work with agents",
-        "body": "AI does the legwork. I do the judgment.",
-        "size": "sm",
-        "visual": "pulse"
-      },
-      {
-        "title": "Let data speak",
-        "body": "Good numbers end debates.",
-        "size": "sm",
-        "visual": "chart"
-      },
-      {
-        "title": "Frame the problem",
-        "body": "Decide what stays in the picture.",
-        "size": "md",
-        "visual": "orbit"
-      },
-      {
-        "title": "Prototype fast",
-        "body": "Test it in 36 hours, not 36 days.",
-        "size": "md",
-        "visual": "grid"
-      },
-      {
-        "title": "Explain it simply",
-        "body": "Four years of teaching made it a habit.",
-        "size": "md",
-        "visual": "number"
-      }
-    ]
-  },
-  "skills": {
-    "eyebrow": "Skills",
-    "title": "The toolkit",
-    "rows": [
-      ["Strategy", "Planning", "Forecasting", "Market sizing", "Scenario design", "Case solving"],
-      ["Agentic AI", "Python", "React", "Java", "C++", "Robotics", "ROS", "Fusion 360"]
     ]
   },
   "timeline": {
@@ -251,9 +153,9 @@
     "entries": [
       {
         "date": "2025 - Now",
-        "role": "Strategy & Planning Coordinator",
-        "org": "Uber Eats, LatAm",
-        "body": "Coordinator since July 2026, after joining as an intern in 2025."
+        "role": "Strategy & Planning Analyst",
+        "org": "Uber Eats",
+        "body": "Analyst since July 2026, after joining as an intern in 2025."
       },
       {
         "date": "2025 - 2026",
@@ -265,13 +167,13 @@
         "date": "2022 - 2025",
         "role": "Lead Teaching Assistant",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Led the Manufacturing Processes TA team; taught four other courses."
+        "body": "Led the Manufacturing Processes TA team; taught software, optimization, calculus and programming."
       },
       {
         "date": "2021 - 2026",
-        "role": "Industrial Engineer, IT specialization",
+        "role": "Industrial Engineer, IT diploma",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Top 1.4% of my class. B.Sc. with distinction, major in Robotics."
+        "body": "Summa cum laude, top 1%. Robotics with distinction, plus a certificate in fundamental astronomy."
       }
     ]
   },
@@ -279,24 +181,6 @@
     "eyebrow": "Latest on LinkedIn",
     "title": "What I'm sharing",
     "cta": "Follow on LinkedIn"
-  },
-  "life": {
-    "eyebrow": "Interests",
-    "title": "What keeps me curious",
-    "interests": [
-      {
-        "title": "Photography",
-        "body": "Always carrying a camera."
-      },
-      {
-        "title": "Robotics & making",
-        "body": "Motors, sensors and 3D-printed parts."
-      },
-      {
-        "title": "Ski, tennis & adventure",
-        "body": "Mountains, courts and new trails."
-      }
-    ]
   },
   "contact": {
     "eyebrow": "Contact",
@@ -307,137 +191,6 @@
     },
     "footerNote": "Built in Santiago. Photos are my own."
   },
-  "galleries": [
-    {
-      "id": "photography",
-      "eyebrow": "Photography",
-      "title": "Through my lens",
-      "body": "Places and moments I stopped to frame.",
-      "cta": {
-        "label": "More on Instagram",
-        "href": "https://www.instagram.com/rodo_armass/"
-      },
-      "photos": [
-        {
-          "src": null,
-          "alt": "Landscape photo coming soon",
-          "caption": "Landscape"
-        },
-        {
-          "src": null,
-          "alt": "Street photo coming soon",
-          "caption": "Street"
-        },
-        {
-          "src": null,
-          "alt": "Portrait photo coming soon",
-          "caption": "Portrait"
-        },
-        {
-          "src": null,
-          "alt": "Travel photo coming soon",
-          "caption": "Travel"
-        },
-        {
-          "src": null,
-          "alt": "Detail photo coming soon",
-          "caption": "Detail"
-        },
-        {
-          "src": null,
-          "alt": "Night photo coming soon",
-          "caption": "Night"
-        }
-      ]
-    },
-    {
-      "id": "sport",
-      "eyebrow": "Sport",
-      "title": "Ski & tennis",
-      "body": "Winters on the slopes, the rest of the year on court.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Ski photo coming soon",
-          "caption": "Ski"
-        },
-        {
-          "src": null,
-          "alt": "Tennis photo coming soon",
-          "caption": "Tennis"
-        },
-        {
-          "src": null,
-          "alt": "Ski photo coming soon",
-          "caption": "Ski"
-        },
-        {
-          "src": null,
-          "alt": "Tennis photo coming soon",
-          "caption": "Tennis"
-        }
-      ]
-    },
-    {
-      "id": "adventure",
-      "eyebrow": "Adventure",
-      "title": "Out there",
-      "body": "Trails, mountains and the trips in between.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Trail photo coming soon",
-          "caption": "Trail"
-        },
-        {
-          "src": null,
-          "alt": "Summit photo coming soon",
-          "caption": "Summit"
-        },
-        {
-          "src": null,
-          "alt": "Road trip photo coming soon",
-          "caption": "Road trip"
-        },
-        {
-          "src": null,
-          "alt": "Camp photo coming soon",
-          "caption": "Camp"
-        }
-      ]
-    },
-    {
-      "id": "making",
-      "eyebrow": "Robotics & making",
-      "title": "Things I've built",
-      "body": "Robots, 3D-printed parts and side projects on the workbench.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Bench-press spotter photo coming soon",
-          "caption": "Bench-press spotter"
-        },
-        {
-          "src": null,
-          "alt": "3D printing photo coming soon",
-          "caption": "3D printing"
-        },
-        {
-          "src": null,
-          "alt": "Macropad photo coming soon",
-          "caption": "Macropad"
-        },
-        {
-          "src": null,
-          "alt": "Workbench photo coming soon",
-          "caption": "Workbench"
-        }
-      ]
-    }
-  ],
   "ui": {
     "skip": "Skip to content",
     "emailMenu": {
@@ -464,9 +217,10 @@
     "qrAria": "QR code to this card",
     "moreAboutMe": "More about me",
     "proSite": "Professional site",
-    "personalSite": "Personal",
     "printQr": "Print-ready QR:",
-    "linkToShare": "Link to share"
+    "linkToShare": "Link to share",
+    "account": "Sign in",
+    "privacy": "Privacy"
   },
   "agents": {
     "eyebrow": "AI agents",
@@ -493,6 +247,239 @@
       {
         "title": "Agents that act with context",
         "body": "Skills and guides travel with the agent, so outputs follow how the team works."
+      }
+    ]
+  },
+  "beyond": {
+    "eyebrow": "Beyond the CV",
+    "title": "What keeps me curious",
+    "body": "Five things that explain me better than a job title. Go ahead, touch them.",
+    "chapters": [
+      {
+        "id": "astronomy",
+        "eyebrow": "Astronomy",
+        "title": "Looking up",
+        "body": "I studied fundamental astronomy next to my engineering degree. From Santiago, Orion hangs upside down and the Southern Cross points the way.",
+        "hint": "Pick a constellation to draw it",
+        "labels": {
+          "crux": "Southern Cross",
+          "orion": "Orion",
+          "scorpius": "Scorpius"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Night sky photo coming soon",
+            "caption": "Night sky"
+          },
+          {
+            "src": null,
+            "alt": "Observatory photo coming soon",
+            "caption": "Observatory"
+          }
+        ]
+      },
+      {
+        "id": "photography",
+        "eyebrow": "Photography",
+        "title": "Through my lens",
+        "body": "I always carry a camera. Framing is mostly deciding what to leave out, which turns out to be good practice for everything else.",
+        "hint": "Move the lens, then change the aperture",
+        "labels": {
+          "aperture": "Aperture"
+        },
+        "cta": {
+          "label": "More on Instagram",
+          "href": "https://www.instagram.com/rodo_armass/"
+        },
+        "photos": [
+          {
+            "src": null,
+            "alt": "Landscape photo coming soon",
+            "caption": "Landscape"
+          },
+          {
+            "src": null,
+            "alt": "Street photo coming soon",
+            "caption": "Street"
+          },
+          {
+            "src": null,
+            "alt": "Portrait photo coming soon",
+            "caption": "Portrait"
+          }
+        ]
+      },
+      {
+        "id": "motorcycling",
+        "eyebrow": "Motorcycling",
+        "title": "The long way round",
+        "body": "Adventure riding is planning with weather in it: pick a road, pack light, and change the plan when the road disagrees.",
+        "hint": "Scroll to ride",
+        "labels": {},
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "The bike photo coming soon",
+            "caption": "The bike"
+          },
+          {
+            "src": null,
+            "alt": "The road photo coming soon",
+            "caption": "The road"
+          }
+        ]
+      },
+      {
+        "id": "robotics",
+        "eyebrow": "Robotics & making",
+        "title": "Things that move",
+        "body": "I specialized in robotics, and led the mechanical design of a bench-press spotter that catches a failed rep for under $100. These days it's mostly 3D-printed parts and small machines.",
+        "hint": "Guide the arm, tap to close the gripper",
+        "labels": {
+          "grip": "Close gripper",
+          "release": "Open gripper"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Bench-press spotter photo coming soon",
+            "caption": "Bench-press spotter"
+          },
+          {
+            "src": null,
+            "alt": "3D printing photo coming soon",
+            "caption": "3D printing"
+          },
+          {
+            "src": null,
+            "alt": "Workbench photo coming soon",
+            "caption": "Workbench"
+          }
+        ]
+      },
+      {
+        "id": "adventure",
+        "eyebrow": "Ski, tennis, hiking",
+        "title": "Out there",
+        "body": "Winters on the slopes, tennis the rest of the year, and a trail whenever there's a free day.",
+        "hint": "Choose a line",
+        "labels": {
+          "ski": "Ski",
+          "tennis": "Tennis",
+          "hike": "Hike"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Ski photo coming soon",
+            "caption": "Ski"
+          },
+          {
+            "src": null,
+            "alt": "Tennis photo coming soon",
+            "caption": "Tennis"
+          },
+          {
+            "src": null,
+            "alt": "Summit photo coming soon",
+            "caption": "Summit"
+          }
+        ]
+      }
+    ]
+  },
+  "projects": {
+    "eyebrow": "Out of my 9-5",
+    "title": "What I build after hours",
+    "body": "Side projects, in different states of done.",
+    "labels": {
+      "private": "Private",
+      "open": "Open",
+      "visit": "Visit"
+    },
+    "items": [
+      {
+        "id": "agricultura",
+        "name": "Agricultura",
+        "summary": "A field logbook that lives in Telegram: a farmer sends a photo and a voice note, and AI turns them into a clean record.",
+        "status": "In progress",
+        "href": null,
+        "ownerHref": "/agricultura/",
+        "image": {
+          "src": null,
+          "alt": "Agricultura photo coming soon",
+          "caption": ""
+        }
+      },
+      {
+        "id": "ai-designing",
+        "name": "AI Designing",
+        "summary": "The design principles, safety checks and engineering habits I want every AI-built product to pass.",
+        "status": "Live",
+        "href": "/ai-designing/",
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "AI Designing photo coming soon",
+          "caption": ""
+        }
+      },
+      {
+        "id": "lucas",
+        "name": "Lucas",
+        "summary": "An AI personal-finance helper, built with a team in 36 hours at Platanus Hack.",
+        "status": "Prototype",
+        "href": null,
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "Lucas photo coming soon",
+          "caption": ""
+        }
+      },
+      {
+        "id": "macropad",
+        "name": "Macropad",
+        "summary": "Configuration software for a small programmable keypad.",
+        "status": "Open source",
+        "href": "https://github.com/armas01/macropad",
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "Macropad photo coming soon",
+          "caption": ""
+        }
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "This site is built to know as little about you as possible.",
+    "sections": [
+      {
+        "title": "What is counted",
+        "body": "When you open the Professional page or the Card, save my contact or use a share button, the site records that it happened, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language."
+      },
+      {
+        "title": "What is never stored",
+        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors. Your language choice is remembered only in your own browser."
+      },
+      {
+        "title": "How to opt out",
+        "body": "Turn on Do Not Track or Global Privacy Control in your browser and nothing is counted."
+      },
+      {
+        "title": "Signing in",
+        "body": "The sign-in button is only for me. Other Google accounts are refused and not saved."
+      },
+      {
+        "title": "Who runs this",
+        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and counts are kept in Supabase. Questions: rodoarmas@gmail.com"
       }
     ]
   }

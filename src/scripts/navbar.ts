@@ -1,4 +1,4 @@
-import { scrollToTarget } from '../motion/lenis';
+import { scrollToTarget } from '../motion/scroll';
 
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
@@ -135,7 +135,7 @@ export function initNavbar(root: HTMLElement, win: Window = window): () => void 
     }
   };
 
-  const mq = win.matchMedia('(min-width: 768px)');
+  const mq = win.matchMedia('(min-width: 1100px)');
   const onMq = (e: MediaQueryListEvent) => {
     if (e.matches) setMenu(false, false);
   };

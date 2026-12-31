@@ -5,22 +5,22 @@ import es from './content.es.json';
 const Text = z.string().min(1);
 const Link = z.object({ label: Text, href: Text });
 
+const Slot = z.object({ src: Text.nullable(), alt: Text, caption: z.string() });
+const ChapterId = z.enum(['astronomy', 'photography', 'motorcycling', 'robotics', 'adventure']);
+
 const Meta = z.object({ title: Text, description: Text });
 const Hero = z.object({ eyebrow: Text, headline: Text, lede: Text, primary: Link, secondary: Link });
 
 export const ContentSchema = z.object({
   meta: Meta,
-  lifeMeta: Meta,
   cardMeta: Meta,
   nav: z.object({
     // short: label used on phones, where the full labels don't fit
-    views: z.array(Link.extend({ short: Text })).length(3),
+    views: z.array(Link.extend({ short: Text })).length(2),
     links: z.array(Link).min(1),
-    lifeLinks: z.array(Link).min(1),
     cta: Link,
   }),
   hero: Hero,
-  lifeHero: Hero,
   card: z.object({
     name: Text,
     role: Text,
@@ -73,50 +73,56 @@ export const ContentSchema = z.object({
     sources: z.array(Text).min(3),
     points: z.array(z.object({ title: Text, body: Text })).length(3),
   }),
-  bento: z.object({
-    eyebrow: Text,
-    title: Text,
-    tiles: z
-      .array(
-        z.object({
-          title: Text,
-          body: Text,
-          size: z.enum(['sm', 'md', 'lg']),
-          visual: z.enum(['gradient', 'pulse', 'chart', 'orbit', 'grid', 'number']),
-        }),
-      )
-      .length(6),
-  }),
-  skills: z.object({
-    eyebrow: Text,
-    title: Text,
-    rows: z.tuple([z.array(Text).min(4), z.array(Text).min(4)]),
-  }),
   timeline: z.object({
     eyebrow: Text,
     title: Text,
     entries: z.array(z.object({ date: Text, role: Text, org: Text, body: Text })).length(4),
   }),
   linkedin: z.object({ eyebrow: Text, title: Text, cta: Text }),
-  life: z.object({
+  // Photo src: a path under public/ (e.g. "/photos/andes.jpg"); null renders a placeholder frame.
+  beyond: z.object({
     eyebrow: Text,
     title: Text,
-    interests: z.array(z.object({ title: Text, body: Text })).length(3),
+    body: Text,
+    chapters: z
+      .array(
+        z.object({
+          id: ChapterId,
+          eyebrow: Text,
+          title: Text,
+          body: Text,
+          hint: Text, // how to interact with the visual
+          labels: z.record(z.string(), Text), // visual-specific strings
+          cta: Link.nullable(),
+          photos: z.array(Slot).min(2),
+        }),
+      )
+      .length(5),
   }),
-  // Galleries on the Personal page. Photo src: a path under public/ (e.g. "/photos/andes.jpg");
-  // null renders a placeholder tile. The first photo of each gallery is shown large.
-  galleries: z
-    .array(
-      z.object({
-        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-        eyebrow: Text,
-        title: Text,
-        body: Text,
-        cta: Link.nullable(),
-        photos: z.array(z.object({ src: Text.nullable(), alt: Text, caption: z.string() })).min(1),
-      }),
-    )
-    .min(1),
+  projects: z.object({
+    eyebrow: Text,
+    title: Text,
+    body: Text,
+    labels: z.object({ private: Text, open: Text, visit: Text }),
+    items: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+          name: Text,
+          summary: Text,
+          status: Text,
+          href: Text.nullable(),
+          ownerHref: Text.nullable(),
+          image: Slot,
+        }),
+      )
+      .min(4),
+  }),
+  privacy: z.object({
+    title: Text,
+    intro: Text,
+    sections: z.array(z.object({ title: Text, body: Text })).min(1),
+  }),
   ui: z.object({
     skip: Text,
     scrollNext: Text,
@@ -132,7 +138,8 @@ export const ContentSchema = z.object({
     qrAria: Text,
     moreAboutMe: Text,
     proSite: Text,
-    personalSite: Text,
+    account: Text,
+    privacy: Text,
     printQr: Text,
     linkToShare: Text,
     downloadCv: Text,
@@ -162,7 +169,7 @@ export function getContent(locale?: string): Content {
 }
 export const content: Content = byLocale.en;
 
-/** The same page in the other language: /life/ ⇄ /es/life/. */
+/** The same page in the other language: /card/ ⇄ /es/card/. */
 export function otherLocalePath(pathname: string, locale?: string): string {
   if (locale === 'es') return pathname.replace(/^\/es(?=\/|$)/, '') || '/';
   return `/es${pathname === '/' ? '/' : pathname}`;

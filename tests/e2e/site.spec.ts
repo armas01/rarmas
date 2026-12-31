@@ -2,10 +2,8 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const views: [string, string[]][] = [
-  ['/', ['about', 'work', 'agents', 'skills', 'timeline', 'linkedin']],
-  ['/life/', ['life', 'photography', 'sport', 'adventure', 'making']],
-  ['/es/', ['about', 'work', 'agents', 'skills', 'timeline', 'linkedin']],
-  ['/es/life/', ['life', 'photography', 'sport', 'adventure', 'making']],
+  ['/', ['work', 'agents', 'timeline', 'beyond', 'projects']],
+  ['/es/', ['work', 'agents', 'timeline', 'beyond', 'projects']],
 ];
 
 for (const [path, sections] of views)
@@ -87,6 +85,27 @@ test('content becomes visible if the motion bundle fails to load', async ({ page
   expect(Number(await page.locator('#work h2').evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
 });
 
+test('the card reveals its content and tilts toward the pointer', async ({ page }) => {
+  await page.goto('/card/');
+  await expect(page.locator('html')).toHaveClass(/motion-ready/);
+  await expect(page.locator('html')).not.toHaveClass(/lenis/);
+  for (const el of await page.locator('[data-motion~="reveal-up"]').all())
+    await expect(el).toHaveAttribute('data-motion-state', 'done');
+  const box = (await page.locator('.stage').boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + 8);
+  await page.mouse.move(box.x + 12, box.y + 12);
+  await expect
+    .poll(() => page.locator('.tilt').evaluate((el) => getComputedStyle(el).transform))
+    .toContain('matrix3d');
+});
+
+test('the card stays visible if its scripts fail to load', async ({ page }) => {
+  await page.route(/\/_astro\/.*\.js$/, (r) => r.abort());
+  await page.goto('/card/');
+  await expect(page.locator('html')).not.toHaveClass(/js-motion/, { timeout: 5000 });
+  await expect(page.locator('.links')).toHaveCSS('opacity', '1');
+});
+
 test('no serious accessibility violations', async ({ page }) => {
   await page.goto('/');
   // The About paragraph's words start dim and brighten with scroll: scan its settled state
@@ -111,25 +130,43 @@ test('no serious accessibility violations', async ({ page }) => {
     .toEqual([]);
 });
 
-test('view switch moves between the professional and personal pages', async ({ page }) => {
+test('view switch moves between the professional page and the card', async ({ page }) => {
   await page.goto('/');
   const sw = page.locator('header nav[aria-label="View"]');
+  await expect(sw.getByRole('link')).toHaveCount(2);
   await expect(sw.locator('a[aria-current="page"]')).toHaveAttribute('aria-label', 'Professional');
-  await expect(page.locator('#photography')).toHaveCount(0);
-  await sw.getByRole('link', { name: 'Personal' }).click();
-  await expect(page).toHaveURL(/\/life\/$/);
-  await expect(sw.locator('a[aria-current="page"]')).toHaveAttribute('aria-label', 'Personal');
-  await expect(page.locator('#photography')).toHaveCount(1);
+  await expect(page.locator('[data-flip]')).toHaveCount(0);
+  await sw.getByRole('link', { name: 'Card' }).click();
+  await expect(page).toHaveURL(/\/card\/$/);
+  await expect(sw.locator('a[aria-current="page"]')).toHaveAttribute('aria-label', 'Card');
+  await expect(page.locator('[data-flip]')).toHaveCount(1);
   await expect(page.locator('#work')).toHaveCount(0);
 });
 
-test('personal page has no serious accessibility violations', async ({ page }) => {
-  await page.goto('/life/');
+for (const [from, to] of [
+  ['', 'beyond'],
+  ['#photography', 'photography'],
+  ['#making', 'robotics'],
+  ['#sport', 'adventure'],
+  ['#adventure', 'adventure'],
+])
+  for (const prefix of ['', '/es'])
+    test(`old link ${prefix}/life/${from} lands on #${to}`, async ({ page }) => {
+      await page.goto(`${prefix}/life/${from}`);
+      await expect(page).toHaveURL(new RegExp(`:\\d+${prefix}/#${to}$`));
+      await expect
+        .poll(() => page.locator(`#${to}`).evaluate((el) => Math.abs(el.getBoundingClientRect().top)))
+        .toBeLessThan(400);
+    });
+
+test('interest chapters and projects have no serious accessibility violations', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#beyond article')).toHaveCount(5);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect
     .poll(
       async () => {
-        const results = await new AxeBuilder({ page }).analyze();
+        const results = await new AxeBuilder({ page }).include('#beyond').include('#projects').analyze();
         return results.violations
           .filter((v) => v.impact === 'serious' || v.impact === 'critical')
           .map((v) => `${v.id}: ${v.nodes.length}`);
@@ -139,10 +176,54 @@ test('personal page has no serious accessibility violations', async ({ page }) =
     .toEqual([]);
 });
 
-for (const path of ['/', '/life/', '/card/', '/es/', '/es/card/'])
+test('visitors see agricultura as private, with no link to it', async ({ page }) => {
+  await page.goto('/');
+  const card = page.locator('[data-project="agricultura"]');
+  await expect(card).toContainText('Private');
+  await expect(card.getByRole('link')).toHaveCount(0);
+});
+
+test('the account button is in the bar on desktop and in the menu on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('.nav-inner [data-account]')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.nav-inner [data-account]')).toBeHidden();
+  await page.locator('.nav-toggle').click();
+  await expect(page.locator('#mobile-menu [data-account]')).toBeVisible();
+  await page.goto('/card/');
+  await expect(page.locator('.nav-inner [data-account]')).toBeVisible();
+});
+
+test('the bar never overflows from tablet to desktop widths', async ({ page }) => {
+  for (const width of [768, 920, 1024, 1100, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/es/');
+    for (const state of ['top', 'floating']) {
+      if (state === 'floating') await page.evaluate(() => window.scrollTo(0, 300));
+      await expect(page.locator('header[data-nav]')).toHaveAttribute('data-state', state);
+      // Polled: the bar animates between its two sizes
+      await expect
+        .poll(
+          () =>
+            page.locator('header .nav-inner').evaluate((bar) => {
+              const box = bar.getBoundingClientRect();
+              const items = [...bar.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width);
+              const overlaps = items.some((r, i) => i > 0 && r.left < items[i - 1].right - 1);
+              return !overlaps && items[0].left >= box.left && items[items.length - 1].right <= box.right;
+            }),
+          { message: `${width}px ${state}` },
+        )
+        .toBe(true);
+    }
+  }
+});
+
+for (const path of ['/', '/card/', '/es/', '/es/card/'])
   for (const [w, h] of [
     [390, 844],
     [360, 640],
+    [320, 568],
     [1440, 900],
   ]) {
     test(`no horizontal overflow on ${path} at ${w}x${h}`, async ({ page }) => {
@@ -313,16 +394,16 @@ test('CV is downloadable', async ({ page }) => {
 
 test.describe('Spanish', () => {
   test('pages are in Spanish with hreflang and a switch back to English', async ({ page }) => {
-    await page.goto('/es/life/');
+    await page.goto('/es/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es-CL');
-    await expect(page.locator('h1')).toHaveText('La vida, en foco.');
-    await expect(page.locator('link[hreflang="en"]')).toHaveAttribute('href', 'https://rarmas.cl/life/');
+    await expect(page.locator('h1')).toHaveText('Curiosidad, con ingeniería.');
+    await expect(page.locator('link[hreflang="en"]')).toHaveAttribute('href', 'https://rarmas.cl/');
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
-      'https://rarmas.cl/og/life-es.png',
+      'https://rarmas.cl/og/pro-es.png',
     );
     await page.locator('.nav-inner [data-lang-switch="en"]').click();
-    await expect(page).toHaveURL(/\/life\/$/);
+    await expect(page).toHaveURL(/:\d+\/$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
   test('no serious accessibility violations on /es/', async ({ page }) => {

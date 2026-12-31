@@ -1,0 +1,13 @@
+---
+import ChapterFrame from './ChapterFrame.astro';
+import type { Content } from '../../content/schema';
+
+interface Props {
+  chapter: Content['beyond']['chapters'][number];
+}
+const { chapter } = Astro.props;
+---
+
+<ChapterFrame chapter={chapter} hue={150}>
+  <div slot="visual" class="visual" data-motion="trail"></div>
+</ChapterFrame>

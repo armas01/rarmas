@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-vi.mock('../../src/motion/lenis', () => ({ scrollToTarget: vi.fn() }));
-import { scrollToTarget } from '../../src/motion/lenis';
+vi.mock('../../src/motion/scroll', () => ({ scrollToTarget: vi.fn() }));
+import { scrollToTarget } from '../../src/motion/scroll';
 import { initNavbar } from '../../src/scripts/navbar';
 
 function mount() {

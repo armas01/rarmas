@@ -3,21 +3,25 @@ import { getContent, otherLocalePath } from '../../content/schema';
 import Button from '../ui/Button.astro';
 const content = getContent(Astro.currentLocale);
 interface Props {
-  view?: 'pro' | 'life' | 'card';
+  /** 'sub': a page under Professional (AI Designing, privacy), so no view is marked. */
+  view?: 'pro' | 'card' | 'sub';
 }
 const { view = 'pro' } = Astro.props;
 const { views, cta } = content.nav;
 // The card is a single screen: only the view switch, no section links or menu.
-const links = view === 'life' ? content.nav.lifeLinks : view === 'card' ? [] : content.nav.links;
-const activeView = { pro: 0, life: 1, card: 2 }[view];
 const compact = view === 'card';
+const activeView = { pro: 0, card: 1, sub: -1 }[view];
+// Outside the Professional page, its section links have to name it.
+const home = view === 'sub' ? views[0].href : '';
+const links = compact ? [] : content.nav.links.map((l) => ({ ...l, href: `${home}${l.href}` }));
+const ctaHref = `${home}${cta.href}`;
 const otherLang = Astro.currentLocale === 'es' ? 'en' : 'es';
 const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
 ---
 
 <header class:list={['nav', { compact }]} data-nav data-state="top">
   <div class="nav-inner">
-    <a href={compact ? '/' : '#top'} class="nav-brand">
+    <a href={compact ? '/' : home || '#top'} class="nav-brand">
       <img src="/logo.png" alt="" width="32" height="32" />
       <span>Rodo Armas</span>
     </a>
@@ -49,9 +53,15 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     >
       {content.ui.langShort}
     </a>
+    <button class="account account-bar" type="button" data-account aria-label={content.ui.account}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c1.2-4.2 4.3-6 8-6s6.8 1.8 8 6" />
+      </svg>
+    </button>
     {!compact && (
       <div class="nav-cta">
-        <Button variant="primary" magnetic href={cta.href}>
+        <Button variant="primary" magnetic href={ctaHref}>
           {cta.label}
         </Button>
       </div>
@@ -85,8 +95,21 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       >
         {content.ui.langSwitch}
       </a>
-      <div class="overlay-cta" style={`--i:${links.length + 1}`}>
-        <Button variant="light" href={cta.href}>
+      <button
+        class="account overlay-account"
+        type="button"
+        data-account
+        aria-label={content.ui.account}
+        style={`--i:${links.length + 1}`}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c1.2-4.2 4.3-6 8-6s6.8 1.8 8 6" />
+        </svg>
+        <span>{content.ui.account}</span>
+      </button>
+      <div class="overlay-cta" style={`--i:${links.length + 2}`}>
+        <Button variant="light" href={ctaHref}>
           {cta.label}
         </Button>
       </div>
@@ -137,7 +160,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       backdrop-filter var(--dur-3) var(--ease-out);
   }
   .nav[data-state='floating'] .nav-inner {
-    max-width: 880px;
+    max-width: 1180px;
     height: calc(var(--nav-h) - 12px);
     margin-top: 12px;
     border-radius: 999px;
@@ -147,7 +170,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     border: 1px solid var(--line);
     padding-inline: 20px;
   }
-  @media (max-width: 919px) {
+  @media (max-width: 1199px) {
     .nav[data-state='floating'] .nav-inner {
       margin-inline: 12px;
     }
@@ -194,6 +217,53 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   .lang:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+  }
+  .account {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .account:hover {
+    color: var(--text);
+  }
+  .account:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  .account svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .overlay-account {
+    align-self: flex-start;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  /* Where the section links move into the menu, the account button goes with them. */
+  .nav:not(.compact) .overlay-account {
+    display: none;
+  }
+  @media (max-width: 1099px) {
+    .nav:not(.compact) .account-bar {
+      display: none;
+    }
+    .nav:not(.compact) .overlay-account {
+      display: inline-flex;
+    }
   }
   .view-switch {
     display: inline-flex;
@@ -368,12 +438,14 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   }
   .overlay-links a,
   .overlay-lang,
+  .overlay-account,
   .overlay-cta {
     opacity: 0;
     transform: translateY(16px);
   }
   :global(html.menu-open) .overlay-links a,
   :global(html.menu-open) .overlay-lang,
+  :global(html.menu-open) .overlay-account,
   :global(html.menu-open) .overlay-cta {
     animation: nav-rise var(--dur-3) var(--ease-out) both;
     animation-delay: calc(var(--i) * 50ms + 60ms);
@@ -410,13 +482,13 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       display: inline-flex;
     }
   }
-  /* Tablet widths: section links move into the menu so the bar never overflows. */
-  @media (max-width: 919px) {
+  /* Narrower than 1100px: section links move into the menu so the bar never overflows. */
+  @media (max-width: 1099px) {
     .nav:not(.compact) .lang {
       display: none;
     }
   }
-  @media (max-width: 919px) and (min-width: 768px) {
+  @media (max-width: 1099px) and (min-width: 768px) {
     .nav-links {
       display: none;
     }
@@ -478,6 +550,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
   }
   :global(html.reduced-motion) .overlay-links a,
   :global(html.reduced-motion) .overlay-lang,
+  :global(html.reduced-motion) .overlay-account,
   :global(html.reduced-motion) .overlay-cta {
     opacity: 1;
     transform: none;

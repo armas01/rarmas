@@ -1,6 +1,6 @@
 /**
  * Marks sections that are off-screen with [data-idle] so their infinite CSS animations
- * (orbs, bento visuals, scroll cue) pause instead of ticking where nobody can see them.
+ * (orbs, scroll cue) pause instead of ticking where nobody can see them.
  */
 export function pauseOffscreen(root: ParentNode = document, win: Window = window): () => void {
   const IO = (win as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver;

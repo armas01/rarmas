@@ -6,6 +6,8 @@ import '../styles/utilities.css';
 import { getContent, otherLocalePath } from '../content/schema';
 import { RESPECT_REDUCED_MOTION } from '../motion/prefers';
 import EmailMenu from '../components/layout/EmailMenu.astro';
+import MotionFull from '../motion/MotionFull.astro';
+import MotionCard from '../motion/MotionCard.astro';
 import site from '../data/site.json';
 const content = getContent(Astro.currentLocale);
 interface Props {
@@ -14,13 +16,16 @@ interface Props {
   /** Link-preview image under public/ (1200×630). */
   image?: string;
   /** Page name for anonymous view counts (the card counts its own views). */
-  track?: 'pro' | 'life';
+  track?: 'pro';
+  /** 'card' loads only the motion the Card uses, without SplitText or smooth scroll. */
+  motion?: 'full' | 'card';
 }
 const {
   title = content.meta.title,
   description = content.meta.description,
   image: imageProp = '/og/pro.png',
   track,
+  motion = 'full',
 } = Astro.props;
 const locale = Astro.currentLocale === 'es' ? 'es' : 'en';
 // Spanish pages get Spanish link previews (og/pro-es.png etc.).
@@ -95,11 +100,11 @@ const person = {
     <slot />
     <EmailMenu />
     {track && <span hidden data-track-page={track}></span>}
+    {motion === 'card' ? <MotionCard /> : <MotionFull />}
     <script>
-      import '../motion/index';
       import { track } from '../scripts/track';
       const page = document.querySelector<HTMLElement>('[data-track-page]')?.dataset.trackPage;
-      if (page === 'pro' || page === 'life') track('view', { page, source: 'direct' });
+      if (page === 'pro') track('view', { page, source: 'direct' });
     </script>
   </body>
 </html>

@@ -19,7 +19,7 @@ const qrSvg = await QRCode.toString(`${cardUrl}?src=qr`, {
 const email = site.identity.email;
 ---
 
-<BaseLayout title={cardMeta.title} description={cardMeta.description} image="/og/card.png">
+<BaseLayout title={cardMeta.title} description={cardMeta.description} image="/og/card.png" motion="card">
   {Astro.currentLocale !== 'es' && <script is:inline>
     // Shared links point to /card/; Spanish-language phones get the Spanish card
     // unless the visitor picked a language with the EN/ES switch.
@@ -231,9 +231,6 @@ const email = site.identity.email;
     <nav class="more" aria-label={content.ui.moreAboutMe}>
       <a href={content.nav.views[0].href}>
         {content.ui.proSite} <span aria-hidden="true">→</span>
-      </a>
-      <a href={content.nav.views[1].href}>
-        {content.ui.personalSite} <span aria-hidden="true">→</span>
       </a>
       {site.links.cvUrl && (
         <a href={site.links.cvUrl} target="_blank" rel="noreferrer">

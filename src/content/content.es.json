@@ -1,11 +1,7 @@
 {
   "meta": {
     "title": "Rodo Armas — Estrategia e IA agéntica",
-    "description": "Strategy & Planning Coordinator en Uber Eats LatAm. Ingeniero civil industrial UC con major en robótica, construyendo con agentes de IA."
-  },
-  "lifeMeta": {
-    "title": "Rodo Armas — Fuera de la oficina",
-    "description": "Fotografía, robótica, ski, tenis y aventura: Rodo Armas fuera del trabajo."
+    "description": "Strategy & Planning Analyst en Uber Eats LatAm. Ingeniero civil industrial UC con major en robótica, construyendo con agentes de IA."
   },
   "cardMeta": {
     "title": "Rodo Armas — Tarjeta",
@@ -19,11 +15,6 @@
         "short": "Pro"
       },
       {
-        "label": "Personal",
-        "href": "/es/life/",
-        "short": "Personal"
-      },
-      {
         "label": "Tarjeta",
         "href": "/es/card/",
         "short": "Tarjeta"
@@ -31,11 +22,7 @@
     ],
     "links": [
       {
-        "label": "Sobre mí",
-        "href": "#about"
-      },
-      {
-        "label": "Proyectos",
+        "label": "Trabajo",
         "href": "#work"
       },
       {
@@ -43,38 +30,16 @@
         "href": "#agents"
       },
       {
-        "label": "Habilidades",
-        "href": "#skills"
-      },
-      {
         "label": "Trayectoria",
         "href": "#timeline"
       },
       {
-        "label": "LinkedIn",
-        "href": "#linkedin"
-      }
-    ],
-    "lifeLinks": [
-      {
-        "label": "Intereses",
-        "href": "#life"
-      },
-      {
-        "label": "Fotografía",
-        "href": "#photography"
-      },
-      {
-        "label": "Deporte",
-        "href": "#sport"
-      },
-      {
-        "label": "Aventura",
-        "href": "#adventure"
+        "label": "Más allá",
+        "href": "#beyond"
       },
       {
         "label": "Proyectos",
-        "href": "#making"
+        "href": "#projects"
       }
     ],
     "cta": {
@@ -95,22 +60,9 @@
       "href": "#about"
     }
   },
-  "lifeHero": {
-    "eyebrow": "Rodo Armas · Fuera de la oficina",
-    "headline": "La vida, en foco.",
-    "lede": "Fotografía, robótica, montañas y canchas. Lo que me mantiene curioso.",
-    "primary": {
-      "label": "Ver mis fotos",
-      "href": "#photography"
-    },
-    "secondary": {
-      "label": "Intereses",
-      "href": "#life"
-    }
-  },
   "card": {
     "name": "Rodo Armas",
-    "role": "Strategy & Planning Coordinator",
+    "role": "Strategy & Planning Analyst",
     "org": "Uber Eats · LatAm",
     "tagline": "Estrategia, ingeniería y agentes de IA.",
     "location": "Santiago, Chile",
@@ -142,27 +94,27 @@
     {
       "value": 1,
       "suffix": "",
-      "label": "Puntaje nacional en la PTU"
+      "label": "Puntaje nacional #1, prueba de admisión universitaria"
     },
     {
-      "value": 13,
-      "suffix": "",
-      "label": "Lugar de 931 en mi generación UC"
+      "value": 1,
+      "suffix": "%",
+      "label": "Entre los mejores de mi generación, summa cum laude"
     },
     {
       "value": 36,
       "suffix": "h",
-      "label": "Para lanzar un MVP de IA en Platanus Hack"
+      "label": "Para lanzar un MVP con IA en Platanus Hack"
     },
     {
       "value": 4,
       "suffix": "",
-      "label": "Años haciendo clases en la universidad"
+      "label": "Años enseñando en la universidad"
     }
   ],
   "about": {
     "eyebrow": "Sobre mí",
-    "body": "Ingeniero civil industrial UC con major en robótica. Hoy coordino Strategy & Planning en Uber Eats LatAm, donde construyo con agentes de IA para dedicar más tiempo a las decisiones que importan.",
+    "body": "Soy ingeniero civil industrial de la UC, con debilidad por los robots y los cielos nocturnos. De día trabajo en estrategia y planificación en Uber Eats, construyendo con agentes de IA para dedicar más tiempo a las decisiones que importan. El resto de esta página trata de lo que hago cuando nadie me lo pide.",
     "portrait": {
       "src": null,
       "alt": "Retrato de Rodo Armas"
@@ -190,59 +142,9 @@
         "tag": "Robótica",
         "title": "Spotter autónomo para press de banca",
         "summary": "Proyecto de título en equipo donde lideré el diseño mecánico. Detecta una repetición fallida y ayuda, por menos de US$100.",
-        "href": "#skills",
-        "cta": "Ver habilidades"
+        "href": "#robotics",
+        "cta": "Ver en robótica"
       }
-    ]
-  },
-  "bento": {
-    "eyebrow": "Enfoque",
-    "title": "Cómo trabajo",
-    "tiles": [
-      {
-        "title": "Pensar en sistemas",
-        "body": "Toda causa tiene un efecto, en máquinas y en mercados.",
-        "size": "lg",
-        "visual": "gradient"
-      },
-      {
-        "title": "Trabajar con agentes",
-        "body": "La IA hace el trabajo pesado. Yo pongo el criterio.",
-        "size": "sm",
-        "visual": "pulse"
-      },
-      {
-        "title": "Que hablen los datos",
-        "body": "Los buenos números terminan discusiones.",
-        "size": "sm",
-        "visual": "chart"
-      },
-      {
-        "title": "Enmarcar el problema",
-        "body": "Decidir qué queda dentro de la foto.",
-        "size": "md",
-        "visual": "orbit"
-      },
-      {
-        "title": "Prototipar rápido",
-        "body": "Probarlo en 36 horas, no en 36 días.",
-        "size": "md",
-        "visual": "grid"
-      },
-      {
-        "title": "Explicarlo simple",
-        "body": "Cuatro años haciendo clases lo volvieron hábito.",
-        "size": "md",
-        "visual": "number"
-      }
-    ]
-  },
-  "skills": {
-    "eyebrow": "Habilidades",
-    "title": "Las herramientas",
-    "rows": [
-      ["Estrategia", "Planificación", "Forecasting", "Market sizing", "Escenarios", "Resolución de casos"],
-      ["IA agéntica", "Python", "React", "Java", "C++", "Robótica", "ROS", "Fusion 360"]
     ]
   },
   "timeline": {
@@ -251,27 +153,27 @@
     "entries": [
       {
         "date": "2025 - Hoy",
-        "role": "Strategy & Planning Coordinator",
-        "org": "Uber Eats, LatAm",
-        "body": "Coordinator desde julio de 2026, tras entrar como practicante en 2025."
+        "role": "Strategy & Planning Analyst",
+        "org": "Uber Eats",
+        "body": "Analyst desde julio de 2026, tras entrar como practicante en 2025."
       },
       {
         "date": "2025 - 2026",
-        "role": "Competencias y hackatones",
+        "role": "Competencias y hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Finalista en BCG e Itaú; lancé un MVP de IA en Platanus Hack."
+        "body": "Finalista en BCG e Itaú; lancé un MVP con IA en Platanus Hack."
       },
       {
         "date": "2022 - 2025",
         "role": "Ayudante Coordinador",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Lideré el equipo de ayudantes de Procesos de Manufactura; fui ayudante en otros cuatro ramos."
+        "body": "Lideré el equipo de ayudantes de Procesos de Manufactura; enseñé software, optimización, cálculo y programación."
       },
       {
         "date": "2021 - 2026",
-        "role": "Ingeniero Civil Industrial, mención TI",
+        "role": "Ingeniero civil industrial, diploma en TI",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Top 1,4% de mi generación. Licenciatura con distinción, major en Robótica."
+        "body": "Summa cum laude, top 1%. Robótica con distinción y un certificado en astronomía fundamental."
       }
     ]
   },
@@ -279,24 +181,6 @@
     "eyebrow": "Lo último en LinkedIn",
     "title": "Lo que estoy compartiendo",
     "cta": "Seguir en LinkedIn"
-  },
-  "life": {
-    "eyebrow": "Intereses",
-    "title": "Lo que me mantiene curioso",
-    "interests": [
-      {
-        "title": "Fotografía",
-        "body": "Siempre con una cámara."
-      },
-      {
-        "title": "Robótica y fabricación",
-        "body": "Motores, sensores y piezas impresas en 3D."
-      },
-      {
-        "title": "Ski, tenis y aventura",
-        "body": "Montañas, canchas y senderos nuevos."
-      }
-    ]
   },
   "contact": {
     "eyebrow": "Contacto",
@@ -307,137 +191,6 @@
     },
     "footerNote": "Hecho en Santiago. Las fotos son mías."
   },
-  "galleries": [
-    {
-      "id": "photography",
-      "eyebrow": "Fotografía",
-      "title": "A través de mi lente",
-      "body": "Lugares y momentos que me detuve a encuadrar.",
-      "cta": {
-        "label": "Más en Instagram",
-        "href": "https://www.instagram.com/rodo_armass/"
-      },
-      "photos": [
-        {
-          "src": null,
-          "alt": "Foto de paisaje próximamente",
-          "caption": "Paisaje"
-        },
-        {
-          "src": null,
-          "alt": "Foto de calle próximamente",
-          "caption": "Calle"
-        },
-        {
-          "src": null,
-          "alt": "Foto de retrato próximamente",
-          "caption": "Retrato"
-        },
-        {
-          "src": null,
-          "alt": "Foto de viaje próximamente",
-          "caption": "Viaje"
-        },
-        {
-          "src": null,
-          "alt": "Foto de detalle próximamente",
-          "caption": "Detalle"
-        },
-        {
-          "src": null,
-          "alt": "Foto de noche próximamente",
-          "caption": "Noche"
-        }
-      ]
-    },
-    {
-      "id": "sport",
-      "eyebrow": "Deporte",
-      "title": "Ski y tenis",
-      "body": "Inviernos en la nieve, el resto del año en la cancha.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Foto de ski próximamente",
-          "caption": "Ski"
-        },
-        {
-          "src": null,
-          "alt": "Foto de tenis próximamente",
-          "caption": "Tenis"
-        },
-        {
-          "src": null,
-          "alt": "Foto de ski próximamente",
-          "caption": "Ski"
-        },
-        {
-          "src": null,
-          "alt": "Foto de tenis próximamente",
-          "caption": "Tenis"
-        }
-      ]
-    },
-    {
-      "id": "adventure",
-      "eyebrow": "Aventura",
-      "title": "Allá afuera",
-      "body": "Senderos, montañas y los viajes entre medio.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Foto de sendero próximamente",
-          "caption": "Sendero"
-        },
-        {
-          "src": null,
-          "alt": "Foto de cumbre próximamente",
-          "caption": "Cumbre"
-        },
-        {
-          "src": null,
-          "alt": "Foto de viaje en auto próximamente",
-          "caption": "Viaje en auto"
-        },
-        {
-          "src": null,
-          "alt": "Foto de campamento próximamente",
-          "caption": "Campamento"
-        }
-      ]
-    },
-    {
-      "id": "making",
-      "eyebrow": "Robótica y fabricación",
-      "title": "Cosas que he construido",
-      "body": "Robots, piezas impresas en 3D y proyectos en el taller.",
-      "cta": null,
-      "photos": [
-        {
-          "src": null,
-          "alt": "Foto de spotter de press de banca próximamente",
-          "caption": "Spotter de press de banca"
-        },
-        {
-          "src": null,
-          "alt": "Foto de impresión 3D próximamente",
-          "caption": "Impresión 3D"
-        },
-        {
-          "src": null,
-          "alt": "Foto de macropad próximamente",
-          "caption": "Macropad"
-        },
-        {
-          "src": null,
-          "alt": "Foto de taller próximamente",
-          "caption": "Taller"
-        }
-      ]
-    }
-  ],
   "ui": {
     "skip": "Saltar al contenido",
     "emailMenu": {
@@ -464,9 +217,10 @@
     "qrAria": "Código QR de esta tarjeta",
     "moreAboutMe": "Más sobre mí",
     "proSite": "Sitio profesional",
-    "personalSite": "Personal",
     "printQr": "QR para imprimir:",
-    "linkToShare": "Link para compartir"
+    "linkToShare": "Link para compartir",
+    "account": "Entrar",
+    "privacy": "Privacidad"
   },
   "agents": {
     "eyebrow": "Agentes IA",
@@ -493,6 +247,239 @@
       {
         "title": "Agentes que actúan con contexto",
         "body": "Skills y guías viajan con el agente, así los resultados siguen cómo trabaja el equipo."
+      }
+    ]
+  },
+  "beyond": {
+    "eyebrow": "Más allá del CV",
+    "title": "Lo que me mantiene curioso",
+    "body": "Cinco cosas que me explican mejor que un cargo. Dale, tócalas.",
+    "chapters": [
+      {
+        "id": "astronomy",
+        "eyebrow": "Astronomía",
+        "title": "Mirar hacia arriba",
+        "body": "Estudié astronomía fundamental junto con la ingeniería. Desde Santiago, Orión cuelga cabeza abajo y la Cruz del Sur muestra el camino.",
+        "hint": "Elige una constelación para dibujarla",
+        "labels": {
+          "crux": "Cruz del Sur",
+          "orion": "Orión",
+          "scorpius": "Escorpión"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Foto de cielo nocturno próximamente",
+            "caption": "Cielo nocturno"
+          },
+          {
+            "src": null,
+            "alt": "Foto de observatorio próximamente",
+            "caption": "Observatorio"
+          }
+        ]
+      },
+      {
+        "id": "photography",
+        "eyebrow": "Fotografía",
+        "title": "A través de mi lente",
+        "body": "Siempre ando con una cámara. Encuadrar es sobre todo decidir qué dejar fuera, y eso sirve para todo lo demás.",
+        "hint": "Mueve el lente y cambia la apertura",
+        "labels": {
+          "aperture": "Apertura"
+        },
+        "cta": {
+          "label": "Más en Instagram",
+          "href": "https://www.instagram.com/rodo_armass/"
+        },
+        "photos": [
+          {
+            "src": null,
+            "alt": "Foto de paisaje próximamente",
+            "caption": "Paisaje"
+          },
+          {
+            "src": null,
+            "alt": "Foto de calle próximamente",
+            "caption": "Calle"
+          },
+          {
+            "src": null,
+            "alt": "Foto de retrato próximamente",
+            "caption": "Retrato"
+          }
+        ]
+      },
+      {
+        "id": "motorcycling",
+        "eyebrow": "Motociclismo",
+        "title": "Por el camino largo",
+        "body": "Andar en moto de aventura es planificar con clima incluido: eliges una ruta, llevas poco y cambias el plan cuando el camino no está de acuerdo.",
+        "hint": "Desliza para avanzar",
+        "labels": {},
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Foto de la moto próximamente",
+            "caption": "La moto"
+          },
+          {
+            "src": null,
+            "alt": "Foto de la ruta próximamente",
+            "caption": "La ruta"
+          }
+        ]
+      },
+      {
+        "id": "robotics",
+        "eyebrow": "Robótica y taller",
+        "title": "Cosas que se mueven",
+        "body": "Me especialicé en robótica y lideré el diseño mecánico de un asistente de press de banca que ataja una repetición fallida por menos de US$100. Hoy son sobre todo piezas impresas en 3D y máquinas chicas.",
+        "hint": "Guía el brazo y toca para cerrar la pinza",
+        "labels": {
+          "grip": "Cerrar pinza",
+          "release": "Abrir pinza"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Foto del asistente de press de banca próximamente",
+            "caption": "Asistente de press de banca"
+          },
+          {
+            "src": null,
+            "alt": "Foto de impresión 3D próximamente",
+            "caption": "Impresión 3D"
+          },
+          {
+            "src": null,
+            "alt": "Foto del taller próximamente",
+            "caption": "Taller"
+          }
+        ]
+      },
+      {
+        "id": "adventure",
+        "eyebrow": "Ski, tenis, trekking",
+        "title": "Allá afuera",
+        "body": "El invierno en la nieve, tenis el resto del año y un sendero cada vez que hay un día libre.",
+        "hint": "Elige una línea",
+        "labels": {
+          "ski": "Ski",
+          "tennis": "Tenis",
+          "hike": "Trekking"
+        },
+        "cta": null,
+        "photos": [
+          {
+            "src": null,
+            "alt": "Foto de ski próximamente",
+            "caption": "Ski"
+          },
+          {
+            "src": null,
+            "alt": "Foto de tenis próximamente",
+            "caption": "Tenis"
+          },
+          {
+            "src": null,
+            "alt": "Foto de cumbre próximamente",
+            "caption": "Cumbre"
+          }
+        ]
+      }
+    ]
+  },
+  "projects": {
+    "eyebrow": "Fuera del horario",
+    "title": "Lo que construyo después del trabajo",
+    "body": "Proyectos personales, cada uno en su propio estado de avance.",
+    "labels": {
+      "private": "Privado",
+      "open": "Abrir",
+      "visit": "Visitar"
+    },
+    "items": [
+      {
+        "id": "agricultura",
+        "name": "Agricultura",
+        "summary": "Un cuaderno de campo que vive en Telegram: el agricultor manda una foto y un audio, y la IA los convierte en un registro ordenado.",
+        "status": "En desarrollo",
+        "href": null,
+        "ownerHref": "/agricultura/",
+        "image": {
+          "src": null,
+          "alt": "Foto de Agricultura próximamente",
+          "caption": ""
+        }
+      },
+      {
+        "id": "ai-designing",
+        "name": "AI Designing",
+        "summary": "Los principios de diseño, controles de seguridad y hábitos de ingeniería que quiero que cumpla todo producto hecho con IA.",
+        "status": "En línea",
+        "href": "/es/ai-designing/",
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "Foto de AI Designing próximamente",
+          "caption": ""
+        }
+      },
+      {
+        "id": "lucas",
+        "name": "Lucas",
+        "summary": "Un asistente de finanzas personales con IA, hecho en equipo en 36 horas en Platanus Hack.",
+        "status": "Prototipo",
+        "href": null,
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "Foto de Lucas próximamente",
+          "caption": ""
+        }
+      },
+      {
+        "id": "macropad",
+        "name": "Macropad",
+        "summary": "Software de configuración para un teclado programable pequeño.",
+        "status": "Código abierto",
+        "href": "https://github.com/armas01/macropad",
+        "ownerHref": null,
+        "image": {
+          "src": null,
+          "alt": "Foto de Macropad próximamente",
+          "caption": ""
+        }
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Privacidad",
+    "intro": "Este sitio está hecho para saber lo menos posible de ti.",
+    "sections": [
+      {
+        "title": "Qué se cuenta",
+        "body": "Cuando abres la página profesional o la tarjeta, guardas mi contacto o usas un botón para compartir, el sitio registra que ocurrió, en qué página, si llegaste por un código QR o un enlace, el nombre del evento si el enlace lo trae y el idioma de tu navegador."
+      },
+      {
+        "title": "Qué no se guarda nunca",
+        "body": "Tu nombre, tu dirección IP, tu dispositivo ni nada que pueda identificarte. El sitio no usa cookies para visitantes. El idioma que eliges se recuerda solo en tu propio navegador."
+      },
+      {
+        "title": "Cómo no participar",
+        "body": "Activa Do Not Track o Global Privacy Control en tu navegador y no se cuenta nada."
+      },
+      {
+        "title": "El inicio de sesión",
+        "body": "El botón para entrar es solo para mí. Las demás cuentas de Google se rechazan y no se guardan."
+      },
+      {
+        "title": "Quién lo administra",
+        "body": "Rodo Armas, Santiago, Chile. Las páginas están en GitHub Pages y los conteos en Supabase. Preguntas: rodoarmas@gmail.com"
       }
     ]
   }

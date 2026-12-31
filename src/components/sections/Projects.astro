@@ -1,0 +1,98 @@
+---
+import Section from '../layout/Section.astro';
+import PhotoSlot from '../ui/PhotoSlot.astro';
+import Button from '../ui/Button.astro';
+import Tag from '../ui/Tag.astro';
+import { getContent } from '../../content/schema';
+const content = getContent(Astro.currentLocale);
+
+const { projects } = content;
+---
+
+<Section id="projects" theme="light" labelledby="projects-title">
+  <div class="shell">
+    <p class="eyebrow">{projects.eyebrow}</p>
+    <h2 id="projects-title" class="h2 projects-title" data-motion="reveal-words">
+      {projects.title}
+    </h2>
+    <p class="lede">{projects.body}</p>
+    <ul class="grid" data-motion="reveal-up" data-motion-stagger="0.07">
+      {projects.items.map((p) => (
+        <li class="project" data-project={p.id}>
+          <PhotoSlot src={p.image.src} alt={p.image.alt} caption={p.image.caption} ratio="16 / 9" />
+          <Tag>{p.status}</Tag>
+          <h3>{p.name}</h3>
+          <p class="summary">{p.summary}</p>
+          {p.href ? (
+            <Button href={p.href} variant="ghost" external={p.href.startsWith('https:')}>
+              {p.href.startsWith('https:') ? projects.labels.visit : projects.labels.open}
+              <span class="visually-hidden">{p.name}</span>
+            </Button>
+          ) : (
+            p.ownerHref && <p class="private">{projects.labels.private}</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  </div>
+</Section>
+
+<style>
+  .projects-title {
+    margin-top: var(--space-4);
+    max-width: 18ch;
+    text-wrap: balance;
+  }
+  .lede {
+    margin-top: var(--space-4);
+    max-width: 48ch;
+    color: var(--muted);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .project {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border-radius: var(--radius-3);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .project :global(.slot) {
+    align-self: stretch;
+  }
+  h3 {
+    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+  .summary {
+    max-width: 48ch;
+    color: var(--muted);
+  }
+  .project :global(.btn),
+  .private {
+    margin-top: auto;
+  }
+  .private {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  @media (max-width: 767px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

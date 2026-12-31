@@ -1,0 +1,67 @@
+---
+import { getContent } from '../../content/schema';
+const content = getContent(Astro.currentLocale);
+
+interface Props {
+  /** A path under public/ (e.g. "/photos/andes.jpg"); null renders a placeholder frame. */
+  src: string | null;
+  alt: string;
+  caption?: string;
+  /** CSS aspect-ratio of the frame. */
+  ratio?: string;
+}
+const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
+---
+
+<figure class="slot" style={`aspect-ratio:${ratio}`}>
+  {src ? (
+    <img src={src} alt={alt} loading="lazy" decoding="async" />
+  ) : (
+    <div class="placeholder" role="img" aria-label={alt}>
+      <span>{content.ui.photoSoon}</span>
+    </div>
+  )}
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .slot {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--radius-1);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  img,
+  .placeholder {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .placeholder {
+    display: grid;
+    place-content: start center;
+    padding: var(--space-3) var(--space-2);
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgb(61 123 255 / 0.18), transparent 60%),
+      radial-gradient(100% 80% at 100% 100%, rgb(139 92 246 / 0.16), transparent 60%);
+  }
+  figcaption {
+    position: absolute;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-2);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text);
+  }
+</style>

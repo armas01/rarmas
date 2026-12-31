@@ -1,5 +1,26 @@
 ---
-import LifePage from '../views/LifePage.astro';
+// The former Personal page: old links land on the matching part of the Professional page.
+import { getContent } from '../content/schema';
+const es = Astro.currentLocale === 'es';
+const content = getContent(Astro.currentLocale);
+const home = es ? '/es/' : '/';
 ---
 
-<LifePage />
+<!doctype html>
+<html lang={es ? 'es-CL' : 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <title>{content.meta.title}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={new URL(home, 'https://rarmas.cl')} />
+    <script is:inline define:vars={{ home }}>
+      const chapters = { '#photography': 'photography', '#making': 'robotics' };
+      chapters['#sport'] = chapters['#adventure'] = 'adventure';
+      location.replace(home + '#' + (chapters[location.hash] || 'beyond'));
+    </script>
+    <meta http-equiv="refresh" content={`0; url=${home}#beyond`} />
+  </head>
+  <body>
+    <a href={`${home}#beyond`}>{content.beyond.title}</a>
+  </body>
+</html>
