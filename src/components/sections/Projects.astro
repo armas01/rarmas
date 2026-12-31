@@ -1,8 +1,6 @@
 ---
 import Section from '../layout/Section.astro';
 import PhotoSlot from '../ui/PhotoSlot.astro';
-import Button from '../ui/Button.astro';
-import Tag from '../ui/Tag.astro';
 import { getContent } from '../../content/schema';
 const content = getContent(Astro.currentLocale);
 
@@ -17,25 +15,55 @@ const { projects } = content;
     </h2>
     <p class="lede">{projects.body}</p>
     <ul class="grid" data-motion="reveal-up" data-motion-stagger="0.07">
-      {projects.items.map((p) => (
-        <li class="project" data-project={p.id}>
-          <PhotoSlot src={p.image.src} alt={p.image.alt} caption={p.image.caption} ratio="16 / 9" />
-          <Tag>{p.status}</Tag>
-          <h3>{p.name}</h3>
-          <p class="summary">{p.summary}</p>
-          {p.href ? (
-            <Button href={p.href} variant="ghost" external={p.href.startsWith('https:')}>
-              {p.href.startsWith('https:') ? projects.labels.visit : projects.labels.open}
-              <span class="visually-hidden">{p.name}</span>
-            </Button>
-          ) : (
-            p.ownerHref && <p class="private">{projects.labels.private}</p>
-          )}
-        </li>
-      ))}
+      {projects.items.map((p) => {
+        const external = p.href?.startsWith('https:');
+        return (
+          <li
+            class:list={['project', { linked: p.href }]}
+            data-project={p.id}
+            data-motion={p.href ? 'tilt' : undefined}
+          >
+            <PhotoSlot src={p.image.src} alt={p.image.alt} caption={p.image.caption} ratio="16 / 9" />
+            <div class="info">
+              <p class="status">{p.status}</p>
+              <h3>{p.name}</h3>
+              <p class="summary">{p.summary}</p>
+              {p.href ? (
+                <a
+                  class="go"
+                  href={p.href}
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noreferrer' : undefined}
+                >
+                  <span>{external ? projects.labels.visit : projects.labels.open}</span>
+                  <span class="visually-hidden">{p.name}</span>
+                  <span class="arrow" aria-hidden="true">
+                    {external ? '↗' : '→'}
+                  </span>
+                </a>
+              ) : (
+                p.ownerHref && (
+                  <p class="private" data-owner-href={p.ownerHref} data-owner-label={projects.labels.open}>
+                    {projects.labels.private}
+                  </p>
+                )
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ul>
+    {/* The empty image frame for cards that the owner's script adds. */}
+    <template data-project-slot>
+      <PhotoSlot src={null} alt="" ratio="16 / 9" />
+    </template>
   </div>
 </Section>
+
+<script>
+  import { onOwner } from '../../scripts/owner/session';
+  onOwner((sb) => void import('../../scripts/projects-owner').then((m) => m.showPrivate(sb)));
+</script>
 
 <style>
   .projects-title {
@@ -48,51 +76,188 @@ const { projects } = content;
     max-width: 48ch;
     color: var(--muted);
   }
+  /* The card rules are :global under .grid so that the owner's cards, built in the browser, share them. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-5);
     margin: var(--space-8) 0 0;
     padding: 0;
     list-style: none;
   }
-  .project {
+  .grid :global(.project) {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-5);
+    gap: var(--space-5);
+    min-width: 0;
+    padding: var(--space-4);
     border-radius: var(--radius-3);
     background: var(--surface);
     border: 1px solid var(--line);
+    transition: box-shadow var(--dur-1) var(--ease-out);
   }
-  .project :global(.slot) {
-    align-self: stretch;
+  .grid :global(.linked:hover),
+  .grid :global(.linked:focus-within) {
+    box-shadow: 0 24px 48px -24px rgb(10 10 11 / 0.28);
   }
-  h3 {
-    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  .grid :global(.info) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: 0 var(--space-2) var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  /* An empty frame that reads as room for a photo. */
+  .grid :global(.placeholder) {
+    place-content: center;
+    outline: 1px dashed rgb(10 10 11 / 0.24);
+    outline-offset: -10px;
+    padding: var(--space-5);
+  }
+  .grid :global(.status) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .grid :global(.status)::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-gradient);
+  }
+  .grid :global(h3) {
+    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: -0.03em;
   }
-  .summary {
+  .grid :global(.summary) {
     max-width: 48ch;
     color: var(--muted);
   }
-  .project :global(.btn),
-  .private {
-    margin-top: auto;
-  }
-  .private {
+  .grid :global(.go),
+  .grid :global(.private),
+  .grid :global(.badge) {
     display: inline-flex;
     align-items: center;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    font-size: 0.9375rem;
+  }
+  .grid :global(.go),
+  .grid :global(.private) {
+    margin-top: auto;
+  }
+  .grid :global(.go) {
     min-height: 48px;
-    font-weight: 600;
+    gap: var(--space-3);
+    padding: 0 var(--space-2) 0 var(--space-5);
+    background: var(--text);
+    color: var(--bg);
+    transition: box-shadow var(--dur-1) var(--ease-out);
+  }
+  .grid :global(.go:hover) {
+    box-shadow: 0 12px 24px -10px rgb(10 10 11 / 0.55);
+  }
+  .grid :global(.go:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: 3px;
+  }
+  .grid :global(.arrow) {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--text);
+    transition: transform var(--dur-1) var(--ease-out);
+  }
+  .grid :global(.go:hover .arrow),
+  .grid :global(.go:focus-visible .arrow) {
+    transform: translateX(4px);
+  }
+  .grid :global(.private),
+  .grid :global(.badge) {
+    padding: 0 var(--space-4);
+    min-height: 28px;
+    border: 1px dashed rgb(10 10 11 / 0.3);
     color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .grid :global(.tags) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .grid + :global([role='status']) {
+    margin-top: var(--space-5);
+  }
+
+  /* The first project leads: full width, picture beside the words. */
+  .grid :global(.project:first-child) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-6);
+  }
+  .grid :global(.project:first-child .info) {
+    align-self: stretch;
+    justify-content: center;
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+  }
+  .grid :global(.project:first-child h3) {
+    font-size: clamp(2rem, 4vw, 3.25rem);
+  }
+  .grid :global(.project:first-child .summary) {
+    font-size: 1.1875rem;
+  }
+  .grid :global(.project:first-child .go),
+  .grid :global(.project:first-child .private) {
+    margin-top: var(--space-2);
+  }
+
+  @media (max-width: 1023px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* A card left alone on its row takes the whole of it, picture beside the words. */
+    .grid :global(.project:last-child:nth-child(even)) {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+    }
   }
   @media (max-width: 767px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .grid :global(.project:first-child),
+    .grid :global(.project:last-child:nth-child(even)) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+    .grid :global(.project:first-child .summary) {
+      font-size: var(--fs-body);
+    }
+    .grid :global(.project:first-child .info) {
+      padding-block: 0 var(--space-2);
+    }
+    .grid :global(.slot) {
+      aspect-ratio: 2 / 1 !important; /* beats the inline ratio: less of the screen on a phone */
     }
   }
 </style>
