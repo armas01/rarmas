@@ -1,0 +1,155 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { AUTH_KEY } from '../../src/scripts/owner/session';
+import { asOwner, fakeSession, mockSupabase, reply, seedSession } from './helpers/owner';
+import cfg from '../../src/data/privado.json' with { type: 'json' };
+
+const bar = (page: Page) => page.locator('[data-owner-bar]');
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+const account = (page: Page) => page.locator('[data-account]:visible');
+
+for (const path of ['/', '/card/']) {
+  test(`a visitor never requests the login code on ${path}`, async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    const database: string[] = [];
+    page.on('request', (r) => r.url().startsWith(cfg.url) && database.push(r.url()));
+    page.on('response', (r) => {
+      if (r.url().endsWith('.js')) scripts.push(r.text());
+    });
+    await mockSupabase(page);
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const code = (await Promise.all(scripts)).join('\n');
+    expect(code).not.toMatch(/soy_dueno|signInWithOAuth/);
+    expect(database).toEqual([]);
+
+    // Positive control: a click does load it and heads for Google.
+    const authorize = page.waitForRequest((r) => r.url().includes('/auth/v1/authorize'));
+    await account(page).click();
+    expect((await authorize).url()).toContain('provider=google');
+  });
+}
+
+test('the owner sees the bar', async ({ page }) => {
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  await expect(bar(page).getByRole('link', { name: 'AI Designing' })).toHaveAttribute('href', '/ai-designing/');
+  await expect(bar(page).getByRole('link', { name: 'Card stats' })).toHaveAttribute('href', '/card/#stats');
+  await expect(bar(page).getByRole('link', { name: 'agricultura' })).toHaveAttribute('href', '/agricultura/');
+  await expect(bar(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-is-owner', '');
+  await expect(account(page)).toHaveAccessibleName('Sign out');
+  expect(await stored(page, 'card:owner')).toBe('1');
+});
+
+test('a forged session gets nothing', async ({ page }) => {
+  await asOwner(page, { verdict: false });
+  await page.goto('/');
+  await expect.poll(() => stored(page, AUTH_KEY)).toBeNull();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-is-owner', '');
+  expect(await stored(page, 'card:owner')).toBeNull();
+});
+
+test('returns to the page where sign-in started', async ({ page, baseURL }) => {
+  await mockSupabase(page);
+  await page.route(`${cfg.url}/auth/v1/authorize**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<script>location.replace(${JSON.stringify(`${baseURL}/agricultura/?code=e2e`)})</script>`,
+    }),
+  );
+  await page.route(`${cfg.url}/auth/v1/token**`, (route) => reply(route, fakeSession()));
+  await page.goto('/es/#projects');
+  // The bar tucks itself away on a scrolled page, so press the button where it is.
+  await account(page).dispatchEvent('click');
+  await page.waitForURL('**/es/#projects');
+  await expect(bar(page)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('owner:return'))).toBeNull();
+  // Already remembered on arrival, so the Card's tools are there on the first visit back.
+  expect(await stored(page, 'card:owner')).toBe('1');
+});
+
+test('a denied sign-in is told so on the door and cannot redirect later', async ({ page }) => {
+  await asOwner(page, { verdict: false });
+  await page.addInitScript(() => {
+    if (location.pathname === '/agricultura/') sessionStorage.setItem('owner:return', '/es/');
+  });
+  await page.goto('/agricultura/');
+  await expect(page.locator('[data-estado]')).toHaveText('Esa cuenta no tiene acceso.');
+  await expect(page).toHaveURL(/\/agricultura\/$/);
+  expect(await page.evaluate(() => sessionStorage.getItem('owner:return'))).toBeNull();
+});
+
+for (const [fault, verdict] of [
+  ['a 500', 500],
+  ['a timeout', 'hang'],
+] as const) {
+  test(`${fault} keeps card:owner`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('card:owner', '1'));
+    await seedSession(page);
+    await mockSupabase(page, typeof verdict === 'number' ? verdict : true);
+    if (verdict === 'hang') await page.route(`${cfg.url}/rest/v1/rpc/soy_dueno`, () => {});
+    await page.goto('/card/');
+    // The button says so once the check has started; the hung one gives up after 8 s.
+    await expect(account(page)).toHaveAccessibleName('Sign out');
+    await page.waitForTimeout(verdict === 'hang' ? 9_000 : 1_000);
+    await expect(bar(page)).toHaveCount(0);
+    expect(await stored(page, 'card:owner')).toBe('1');
+    expect(await stored(page, AUTH_KEY)).not.toBeNull();
+  });
+}
+
+for (const from of ['the bar', 'the account button']) {
+  test(`Sign out from ${from} clears the session and card:owner`, async ({ page }) => {
+    await asOwner(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    const reloaded = page.waitForEvent('load');
+    await (from === 'the bar' ? bar(page).getByRole('button') : account(page)).click();
+    await reloaded;
+    await expect(bar(page)).toHaveCount(0);
+    expect(await stored(page, AUTH_KEY)).toBeNull();
+    expect(await stored(page, 'card:owner')).toBeNull();
+  });
+}
+
+test('says so when Google cannot be opened', async ({ page, context }) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await context.setOffline(true);
+  await account(page).click();
+  await expect(page.getByRole('status').filter({ hasText: "Couldn't open Google. Try again." })).toBeVisible();
+  await expect(account(page)).toBeEnabled();
+});
+
+test('the bar is accessible and leaves the footer clear', async ({ page }) => {
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('[data-owner-bar]').analyze();
+  expect(violations).toEqual([]);
+});
+
+for (const path of ['/', '/card/']) {
+  test(`at 320 px the bar fits and covers nothing at the end of ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await asOwner(page);
+    await page.goto(path);
+    await expect(bar(page)).toBeVisible();
+    for (const item of await bar(page).locator('a, button').all()) {
+      const box = (await item.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = path === '/' ? page.locator('footer.footer') : page.locator('.card-page');
+    await expect
+      .poll(async () => {
+        const [a, b] = [await last.boundingBox(), await bar(page).boundingBox()];
+        return a!.y + a!.height - b!.y;
+      })
+      .toBeLessThanOrEqual(1);
+  });
+}
