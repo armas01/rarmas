@@ -138,6 +138,17 @@ test('says so when the private part cannot be downloaded', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the download error leaves with the owner', async ({ page, context }) => {
+  await asOwnerWith(page, []);
+  await page.route('**/_astro/projects-owner*.js', (route) => route.abort());
+  await page.goto('/');
+  const note = page.locator('#projects').getByRole('status');
+  await expect(note).toHaveText("Couldn't load private projects");
+  await context.setOffline(true);
+  await page.locator('[data-owner-bar]').getByRole('button', { name: 'Sign out' }).click();
+  await expect(note).toBeEmpty();
+});
+
 for (const count of [1, 2]) {
   test(`on desktop ${count} private card(s) fill their row`, async ({ page }) => {
     await page.setViewportSize({ width: 1360, height: 850 });

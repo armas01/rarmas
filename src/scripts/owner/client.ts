@@ -1,7 +1,7 @@
 // Everything that needs Supabase. Loaded on demand.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import cfg from '../../data/privado.json';
-import { OWNER_KEY, write } from '../card-shared';
+import { OWNER_KEY, forgetDevice, write } from '../card-shared';
 import { AUTH_KEY, RETURN_KEY, hasStoredSession, type Verdict } from './session';
 
 const TIMEOUT = 8000;
@@ -12,14 +12,29 @@ let client: SupabaseClient | undefined;
 let refresh: 'refused' | 'failed' | undefined;
 
 const watched: typeof fetch = async (input, init) => {
-  if (!String(input).includes('grant_type=refresh_token')) return fetch(input, init);
+  if (!String(input).includes('grant_type=refresh_token')) {
+    const res = await fetch(input, init);
+    // A request that works while the session is still there: an earlier failure is over.
+    if (res.ok && refresh === 'failed' && hasStoredSession(window)) refresh = undefined;
+    return res;
+  }
   refresh = 'failed';
   const res = await fetch(input, init);
   if (res.ok) {
     // A captive portal answers 200 with a page of its own.
-    if (await res.clone().json().catch(() => null)) refresh = undefined;
-  } else if (res.status < 500 && res.status !== 429) {
-    const body = await res.clone().json().catch(() => null);
+    if (
+      await res
+        .clone()
+        .json()
+        .catch(() => null)
+    )
+      refresh = undefined;
+  } else if (res.status < 500 && res.status !== 429 && res.status !== 409) {
+    // (409: another refresh got there first.)
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null);
     if (body?.error_code || body?.code || body?.error) refresh = 'refused';
   }
   return res;
@@ -27,6 +42,8 @@ const watched: typeof fetch = async (input, init) => {
 
 /** True while the last refresh failed for a reason that says nothing about who this is. */
 export const refreshFailed = (): boolean => refresh === 'failed';
+/** True when the server itself refused the last refresh. */
+export const refreshRefused = (): boolean => refresh === 'refused';
 
 export function getClient(): SupabaseClient {
   return (client ??= createClient(cfg.url, cfg.key, {
@@ -58,7 +75,7 @@ async function ask(sb: SupabaseClient): Promise<Verdict> {
 async function forget(sb: SupabaseClient): Promise<void> {
   await within(3000, sb.auth.signOut({ scope: 'local' }), undefined);
   write(window, AUTH_KEY, '');
-  write(window, OWNER_KEY, '');
+  forgetDevice(window);
 }
 
 /** The database decides who the owner is; the email stored in the browser is never read. */

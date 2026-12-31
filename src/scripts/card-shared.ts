@@ -5,6 +5,11 @@ export const OWNER_KEY = 'card:owner:2';
 /** Left by the old ?me and ?admin=<key> links, which unlocked the tools without signing in. */
 export const OLD_KEYS = ['card:owner', 'card:adminKey'];
 
+/** What this device keeps about the owner, a private project's id included. Every way out drops it. */
+export function forgetDevice(win: Window): void {
+  [OWNER_KEY, EVENT_KEY, 'ai-designing:project'].forEach((key) => write(win, key, ''));
+}
+
 /** Keep only letters, digits and a little punctuation; cap the length. Rendered via textContent. */
 export function cleanEvent(raw: string | null | undefined): string {
   if (!raw) return '';

@@ -150,7 +150,7 @@ const room = (content: HTMLElement, className: string) =>
 
 export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: Library): () => void {
   const slot = root.querySelector<HTMLElement>('[data-checklist]')!;
-  const search = root.querySelector<HTMLElement>('[data-toolbar] .search')!;
+  const filters = root.querySelector<HTMLElement>('[data-toolbar] .filters')!;
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
   const style = el('style', { textContent: css });
   document.head.append(style);
@@ -236,7 +236,8 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
   const onlyPending = button('Only pending', 'ck-pending');
   onlyPending.setAttribute('aria-pressed', 'false');
   onlyPending.lang = 'en';
-  search.append(onlyPending);
+  // First in the scrolling row, so it is in sight on a phone without a line of its own.
+  filters.prepend(onlyPending);
 
   // --- Entries -------------------------------------------------------------------------------
   let project = '';
@@ -341,12 +342,12 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
 
   const keyOf = (entry: Entry) => `${project}/${entry.id}`;
   const labelNote = (entry: Entry) => {
-    const unsaved = entry.editor.hidden && drafts.has(keyOf(entry));
-    entry.noteButton.textContent = unsaved
-      ? 'Unsaved note'
-      : saverFor(project, entry.id).value.nota
-        ? 'Edit note'
-        : 'Add note';
+    const key = keyOf(entry);
+    const draft = drafts.get(key);
+    const { nota } = saverFor(project, entry.id).value;
+    // Text equal to the saved note has nothing left to save, unless it is still on its way.
+    const unsaved = entry.editor.hidden && draft !== undefined && (sending.has(key) || draft.trim() !== nota);
+    entry.noteButton.textContent = unsaved ? 'Unsaved note' : nota ? 'Edit note' : 'Add note';
   };
 
   const closeEditor = (entry: Entry, focus = false) => {
@@ -386,7 +387,9 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
       if (result === 'failed') {
         if (lost) openEditor(entry);
         applyFilter();
-      } else if (wrote && !drafts.has(key)) closeEditor(entry, entry.editor.contains(document.activeElement));
+      }
+      // The note got there, even if a status queued behind it did not.
+      if (wrote && !drafts.has(key)) closeEditor(entry, entry.editor.contains(document.activeElement));
     });
     paint(entry);
     summarise();
@@ -625,7 +628,9 @@ export function mountChecklist(root: HTMLElement, sb: SupabaseClient, library: L
     announce('Project added');
     // Cancelled while in flight: it exists, but the reader stays where they were.
     if (dismissed) {
-      picker.value = project;
+      if (project) picker.value = project;
+      // The first project of all: there is nowhere else to be.
+      else await loadChecks(id);
       return;
     }
     const inForm = form.contains(document.activeElement) || document.activeElement === document.body;

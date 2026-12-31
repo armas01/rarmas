@@ -36,7 +36,10 @@ test('the owner sees the bar', async ({ page }) => {
   await asOwner(page);
   await page.goto('/');
   await expect(bar(page)).toBeVisible();
-  await expect(bar(page).getByRole('link', { name: 'AI Designing' })).toHaveAttribute('href', '/ai-designing/');
+  await expect(bar(page).getByRole('link', { name: 'AI Designing' })).toHaveAttribute(
+    'href',
+    '/ai-designing/',
+  );
   await expect(bar(page).getByRole('link', { name: 'Card stats' })).toHaveAttribute('href', '/card/#stats');
   await expect(bar(page).getByRole('link', { name: 'agricultura' })).toHaveAttribute('href', '/agricultura/');
   await expect(bar(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
@@ -123,7 +126,9 @@ test('says so when Google cannot be opened', async ({ page, context }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
   await context.setOffline(true);
   await account(page).click();
-  await expect(page.getByRole('status').filter({ hasText: "Couldn't open Google. Try again." })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: "Couldn't open Google. Try again." }),
+  ).toBeVisible();
   await expect(account(page)).toBeEnabled();
 });
 
@@ -246,3 +251,54 @@ for (const path of ['/', '/card/']) {
       .toBeLessThanOrEqual(1);
   });
 }
+
+// auth-js looks at the stored session again whenever the tab comes back to the front.
+for (const [outcome, status, code] of [
+  ['refused', 400, 'refresh_token_not_found'],
+  ['rate limited', 429, 'over_request_rate_limit'],
+] as const)
+  test(`a session that ends mid-use after a ${outcome} refresh`, async ({ page }) => {
+    await asOwner(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    await page.evaluate(() => Object.assign(window, { same: true }));
+    await page.route(`${cfg.url}/auth/v1/token**`, (route) =>
+      reply(route, { code: status, error_code: code, msg: 'x' }, status),
+    );
+    const refreshed = page.waitForResponse((r) => r.url().includes('/auth/v1/token'));
+    await page.evaluate((key) => {
+      const session = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...session, expires_at: 1 }));
+      window.dispatchEvent(new Event('visibilitychange'));
+    }, AUTH_KEY);
+    await refreshed;
+    await expect.poll(() => stored(page, AUTH_KEY)).toBeNull();
+    if (status === 400) {
+      await expect(bar(page)).toHaveCount(0);
+      await expect(page.locator('html')).not.toHaveAttribute('data-is-owner', '');
+      await expect(account(page)).not.toHaveAccessibleName('Sign out');
+      expect(await stored(page, 'card:owner:2')).toBeNull();
+    } else {
+      await page.waitForTimeout(500);
+      await expect(bar(page)).toBeVisible();
+      expect(await stored(page, 'card:owner:2')).toBe('1');
+    }
+    expect(await page.evaluate(() => 'same' in window)).toBe(true);
+  });
+
+for (const [width, target] of [
+  [1280, '.account-bar'],
+  [390, '.nav-toggle'],
+] as const)
+  test(`signing out offline from the bar keeps the focus, ${width} px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await asOwner(page);
+    await page.goto('/es/');
+    await expect(bar(page)).toBeVisible();
+    await expect(bar(page)).toHaveAttribute('lang', 'en');
+    await context.setOffline(true);
+    await bar(page).getByRole('button', { name: 'Sign out' }).click();
+    await expect(bar(page)).toHaveCount(0);
+    await expect(page.locator(target)).toBeFocused();
+    await expect(page.locator('.account-bar')).not.toHaveAttribute('lang', 'en');
+  });

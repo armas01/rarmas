@@ -276,6 +276,10 @@ const arm: MotionModule = (el) => {
     rename();
     draw();
   };
+  // A press that ends without a click must not decide what a later one does.
+  const withdraw = () => {
+    offered = null;
+  };
   const travelled = (e: MouseEvent) => Math.hypot(e.clientX - press.x, e.clientY - press.y);
   const onDown = (e: PointerEvent) => {
     press = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', dragging: false };
@@ -326,6 +330,8 @@ const arm: MotionModule = (el) => {
   el.addEventListener('click', onClick);
   button.addEventListener('keydown', onKey);
   button.addEventListener('pointerdown', offer);
+  button.addEventListener('pointercancel', withdraw);
+  button.addEventListener('blur', withdraw);
   button.addEventListener('focus', takeOver);
   // Leaving the button starts the wait again.
   button.addEventListener('blur', takeOver);
@@ -342,6 +348,8 @@ const arm: MotionModule = (el) => {
     el.removeEventListener('click', onClick);
     button.removeEventListener('keydown', onKey);
     button.removeEventListener('pointerdown', offer);
+    button.removeEventListener('pointercancel', withdraw);
+    button.removeEventListener('blur', withdraw);
     button.removeEventListener('focus', takeOver);
     button.removeEventListener('blur', takeOver);
     button.hidden = true;
