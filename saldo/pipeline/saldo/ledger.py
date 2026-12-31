@@ -36,7 +36,7 @@ def _rows(statements, place):
 def _figures(key, statement, movements, limits, products):
     bank, type, last4 = key.split(':')
     a = {'key': key, 'bank': bank, 'type': type, 'last4': last4, 'product': max(products, key=len, default=''), 'balance': None,
-         'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'basis': 'none', 'as_of': None,
+         'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'basis': 'none', 'as_of': None, 'currency': statement.currency if statement else 'CLP',
          'checked': statement.adds_up if statement else None}
     since = statement.end if statement else None
     newer = [m for m in limits if since is None or m.day > since]
@@ -45,7 +45,7 @@ def _figures(key, statement, movements, limits, products):
     if not statement:
         return a
     # A purchase from the last days that the statement does not list has not been posted yet.
-    later = [m for m in movements if m['currency'] == 'CLP' and (
+    later = [m for m in movements if m['currency'] == a['currency'] and (
         m['day'] > since or (m['source'] == 'mail' and m['kind'] == 'purchase' and m['day'] > since - RECEIPT_DAYS))]
     change = sum(m['amount'] for m in later)
     a['basis'] = 'estimated' if later else 'statement'

@@ -30,6 +30,22 @@ class Accounts(unittest.TestCase):
                    [(D(2, 12), 'transfer', 1250000), (D(5, 12), 'transfer', -1200000)])
         self.assertEqual(s.rows[0].shop, 'TRANSFERENCIA DE JUAN ROJAS')
 
+    def test_santander_in_dollars_keeps_the_cents_and_the_currency(self):
+        s = read('mensajeria@santander.cl', layouts.SANTANDER_FOREIGN)
+        self.assertEqual((s.type, s.last4, s.currency, s.end), ('checking', '8877', 'USD', D(30, 11)))
+        self.assertEqual((s.opening, s.closing, s.adds_up, s.rows), (125075, 125075, True, []))
+        old = layouts.SANTANDER_FOREIGN.splitlines()
+        del old[7]
+        old[6] = '  N° CHEQUE    FECHA           MONTO                  SUCURSAL                DESCRIPCION               FECHA            SALDO'
+        self.assertEqual(read('mensajeria@santander.cl', '\n'.join(old)).closing, 125075)
+
+    def test_a_foreign_account_with_movements(self):
+        row = layouts.at((-1, '05/11'), (-12, 'O.Gerencia'), (-24, '0123456789 ABONO EXTERIOR'), (137, '50,25'), (155, '1.301,00'))
+        text = layouts.SANTANDER_FOREIGN.replace('** CARTOLA SIN MOVIMIENTOS **', '').replace('    INFORMACION DE CUENTA CORRIENTE', row + '\n    INFORMACION DE CUENTA CORRIENTE')
+        i = text.rindex('1.250,75')
+        s = read('mensajeria@santander.cl', text[:i] + '1.301,00' + text[i + 8:])
+        self.assertEqual((s.closing, s.adds_up, [(r.amount, r.currency) for r in s.rows]), (130100, True, [(5025, 'USD')]))
+
     def test_banco_de_chile(self):
         self.check(read('enviodigital@bancochile.cl', layouts.CHILE_ACCOUNT), ('chile', 'checking', '3344'), (D(30, 10), D(30, 11)), 10500, 20000,
                    [(D(5, 11), 'fee', -500), (D(25, 11), 'payment', -30000), (D(25, 11), 'transfer', 40000)])
@@ -164,7 +180,52 @@ def make_pdf(text, password=None, algorithm='RC4-40', pages=1):
     return buffer.getvalue()
 
 
+def drawn_inside(data, password=None, matrix=(1, 0, 0, 1, 0, 0)):
+    """The same PDF with every page drawn as one embedded form, as BICE Inversiones does."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(data)))
+    for page in w.pages:
+        form = DecodedStreamObject()
+        form.set_data(page['/Contents'].get_object().get_data())
+        form.update({NameObject('/Type'): NameObject('/XObject'), NameObject('/Subtype'): NameObject('/Form'), NameObject('/Resources'): page['/Resources'],
+                     NameObject('/BBox'): ArrayObject(FloatObject(x) for x in (0, 0, 1400, 1000)), NameObject('/Matrix'): ArrayObject(FloatObject(x) for x in matrix)})
+        stream = DecodedStreamObject()
+        stream.set_data(b'q 1 0 0 1 0 0 cm /Fm0 Do Q')
+        page[NameObject('/Contents')] = w._add_object(stream)
+        page[NameObject('/Resources')] = DictionaryObject({NameObject('/XObject'): DictionaryObject({NameObject('/Fm0'): w._add_object(form)})})
+    if password:
+        w.encrypt(password, algorithm='RC4-128')
+    out = io.BytesIO()
+    w.write(out)
+    return out.getvalue()
+
+
 class Pdf(unittest.TestCase):
+    def test_a_page_drawn_inside_a_form_is_read_the_same(self):
+        plain = make_pdf(layouts.SANTANDER_ACCOUNT)
+        expected = read('mensajeria@santander.cl', '\n'.join(read_lines(plain, '')))
+        for data, password in ((drawn_inside(plain), ''), (drawn_inside(plain, '1234'), '1234'), (drawn_inside(drawn_inside(plain)), '')):
+            s = read('mensajeria@santander.cl', '\n'.join(read_lines(data, password)))
+            self.assertEqual((s.closing, s.adds_up, len(s.rows)), (expected.closing, True, 2))
+
+    def test_a_form_that_draws_itself_does_not_hang(self):
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.generic import DictionaryObject, NameObject
+        w = PdfWriter(clone_from=PdfReader(io.BytesIO(drawn_inside(make_pdf('hola')))))
+        ref = w.pages[0]['/Resources']['/XObject'].raw_get('/Fm0')
+        form = ref.get_object()
+        form.set_data(b'/Fm0 Do /Fm0 Do /Fm0 Do')
+        form[NameObject('/Resources')] = DictionaryObject({NameObject('/XObject'): DictionaryObject({NameObject('/Fm0'): ref})})
+        out = io.BytesIO()
+        w.write(out)
+        with self.assertRaises(Unreadable):
+            read_lines(out.getvalue(), '')
+
+    def test_empty_pages_are_not_text(self):
+        with self.assertRaises(Unreadable):
+            read_lines(make_pdf('', pages=3), '')
+
     def test_every_lock_the_banks_use(self):
         for algorithm in ('RC4-40', 'RC4-128', 'AES-128', 'AES-256'):
             with self.subTest(algorithm):

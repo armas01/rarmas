@@ -11,6 +11,7 @@ SIN = 'Usa como contraseña tu RUT sin guión ni dígito verificador.'
 statements = [
     ('mensajeria@santander.cl', 'Tarjetas Crédito Nacional Personas', SIN, D(22), L.SANTANDER_CARD, BODY),
     ('mensajeria@santander.cl', 'Cuenta Corriente Persona', SIN, D(10), L.SANTANDER_ACCOUNT, BODY),
+    ('mensajeria@santander.cl', 'Cuenta Corriente Persona', SIN, D(7), L.SANTANDER_FOREIGN, BODY),
     ('enviodigital@bancochile.cl', 'Cartola Cuenta Corriente', 'los 4 últimos dígitos de tu Rut (sin dígito verificador).', D(5), L.CHILE_ACCOUNT, BODY[-4:]),
     ('enviodigital@bancochile.cl', 'Cartola Línea de Crédito Mensual', 'los 4 últimos dígitos de tu Rut (sin dígito verificador).', D(5), L.CHILE_LINE, BODY[-4:]),
     ('enviodigital@bancochile.cl', 'Estado de Cuenta Tarjeta de Crédito', 'los 4 últimos dígitos de tu Rut (sin dígito verificador).', D(24), L.CHILE_CARD, BODY[-4:]),

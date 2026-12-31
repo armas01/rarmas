@@ -60,6 +60,7 @@ class Statement:
     also: list = field(default_factory=list)  # other endings of the same card, such as the digital one
     ref: str = ''
     received: int = 0
+    currency: str = 'CLP'  # with any other, amounts are cents
 
 
 def pack(x):

@@ -24,6 +24,7 @@ function setup(over = {}) {
     },
     engine: {
       start: async () => log.push('start'),
+      know: async (f) => log.push(`know:${f.ref}`),
       query: async () => 'q',
       message: async (raw) =>
         raw.id === 'm1'
@@ -171,7 +172,7 @@ test('a password typed in later opens the file and saves again', async () => {
 
 test('statements still locked from before are tried again', async () => {
   const s = setup({
-    waiting: ['old:0'],
+    waiting: [{ ref: 'old:0' }],
     stored: async (ref) => (ref === 'old:0' ? new Uint8Array([1]) : null),
   });
   await s.run.go();
@@ -303,4 +304,24 @@ test('while Gmail makes it wait, the step says so', async () => {
   await s.run.go();
   assert.match(seen, /Gmail asked for a pause/);
   assert.doesNotMatch(s.run.steps[1].text, /pause/);
+});
+
+test('saved statements it could not read before are tried again, without repeating the news', async () => {
+  let reads = false;
+  const waiting = [{ ref: 'old:0', bank: 'santander', day: 5, unread: true }];
+  const make = () => {
+    const s = setup({ waiting, stored: async () => new Uint8Array([1]) });
+    s.deps.engine.message = async () => ({ is: 'alert', files: [] });
+    s.deps.engine.file = async () => ({ state: reads ? 'opened' : 'unknown', bank: 'santander' });
+    return s;
+  };
+  const still = make();
+  await still.run.go();
+  assert.ok(still.log.includes('know:old:0'));
+  assert.deepEqual(still.run.notes, []);
+  assert.equal(still.run.steps[2].state, 'done');
+  reads = true;
+  const now = make();
+  await now.run.go();
+  assert.match(now.run.steps[2].text, /1 of 1 opened/);
 });

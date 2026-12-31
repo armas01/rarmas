@@ -233,7 +233,7 @@ function dateLabel(offset) {
 function overview() {
   const p = snapshot(withLedger(state), recurring, transactions);
   const spent = period(30);
-  const missing = withLedger(state).unknown;
+  const { unknown: missing, foreign } = withLedger(state);
   const pending = !p.banks.length && !p.cards.length && !state.other && !state.start;
   const usage = p.limit ? (p.used / p.limit) * 100 : 0;
   const waves = Array.from(
@@ -246,7 +246,7 @@ function overview() {
     .sort((a, b) => a.next - b.next);
   return `<div class="hero"><svg class="waves" viewBox="0 0 1300 320" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor">${waves}</svg>
  <div class="wrap banner"><div><h1>${pending ? 'Counted purchases · 30 days' : 'Net worth'}</h1><div class="big">${money(pending ? spent : p.worth)}</div>
- ${pending ? '<a href="#accounts" style="color:inherit">Find your accounts to see your net worth ↗</a>' : missing ? `<a href="#accounts" style="color:inherit">${missing} ${missing === 1 ? 'account has' : 'accounts have'} no balance yet and ${missing === 1 ? 'is' : 'are'} not included ↗</a>` : ''}
+ ${pending ? '<a href="#accounts" style="color:inherit">Find your accounts to see your net worth ↗</a>' : missing ? `<a href="#accounts" style="color:inherit">${missing} ${missing === 1 ? 'account has' : 'accounts have'} no balance yet and ${missing === 1 ? 'is' : 'are'} not included ↗</a>` : foreign ? `<a href="#accounts" style="color:inherit">Your dollars are not included ↗</a>` : ''}
  ${pending ? `<div class="assets"><div>Movements<b>${transactions.length}</b></div></div>` : `<div class="assets"><div>Assets<b>${money(p.worth + p.used)}</b></div><div>Card debt<b>${money(p.used)}</b></div><div>Other assets<b>${money(state.other)}</b></div></div>`}</div>
  <div class="glass"><div class="row"><h2>Left before payday</h2>${button('plan', 'Edit plan')}</div>
  <h3>${pending ? 'Balance needed' : money(p.available)}</h3><div class="row"><span>${pending ? 'Review Accounts' : money(p.daily) + ' / day'}</span><span>${state.days} days · ${dateLabel(state.days)}</span></div></div></div></div>
@@ -762,7 +762,15 @@ function update() {
     updating = openUpdate({
       previous: state.ledger ?? {},
       today: dayNumber(),
-      waiting: state.ledger?.waiting ?? [],
+      waiting: [
+        ...(state.ledger?.waiting ?? []).map((ref) => ({ ref })),
+        // Saved, but of a kind that could not be read then. Saldo may have learnt since.
+        ...(state.documents ?? [])
+          .filter(
+            (d) => /^[0-9a-f]+:\d+$/.test(d.ref) && (d.problem === 'unknown' || d.problem === 'unreadable'),
+          )
+          .map((d) => ({ ref: d.ref, bank: d.bank, day: d.date, unread: true })),
+      ],
       firstTime:
         !state.ledger && (transactions.length > 0 || state.accounts.length > 0 || !!state.documents?.length),
       rut: () => state.pdfId ?? '',

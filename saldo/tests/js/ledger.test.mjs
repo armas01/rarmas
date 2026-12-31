@@ -204,3 +204,17 @@ test('a movement without its account still knows its bank', () => {
   const [t] = applyLedger(store(), book(move('a', { account: '', bank: 'tenpo' }))).personal.transactions;
   assert.equal(t.mail, 'tenpo');
 });
+
+test('dollars stay out of the plan in pesos, and it says so', () => {
+  const s = withLedger({
+    accounts: [],
+    ledger: {
+      accounts: [
+        account('a:checking:1', { balance: 125075, currency: 'USD' }),
+        account('b:checking:2', { balance: 0, currency: 'USD' }),
+        account('c:checking:3', { balance: 10 }),
+      ],
+    },
+  });
+  assert.deepEqual([s.accounts.length, s.foreign, s.unknown], [1, 1, 0]);
+});

@@ -9,7 +9,7 @@ export const isCard = (a) => a.type === 'card' || a.type === 'line';
 /** The figure on the front of a card. Never $0 for something unknown. */
 export function headline(a) {
   if (isCard(a) && a.available !== null) return `${money(a.available)} left`;
-  if (!isCard(a) && a.balance !== null) return money(a.balance);
+  if (!isCard(a) && a.balance !== null) return a.currency === 'USD' ? dollars(a.balance) : money(a.balance);
   return isCard(a) && a.limit !== null ? `${money(a.limit)} limit` : 'No balance yet';
 }
 export function basis(a) {

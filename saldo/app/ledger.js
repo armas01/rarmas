@@ -86,7 +86,12 @@ export function withLedger(state) {
   const keys = new Set(found.map((a) => a.key));
   const accounts = state.accounts.filter((a) => !keys.has(a.same));
   let unknown = 0;
+  let foreign = 0;
   for (const a of found) {
+    if ((a.currency ?? 'CLP') !== 'CLP') {
+      foreign += a.balance !== 0;
+      continue;
+    }
     const name = accountName(a) + (a.last4 ? ` ${a.last4}` : '');
     if (a.type === 'card' || a.type === 'line') {
       if (a.used === null || a.limit === null) unknown += a.type === 'card';
@@ -102,5 +107,5 @@ export function withLedger(state) {
     } else if (a.balance === null) unknown++;
     else accounts.push({ kind: 'bank', name, balance: a.balance, found: a.key });
   }
-  return { ...state, accounts, unknown };
+  return { ...state, accounts, unknown, foreign };
 }

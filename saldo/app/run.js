@@ -18,7 +18,7 @@ const bytesOf = (s) =>
 
 /**
  * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
- * save(book, files) · askRut() -> RUT or '' · rut() · waiting: statements still locked from before
+ * save(book, files) · askRut() -> RUT or '' · rut() · waiting: statements still to read from before, as {ref, bank, day, unread}
  */
 export function createRun({
   connect,
@@ -143,10 +143,11 @@ export function createRun({
         show(1, { text: `${seen.size} of ${ids.length} read${left(ids.length - seen.size)}` });
       },
     );
-    for (const ref of waiting) {
+    for (const { ref, bank = '', day = 0, unread = false } of waiting) {
       const [id, index] = ref.split(':');
-      if (!files.has(ref))
-        files.set(ref, { ref, id, index: +index, attachment: '', bank: '', day: 0, state: '' });
+      if (unread) await engine.know({ ref, bank, day });
+      if (!files.has(ref)) files.set(ref, { ref, id, index: +index, attachment: '', bank, day, state: '' });
+      files.get(ref).old = unread; // already told about in an earlier update
     }
     const rejected = forged ? `, ${forged} rejected as not genuine` : '';
     const gone = missing ? `, ${missing} no longer in Gmail` : '';
@@ -190,6 +191,7 @@ export function createRun({
       alive();
       if (state === 'rut') note(file, 'Needs your RUT to open.', true);
       else if (state === 'locked') note(file, 'Has another password.', true);
+      else if (file.old) continue;
       else if (state === 'unreadable') note(file, 'This PDF could not be read.');
       else if (state === 'unknown') note(file, 'Saved, but this kind of statement is not read yet.');
       show(2, { text: text() });

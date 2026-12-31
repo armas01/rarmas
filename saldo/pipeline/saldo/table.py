@@ -13,8 +13,8 @@ def phrases(line):
     return [(m.start(), m.end(), m.group()) for m in re.finditer(r'\S+(?: \S+)*', line)]
 
 
-def numbers(line):
-    return [(a, b, pesos(t)) for a, b, t in phrases(line) if NUMBER.fullmatch(t) and pesos(t) is not None]
+def numbers(line, value=pesos):
+    return [(a, b, value(t)) for a, b, t in phrases(line) if NUMBER.fullmatch(t) and value(t) is not None]
 
 
 def kind_of(text, amount):
@@ -49,7 +49,7 @@ def columns(lines):
     return None
 
 
-def read_table(lines, end, make, head=None):
+def read_table(lines, end, make, head=None, value=pesos):
     """Rows, opening and closing balances as printed. `make(day, amount, text)` builds a movement."""
     head = head or columns(lines)
     if not head:
@@ -65,11 +65,11 @@ def read_table(lines, end, make, head=None):
         if day is None:
             continue
         found = {}
-        for a, b, value in numbers(line):
+        for a, b, amount in numbers(line, value):
             name = min(ends, key=lambda k: abs(ends[k] - b))
             if a > m.end() and abs(ends[name] - b) <= REACH:
-                found[name] = value
-        first = min((a for a, b, v in numbers(line) if a > m.end() and any(abs(e - b) <= REACH for e in ends.values())), default=len(line))
+                found[name] = amount
+        first = min((a for a, b, v in numbers(line, value) if a > m.end() and any(abs(e - b) <= REACH for e in ends.values())), default=len(line))
         text = line[m.end():first].strip()
         label = clean(text)
         if re.match(r'saldo inicial', label):
@@ -85,13 +85,13 @@ def total(rows):
     return sum(r.amount for r in rows)
 
 
-def maker(bank, type, last4):
+def maker(bank, type, last4, currency='CLP'):
     def make(day, amount, text):
         # Santander prints the branch and a document number first, then everything else is the description.
         document = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
         text = text[document.end():] if document else re.split(r'\s{3,}', text)[0]
         return Movement(key='', bank=bank, type=type, last4=last4, day=day, kind=kind_of(text, amount), amount=amount,
-                        shop=tidy(text), source='statement', total=abs(amount))
+                        shop=tidy(text), source='statement', total=abs(amount), currency=currency)
     return make
 
 

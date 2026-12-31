@@ -64,6 +64,21 @@ class Run:
             return json.dumps({'is': 'statement', 'bank': m.bank, 'day': m.day, 'files': [{'index': f.index, 'attachment': f.attachment, 'size': f.size} for f in m.files]})
         return json.dumps({'is': 'alert' if made else 'other', 'bank': m.bank, 'files': []})
 
+    def know(self, ref, bank, day):
+        """A PDF saved in an earlier update. It opened then, with one of the three passwords banks make from the RUT."""
+        if ref not in self.files and ref not in self.pending:
+            self.files[ref] = {'bank': bank, 'domain': '', 'subject': '', 'day': day, 'rule': 'any'}
+
+    def lines(self, data, about, typed):
+        if typed or about['rule'] != 'any':
+            return read_lines(data, typed or (password(about['rule'], self.rut) if self.rut else ''))
+        for which in ('body', 'full', 'last4'):
+            try:
+                return read_lines(data, password(which, self.rut) if self.rut else '')
+            except Locked:
+                pass
+        raise Locked('none of them')
+
     def file(self, id, index, data, typed=None):
         ref = f'{id}:{index}'
         about = self.files.get(ref) or self.pending.get(ref)
@@ -72,7 +87,7 @@ class Run:
         data = bytes(data.to_py()) if hasattr(data, 'to_py') else bytes(data)
         needs_rut = not typed and about['rule'] and not self.rut
         try:
-            lines = read_lines(data, typed or ('' if needs_rut else password(about['rule'], self.rut)))
+            lines = self.lines(data, about, typed)
         except Locked:
             if ref in self.statements:  # opened before with a password typed in
                 return json.dumps({'state': 'opened', 'bank': about['bank']})

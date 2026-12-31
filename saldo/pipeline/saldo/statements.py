@@ -3,7 +3,7 @@ import re
 from .card import read_card
 from .model import Statement
 from .table import after, maker, numbers, phrases, read_table, total
-from .text import clean, find_day, near_day, pesos, to_date, to_day
+from .text import cents, clean, find_day, near_day, pesos, to_date, to_day
 
 
 def _number(lines, label):
@@ -24,6 +24,9 @@ def _finish(s, rows, opening, closing):
 def santander(lines, m):
     where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte\b', clean(l))), None)
     period = next((d for l in lines[:20] if len(d := re.findall(r'\d\d/\d\d/\d{4}', l)) == 2), None)
+    foreign = next((i for i, l in enumerate(lines[:12]) for _, _, t in phrases(l) if re.fullmatch(r'cuenta corriente \S{2,4}', clean(t))), None)
+    if where is None and foreign is not None and period:
+        return santander_foreign(lines, foreign, *map(find_day, period))
     if where is None or not period:
         return None
     last4 = _number(lines[where + 1:where + 3], r'^\s*')
@@ -33,6 +36,22 @@ def santander(lines, m):
     if not table or not last4 or not summary or len(summary) < 2:
         return None
     return _finish(Statement('santander', 'checking', last4, end, start), table[0], summary[0][2], summary[-1][2])
+
+
+def santander_foreign(lines, where, start, end):
+    """The checking account in dollars: the same page, with cents."""
+    last4 = _number(lines[where + 1:where + 3], r'^')
+    summary = next((numbers(lines[i + 1], cents) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), None)
+    if not last4 or not summary or len(summary) < 2:
+        return None
+    if any('cartola sin movimientos' in clean(l) for l in lines):
+        rows = []
+    else:
+        table = read_table(lines, end, maker('santander', 'checking', last4, 'USD'), value=cents)
+        if not table:
+            return None
+        rows = table[0]
+    return _finish(Statement('santander', 'checking', last4, end, start, currency='USD'), rows, summary[0][2], summary[-1][2])
 
 
 def chile(lines, m):

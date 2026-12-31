@@ -27,6 +27,7 @@ test('the figure on the front', () => {
   assert.equal(headline(a({ type: 'checking', balance: 0 })), '$0');
   assert.equal(headline(a({ type: 'checking' })), 'No balance yet');
   assert.equal(headline(a()), 'No balance yet');
+  assert.equal(headline(a({ type: 'checking', balance: 125075, currency: 'USD' })), 'US$1.250,75');
   assert.equal(headline(a({ limit: 1500000 })), '$1.500.000 limit');
 });
 

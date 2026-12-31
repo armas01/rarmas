@@ -27,6 +27,22 @@ SANTANDER_ACCOUNT = '\n'.join([
     '  INFORMACION DE LINEA DE CREDITO',
 ])
 
+SANTANDER_FOREIGN = '\n'.join([
+    at((-8, 'SU EJECUTIVO DE CUENTA ES EJECUTIVO SANTANDER RUT BANCO')),
+    at((-99, 'CUENTA CORRIENTE MX')),
+    at((-6, 'ANA SOTO PRUEBA'), (-98, '0-051-00-99887-7'), (-117, '012 12345678')),
+    at((-90, 'CARTOLA'), (-111, 'DESDE'), (-130, 'HASTA'), (-148, 'PAGINA')),
+    at((-94, '11'), (-109, '01/11/2026'), (-128, '30/11/2026'), (-149, '1 DE  1')),
+    at((-25, 'DETALLE DE MOVIMIENTOS'), (-114, 'SALDOS DIARIOS')),
+    at((-1, 'FECHA'), (-12, 'SUCURSAL'), (-47, 'DESCRIPCION'), (92, 'N° DCTO'), (114, 'CHEQUES Y OTROS'), (137, 'DEPOSITOS Y OTROS'), (155, 'SALDO')),
+    at((-104, 'CARGOS'), (-126, 'ABONOS')),
+    at((-25, '** CARTOLA SIN MOVIMIENTOS **')),
+    '    INFORMACION DE CUENTA CORRIENTE',
+    at((-5, 'SALDO INICIAL'), (-29, 'DEPOSITOS'), (-50, 'OTROS ABONOS'), (-76, 'CHEQUES'), (-103, 'OTROS CARGOS'), (-129, 'IMPUESTOS'), (-151, 'SALDO FINAL')),
+    at((15, '1.250,75'), (38, '0,00'), (61, '0,00'), (84, '0,00'), (107, '0,00'), (130, '0,00'), (154, '1.250,75')),
+    '    INFORMACION DE LA LINEA DE CREDITO',
+])
+
 CHILE_ACCOUNT = '\n'.join([
     at((-60, 'Estado de Cuenta')),
     at((-60, 'CUENTA CORRIENTE')),

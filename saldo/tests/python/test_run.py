@@ -105,6 +105,21 @@ class Files(unittest.TestCase):
         self.assertNotIn('12345678', json.dumps(book))
 
 
+class SavedBefore(unittest.TestCase):
+    def test_a_saved_pdf_can_be_read_again_without_its_email(self):
+        for password in ('12345678', '123456785', '5678'):
+            run = Run('{}', TODAY, RUT)
+            run.know('old:0', 'santander', day(2026, 12, 22))
+            self.assertEqual(json.loads(run.file('old', 0, make_pdf(layouts.SANTANDER_CARD, password)))['state'], 'opened')
+            self.assertEqual(len(json.loads(run.finish('{}'))['accounts']), 1)
+
+    def test_what_the_email_said_is_not_replaced(self):
+        run = Run('{}', TODAY, RUT)
+        run.message(json.dumps(statement_mail()))
+        run.know('c1:0', 'bice', 1)
+        self.assertEqual(json.loads(run.file('c1', 0, CARD_PDF))['bank'], 'santander')
+
+
 class Messages(unittest.TestCase):
     def test_gmail_is_asked_for_every_subject_that_can_be_read(self):
         import make_mailbox, test_alerts, re, inspect

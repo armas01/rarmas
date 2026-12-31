@@ -71,8 +71,8 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await fakeGmail(context);
   await open(page);
   await fullRun(page);
-  await expect(page.locator('.steps')).toContainText('18 found, 1 rejected as not genuine');
-  await expect(page.locator('.steps')).toContainText('10 of 12 opened');
+  await expect(page.locator('.steps')).toContainText('19 found, 1 rejected as not genuine');
+  await expect(page.locator('.steps')).toContainText('11 of 13 opened');
   await expect(page.locator('.notes')).toContainText('2 statements need a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:card:0000')).toContainText('$792.500 left');
@@ -81,6 +81,7 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await expect(tile(page, 'bice:checking:4567')).toContainText('$40.000');
   await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
   await expect(tile(page, 'bice:card:7070')).toContainText('No balance yet');
+  await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
   const art = tile(page, 'santander:card:0000').locator('img');
   await expect.poll(() => art.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect(errors).toEqual([]);

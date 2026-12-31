@@ -45,6 +45,10 @@ class Balance(unittest.TestCase):
         book = build([mv(CARD, D(12), -1250, currency='USD', total=None)], [st(CARD, D(10), limit=1000, used=0)])
         self.assertEqual((only(book)['available'], only(book)['basis'], book['movements'][0]['currency']), (1000, 'statement', 'USD'))
 
+    def test_an_account_in_dollars_only_moves_with_dollars(self):
+        a = only(build([mv(BANK, D(12), -30000, 'transfer'), mv(BANK, D(12), -500, currency='USD')], [st(BANK, D(10), closing=125075, currency='USD')]))
+        self.assertEqual((a['currency'], a['balance']), ('USD', 124575))
+
     def test_a_statement_that_does_not_add_up_is_shown_and_flagged(self):
         book = build([], [st(BANK, D(10), closing=100, adds_up=False)])
         self.assertEqual((only(book)['balance'], [r['why'] for r in book['review']]), (100, ['sum']))
