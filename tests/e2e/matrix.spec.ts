@@ -2,7 +2,16 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const paths = ['/', '/es/', '/card/', '/ai-designing/', '/privacy/'];
+const paths = [
+  '/',
+  '/es/',
+  '/card/',
+  '/ai-designing/',
+  '/privacy/',
+  '/es/card/',
+  '/es/ai-designing/',
+  '/es/privacy/',
+];
 const widths = [320, 390, 768, 1440];
 
 function errorsOf(page: Page) {
