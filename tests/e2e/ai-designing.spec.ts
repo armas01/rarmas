@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import items from '../../src/content/ai-designing.json' with { type: 'json' };
 
@@ -80,31 +80,237 @@ test.describe('library', () => {
     await expect(page.locator('[data-demo][data-ready]')).toHaveCount(0);
   });
 
-  test('every demo runs from the keyboard, twice', async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.goto('/ai-designing/');
-    const stages = page.locator('[data-demo]');
-    await expect(stages).toHaveCount(16);
-    for (const stage of await stages.all()) {
-      const name = await stage.getAttribute('data-demo');
-      await stage.scrollIntoViewIfNeeded();
-      await expect(stage, name!).toHaveAttribute('data-ready', '');
-      const control = stage.locator('[data-run]').first();
+  const open = async (page: Page, name: string) => {
+    const stage = page.locator(`[data-demo="${name}"]`);
+    await stage.scrollIntoViewIfNeeded();
+    await expect(stage).toHaveAttribute('data-ready', '');
+    return stage;
+  };
+  const press = async (control: Locator, key = 'Enter') => {
+    await control.focus();
+    await control.press(key);
+  };
+  /** What each demo must visibly do when driven from the keyboard, then do again. */
+  const effects: Record<string, (stage: Locator, page: Page) => Promise<void>> = {
+    'dark-mode-wipe': async (stage) => {
+      const button = stage.locator('button');
+      const face = stage.locator('.face').first();
+      await press(button);
+      await button.press('Enter'); // a quick second press must still show a change
+      await expect(stage.locator('.face.next')).toBeVisible();
+      await expect(face).toHaveClass(/dark/);
+      await press(button);
+      await expect(face).not.toHaveClass(/dark/);
+    },
+    'number-odometer': async (stage) => {
+      const status = stage.getByRole('status');
+      await press(stage.locator('button'));
+      await expect(status).toHaveText(/^\$\d{4}$/);
+      const first = await status.textContent();
+      await press(stage.locator('button'));
+      await expect(status).not.toHaveText(first!);
+    },
+    'text-decode': async (stage) => {
       for (let run = 0; run < 2; run++) {
-        // A demo may move its trigger (e.g. the deleted row); focus whatever now carries it.
-        await control.focus();
-        await stage.evaluate((el) => {
-          el.dataset.mutations = '0';
-          new MutationObserver((list, mo) => {
-            if (list.every((m) => m.target === el)) return;
-            el.dataset.mutations = String(list.length);
-            mo.disconnect();
-          }).observe(el, { subtree: true, childList: true, attributes: true, characterData: true });
-        });
-        await page.keyboard.press((await control.getAttribute('data-key')) ?? 'Enter');
-        await expect.poll(() => stage.getAttribute('data-mutations'), { message: name! }).not.toBe('0');
+        await press(stage.locator('button'));
+        await expect(stage.locator('.noise').first()).toBeAttached();
+        await expect(stage.locator('.noise')).toHaveCount(0);
+        await expect(stage.locator('.word')).toHaveText('DECODED');
+      }
+    },
+    'drag-lift': async (stage) => {
+      const chip = stage.locator('.dm-chip');
+      const note = stage.locator('p');
+      await press(chip);
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await chip.press('ArrowRight');
+      await expect(note).toHaveText('Moved to place 2');
+      await chip.press('Enter');
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      await expect(note).toHaveText('Dropped in place 2');
+    },
+    'avatar-fan-out': async (stage) => {
+      const button = stage.locator('button');
+      await button.focus();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await button.hover();
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+    },
+    'toast-stack': async (stage) => {
+      await press(stage.locator('button'));
+      await expect(stage.locator('.note')).toHaveText(['Changes saved']);
+      await press(stage.locator('button'));
+      await expect(stage.locator('.note')).toHaveText(['Changes saved', 'Link copied']);
+    },
+    'swipe-actions': async (stage, page) => {
+      const front = stage.locator('.front');
+      for (const [tabs, result] of [
+        [1, /^Archived/],
+        [2, /^Deleted/],
+      ] as const) {
+        await press(front);
+        await expect(front).toHaveAttribute('aria-expanded', 'true');
+        for (let i = 0; i < tabs; i++) await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await expect(stage.locator('p')).toHaveText(result);
+        await expect(front).toHaveAttribute('aria-expanded', 'false');
+        await expect(front).toBeFocused();
+      }
+    },
+    'checkmark-draw': async (stage) => {
+      for (let run = 0; run < 2; run++) {
+        await press(stage.locator('button'));
+        await expect(stage.getByRole('status')).toHaveText('Paid');
+        expect(await stage.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+        await expect.poll(() => stage.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+      }
+    },
+    'carousel-depth': async (stage) => {
+      await press(stage.getByRole('button', { name: 'Next card' }));
+      await expect(stage.getByRole('status')).toHaveText('2 / 5');
+      await press(stage.getByRole('button', { name: 'Previous card' }));
+      await expect(stage.getByRole('status')).toHaveText('1 / 5');
+    },
+    'delete-collapse': async (stage) => {
+      const rows = stage.locator('li');
+      const undo = stage.getByRole('button', { name: 'Undo all' });
+      await expect(undo).toBeHidden();
+      for (let run = 0; run < 2; run++) {
+        await press(rows.first().locator('button'));
+        await expect(rows).toHaveCount(2);
+        await press(undo);
+        await expect(rows).toHaveCount(3);
+        await expect(undo).toBeHidden();
+      }
+    },
+    'pulse-to-confirm': async (stage, page) => {
+      for (let run = 0; run < 2; run++) {
+        await page.evaluate(() => navigator.clipboard.writeText(''));
+        await press(stage.locator('button'));
+        await expect(stage.getByRole('status')).toHaveText('Link copied');
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+          'https://rarmas.cl/ai-designing/',
+        );
+      }
+      await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error('no'))));
+      await press(stage.locator('button'));
+      await expect(stage.getByRole('status')).toHaveText('Could not copy. Select the link.');
+    },
+    'expand-same-element': async (stage) => {
+      const card = stage.locator('button');
+      await press(card);
+      await expect(card).toHaveAttribute('aria-expanded', 'true');
+      await press(card);
+      await expect(card).toHaveAttribute('aria-expanded', 'false');
+    },
+    'crossfade-icons-blur': async (stage) => {
+      const button = stage.locator('button');
+      await press(button);
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(stage.locator('svg').first()).toHaveClass('off');
+      await press(button);
+      await expect(button).toHaveAttribute('aria-pressed', 'false');
+    },
+    'rubber-band': async (stage) => {
+      const view = stage.locator('.window');
+      const x = () => stage.locator('ul').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
+      await expect(view).toHaveCSS('touch-action', 'pan-y');
+      await press(view, 'ArrowLeft'); // already at the start: it stretches and springs back
+      await expect.poll(x, { intervals: [20] }).toBeGreaterThan(5);
+      await expect.poll(x).toBe(0);
+      await view.press('ArrowRight');
+      await expect.poll(x).toBeLessThan(-50);
+    },
+    'reveal-masks': async (stage) => {
+      for (let run = 0; run < 2; run++) {
+        await press(stage.locator('button'));
+        expect(await stage.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+        await expect.poll(() => stage.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+      }
+    },
+    'stage-focus': async (stage) => {
+      const plus = stage.locator('button').nth(1);
+      await plus.focus();
+      await expect(plus).toHaveClass(/on/);
+      await plus.press('Enter');
+      await expect(plus).toHaveAttribute('aria-pressed', 'true');
+      await plus.press('Enter');
+      await expect(plus).toHaveAttribute('aria-pressed', 'false');
+    },
+  };
+
+  for (const [name, effect] of Object.entries(effects))
+    test(`demo from the keyboard: ${name}`, async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.goto('/ai-designing/');
+      await effect(await open(page, name), page);
+    });
+
+  test('every demo has a test', async ({ page }) => {
+    await page.goto('/ai-designing/');
+    const names = await page
+      .locator('[data-demo]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-demo')!));
+    expect(names.sort()).toEqual(Object.keys(effects).sort());
+  });
+
+  /** Why a focused control's ring cannot be seen, or null. */
+  const ringProblem = (control: Locator) =>
+    control.evaluate((el) => {
+      const drawn = [el, ...el.querySelectorAll('*')].find((n) => {
+        const s = getComputedStyle(n);
+        return (
+          (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) ||
+          s.boxShadow.includes('rgb(61, 123, 255)')
+        );
+      });
+      if (!drawn) return 'no ring';
+      const style = getComputedStyle(drawn);
+      const out =
+        style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const r = drawn.getBoundingClientRect();
+      for (let n: Element | null = drawn; n && !n.matches('[data-item]'); n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.clipPath !== 'none') return `clip-path on ${n.className}`;
+        if (n === drawn || s.overflow === 'visible') continue;
+        const c = n.getBoundingClientRect();
+        if (
+          r.left - out < c.left - 0.5 ||
+          r.right + out > c.right + 0.5 ||
+          r.top - out < c.top - 0.5 ||
+          r.bottom + out > c.bottom + 0.5
+        )
+          return `cut by ${n.className || n.tagName}`;
+      }
+      return null;
+    });
+
+  test('a focused control in every demo shows a ring that is not clipped', async ({ page }) => {
+    await page.goto('/ai-designing/');
+    const problems: string[] = [];
+    const names = await page
+      .locator('[data-demo]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-demo')!));
+    await page.keyboard.press('Tab'); // focus from here on counts as keyboard focus
+    for (const name of names) {
+      const stage = await open(page, name);
+      if (name === 'swipe-actions') await press(stage.locator('.front'));
+      if (name === 'delete-collapse') await press(stage.locator('li button').first());
+      if (name === 'delete-collapse') await expect(stage.locator('li')).toHaveCount(2);
+      const controls = stage.locator('button:visible, [tabindex="0"]');
+      for (let i = 0; i < (await controls.count()); i++) {
+        await controls.nth(i).focus();
+        await page.waitForTimeout(700); // let slides and expansions settle
+        const problem = await ringProblem(controls.nth(i));
+        if (problem) problems.push(`${name} control ${i}: ${problem}`);
       }
     }
+    expect(problems).toEqual([]);
   });
 
   for (const path of ['/ai-designing/', '/es/ai-designing/']) {

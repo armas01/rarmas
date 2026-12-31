@@ -4,7 +4,7 @@ const css = `
 .dm-delete{justify-content:flex-start;gap:0}
 .dm-delete ul{list-style:none;width:100%;padding:0}
 .dm-delete li{height:46px;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding-left:var(--space-3);border-bottom:1px solid var(--line)}
-.dm-delete li button{border:0;background:none;color:var(--muted);font-size:1.25rem;padding:0}
+.dm-delete li button{border:0;background:none;color:var(--muted);font-size:1.25rem;padding:0;outline-offset:-4px}
 .dm-delete .undo{margin:auto}
 `;
 
@@ -17,8 +17,7 @@ export function mount(el: HTMLElement): () => void {
     s.t('Test order', 'Pedido de prueba'),
     s.t('Spam reply', 'Respuesta spam'),
   ];
-  undo.textContent = s.t('Restore the list', 'Restaurar la lista');
-  const removed: { row: HTMLLIElement; index: number }[] = [];
+  undo.textContent = s.t('Undo all', 'Deshacer todo');
 
   const rows = names.map((name) => {
     const row = document.createElement('li');
@@ -42,7 +41,6 @@ export function mount(el: HTMLElement): () => void {
     const row = (e.target as Element).closest('button')?.closest('li');
     if (!row || row.inert) return;
     row.inert = true;
-    removed.push({ row, index: rows.indexOf(row) });
     s.anim(
       row,
       [
@@ -58,7 +56,7 @@ export function mount(el: HTMLElement): () => void {
         fill: 'forwards',
       }).onfinish = () => {
         row.remove();
-        undo.hidden = list.childElementCount > 1;
+        undo.hidden = false;
         mark();
         const nextButton = list.querySelector<HTMLButtonElement>('button') ?? undo;
         if (document.activeElement === document.body) nextButton.focus({ preventScroll: true });
@@ -71,7 +69,6 @@ export function mount(el: HTMLElement): () => void {
       row.inert = false;
     });
     list.append(...rows);
-    removed.length = 0;
     undo.hidden = true;
     mark();
     rows[0].querySelector('button')!.focus({ preventScroll: true });

@@ -51,6 +51,7 @@ export function mount(el: HTMLElement): () => void {
       e.preventDefault();
       slot = Math.max(0, Math.min(2, slot + step));
       place();
+      note.textContent = s.t(`Moved to place ${slot + 1}`, `Movida a la posición ${slot + 1}`);
     } else if (e.key === 'Escape' && lifted) lift(false);
   });
   s.on(chip, 'pointerdown', (e) => {
@@ -61,7 +62,8 @@ export function mount(el: HTMLElement): () => void {
     lift(true);
   });
   s.on(chip, 'pointermove', (e) => {
-    if (from === null) return;
+    // A shaky tap is not a drag.
+    if (from === null || (!moved && Math.abs(e.clientX - from - slot * STEP) < 4)) return;
     moved = true;
     place(Math.max(-6, Math.min(2 * STEP + 6, e.clientX - from)));
   });
@@ -75,7 +77,12 @@ export function mount(el: HTMLElement): () => void {
     lift(false);
   };
   s.on(chip, 'pointerup', drop);
-  s.on(chip, 'pointercancel', drop);
+  // The system took the pointer: nothing was dropped, so it goes back where it was.
+  s.on(chip, 'pointercancel', () => {
+    from = null;
+    chip.classList.remove('dragging');
+    lift(false);
+  });
   place();
   return s.cleanup;
 }

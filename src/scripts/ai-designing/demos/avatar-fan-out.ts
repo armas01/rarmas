@@ -36,9 +36,20 @@ export function mount(el: HTMLElement): () => void {
     button.classList.toggle('open', open);
     button.setAttribute('aria-expanded', String(open));
   };
-  s.on(button, 'click', () => set(!button.classList.contains('open')));
+  // Focus and hover open it. A press only closes it again from the keyboard, or on a second tap.
+  let wasOpen = false;
+  let pointer = '';
+  s.on(button, 'pointerdown', (e) => {
+    pointer = e.pointerType;
+    wasOpen = button.classList.contains('open');
+  });
+  s.on(button, 'click', (e) => {
+    if (e.detail === 0) set(!button.classList.contains('open'));
+    else set(pointer === 'mouse' || !wasOpen);
+  });
+  s.on(button, 'focus', () => set(true));
+  s.on(button, 'blur', () => set(false));
   s.on(button, 'pointerenter', (e) => e.pointerType === 'mouse' && set(true));
   s.on(button, 'pointerleave', (e) => e.pointerType === 'mouse' && set(false));
-  s.on(button, 'blur', () => set(false));
   return s.cleanup;
 }

@@ -1,13 +1,18 @@
 import { stage } from './_kit';
 
 const css = `
-.dm-expand .card.card{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-4);border:0;border-radius:var(--radius-1);background:linear-gradient(135deg,#1f3a75,#3f2a72);clip-path:inset(34px 40px round 12px);transition:clip-path .6s var(--ease-out)}
-.dm-expand .card.open{clip-path:inset(0 0 round 12px)}
+.dm-expand .card{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-4);border:0;border-radius:var(--radius-1);background:none;outline:none}
+.dm-expand .card>*{position:relative}
+.dm-expand .fill.fill{position:absolute;inset:0;background:linear-gradient(135deg,#1f3a75,#3f2a72);clip-path:inset(34px 40px round 12px);transition:clip-path .6s var(--ease-out)}
+.dm-expand .open .fill{clip-path:inset(0 0 round 12px)}
+/* The ring is its own box: on the clipped one it would be cut away. */
+.dm-expand .ring.ring{position:absolute;inset:34px 40px;border-radius:12px;pointer-events:none;transition:inset .6s var(--ease-out)}
+.dm-expand .open .ring{inset:0}
+.dm-expand .card:focus-visible .ring{outline:var(--focus-ring);outline-offset:3px}
 .dm-expand b{font-size:.9375rem}
-.dm-expand small{position:absolute;bottom:36px;opacity:0;transition:opacity .4s;font-weight:500}
-.dm-expand small+small{bottom:14px}
+.dm-expand small.small{position:absolute;bottom:36px;opacity:0;transition:opacity .4s;font-weight:500}
+.dm-expand small+small.small{bottom:14px}
 .dm-expand .open small{opacity:1}
-.dm-expand .card:focus-visible{outline-offset:-6px}
 `;
 
 export function mount(el: HTMLElement): () => void {
@@ -15,7 +20,7 @@ export function mount(el: HTMLElement): () => void {
     el,
     'expand',
     css,
-    `<button type="button" class="card" data-run aria-expanded="false"><b></b><small></small><small></small></button>`,
+    `<button type="button" class="card" data-run aria-expanded="false"><span class="fill" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><b></b><small class="small"></small><small class="small"></small></button>`,
   );
   const card = s.$<HTMLButtonElement>('.card');
   s.$('b').textContent = 'Cajón del Maipo';

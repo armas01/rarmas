@@ -13,7 +13,7 @@ export interface Item {
 
 export const GROUPS: readonly Group[] = ['principles', 'safety', 'hacks', 'domains', 'must'];
 
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").toLowerCase();
 
 /** Entries of a group (or all) containing every word of the query, ignoring case and accents. */
 export function filterItems<T extends Item>(
@@ -87,14 +87,23 @@ export function initLibrary(root: HTMLElement, win: Window = window): () => void
     empty.hidden = shown.size > 0;
   };
 
+  // Browsers throttle, and some throw on, rapid history writes: write once typing pauses.
+  let pending = 0;
   const writeUrl = () => {
-    const url = new URL(win.location.href);
-    const q = input.value.trim();
-    if (q) url.searchParams.set('q', q);
-    else url.searchParams.delete('q');
-    if (group) url.searchParams.set('g', group);
-    else url.searchParams.delete('g');
-    win.history.replaceState(win.history.state, '', url);
+    win.clearTimeout(pending);
+    pending = win.setTimeout(() => {
+      try {
+        const url = new URL(win.location.href);
+        const q = input.value.trim();
+        if (q) url.searchParams.set('q', q);
+        else url.searchParams.delete('q');
+        if (group) url.searchParams.set('g', group);
+        else url.searchParams.delete('g');
+        win.history.replaceState(win.history.state, '', url);
+      } catch {
+        /* the address is a convenience: filtering works without it */
+      }
+    }, 200);
   };
 
   const change = () => {
@@ -134,6 +143,7 @@ export function initLibrary(root: HTMLElement, win: Window = window): () => void
   input.addEventListener('input', change);
   root.addEventListener('click', onClick);
   return () => {
+    win.clearTimeout(pending);
     stuck.disconnect();
     input.removeEventListener('input', change);
     root.removeEventListener('click', onClick);

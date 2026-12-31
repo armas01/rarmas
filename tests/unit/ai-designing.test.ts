@@ -54,6 +54,11 @@ describe('filterItems', () => {
     expect(filterItems(items, 'ilusion', null, 'es').map((i) => i.id)).toContain('labor-illusion');
     expect(filterItems(items, 'ILUSIÓN', null, 'es').map((i) => i.id)).toContain('labor-illusion');
   });
+  it('treats typographic and straight apostrophes the same', () => {
+    const typed = filterItems(items, "fitts's", null, 'en').map((i) => i.id);
+    expect(typed).toContain('fitts-law');
+    expect(filterItems(items, 'fitts’s', null, 'en').map((i) => i.id)).toEqual(typed);
+  });
   it('filters by group and requires every word', () => {
     expect(filterItems(items, '', 'hacks', 'en')).toHaveLength(14);
     expect(filterItems(items, '  ', null, 'en')).toHaveLength(102);

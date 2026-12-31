@@ -6,12 +6,13 @@ const css = `
 .dm-swipe .acts button{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;font-size:.6875rem}
 .dm-swipe .acts button:first-child{background:#3d5a99}
 .dm-swipe .acts button:last-child{background:#9b2c3c}
-.dm-swipe .front.front{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;border-radius:var(--radius-1);text-align:left;touch-action:pan-y;transition:transform .5s var(--ease-out)}
+.dm-swipe .front.front{position:absolute;top:0;left:0;z-index:1;width:100%;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;border-radius:var(--radius-1);text-align:left;touch-action:pan-y;transition:width .5s var(--ease-out)}
 .dm-swipe .front.dragging{transition:none}
+/* The row clips, so these rings are drawn inside their buttons. */
+.dm-swipe .row button{outline-offset:-4px}
+.dm-swipe .acts button.act{border-radius:10px}
 .dm-swipe small{color:var(--muted);font-weight:500}
-.dm-swipe .front span,.dm-swipe .front small{white-space:nowrap;transition:transform .5s var(--ease-out)}
-/* Keeps the text in the part of the row that stays on screen. */
-.dm-swipe .front[aria-expanded='true'] :is(span,small){transform:translateX(112px)}
+.dm-swipe .front span,.dm-swipe .front small{white-space:nowrap}
 .dm-swipe p{color:var(--muted);font-size:.75rem;text-align:center;min-height:2.6em}
 `;
 const WIDTH = 112;
@@ -22,8 +23,8 @@ export function mount(el: HTMLElement): () => void {
     'swipe',
     css,
     `<div class="row">
-       <div class="acts" inert><button type="button"></button><button type="button"></button></div>
        <button type="button" class="front" data-run aria-expanded="false"><span></span><small></small></button>
+       <div class="acts" inert><button type="button" class="act"></button><button type="button" class="act"></button></div>
      </div>
      <p aria-live="polite"></p>`,
   );
@@ -42,7 +43,7 @@ export function mount(el: HTMLElement): () => void {
 
   const set = (next: boolean) => {
     open = next;
-    front.style.transform = `translateX(${next ? -WIDTH : 0}px)`;
+    front.style.width = `calc(100% - ${next ? WIDTH : 0}px)`;
     front.setAttribute('aria-expanded', String(next));
     acts.toggleAttribute('inert', !next);
   };
@@ -67,7 +68,7 @@ export function mount(el: HTMLElement): () => void {
     dragged = true;
     front.setPointerCapture(e.pointerId);
     front.classList.add('dragging');
-    front.style.transform = `translateX(${x}px)`;
+    front.style.width = `calc(100% - ${-x}px)`;
   });
   const end = (e: PointerEvent) => {
     if (start === null) return;

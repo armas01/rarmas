@@ -28,7 +28,9 @@ export function mount(el: HTMLElement): () => void {
   let running: Animation | undefined;
 
   s.on(button, 'click', () => {
-    running?.finish();
+    // Settle an unfinished wipe by hand: its finish event would arrive after the new one starts.
+    running?.cancel();
+    face.classList.toggle('dark', dark);
     dark = !dark;
     button.setAttribute('aria-pressed', String(dark));
     next.classList.toggle('dark', dark);
