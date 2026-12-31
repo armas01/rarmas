@@ -1,209 +1,120 @@
 import { test, expect, type Page } from '@playwright/test';
 
-const lens = (page: Page) => page.locator('#strategy .visual');
-const road = (page: Page) => page.locator('#motorcycling .visual');
+const trip = (page: Page) => page.locator('#path [data-motion="road"]');
+const stops = (page: Page) => page.locator('#path ol > li');
+const lit = (page: Page) => page.locator('#path ol > li[data-lit]');
 
-async function openLens(page: Page) {
+async function open(page: Page, path = '/') {
+  await page.goto(path);
+  await trip(page).evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(trip(page)).toHaveAttribute('data-ready', '');
+}
+
+/** Puts the sign of a stop at the given share of the screen height, from the top. */
+const bring = (page: Page, i: number, share: number) =>
+  stops(page)
+    .nth(i)
+    .evaluate((li, share) => {
+      const sign = li.querySelector('[data-sign]')!.getBoundingClientRect();
+      window.scrollTo({ top: sign.y + window.scrollY - window.innerHeight * share, behavior: 'instant' });
+    }, share);
+
+/** The bike's wheels on the road, down and across, in page pixels. */
+const bikeAt = (page: Page) =>
+  page.locator('[data-bike]').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.x, y: box.y + window.scrollY };
+  });
+
+test('there are seven stops, oldest first, and the old addresses land here', async ({ page }) => {
   await page.goto('/');
-  await lens(page).scrollIntoViewIfNeeded();
-  await expect(lens(page)).toHaveAttribute('data-ready', '');
-}
-
-async function ringCentre(page: Page) {
-  const panel = (await lens(page).boundingBox())!;
-  const ring = (await lens(page).locator('[data-ring]').boundingBox())!;
-  return {
-    x: (ring.x + ring.width / 2 - panel.x) / panel.width,
-    y: (ring.y + ring.height / 2 - panel.y) / panel.height,
-  };
-}
-
-test('the lens follows the pointer and goes back to rest', async ({ page }) => {
-  await openLens(page);
-  const rest = await ringCentre(page);
-  const box = (await lens(page).boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.35, { steps: 4 });
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(0.25, 1);
-  await expect.poll(async () => (await ringCentre(page)).y).toBeCloseTo(0.35, 1);
-  await page.mouse.move(2, 2);
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
+  await expect(stops(page)).toHaveCount(7);
+  await expect(stops(page).first()).toContainText('National #1 score');
+  await expect(stops(page).last()).toContainText('Uber Eats');
+  for (const id of ['timeline', 'motorcycling']) await expect(page.locator(`#path #${id}`)).toHaveCount(1);
 });
 
-test('the arrow keys move the lens and Home brings it back', async ({ page }) => {
-  await openLens(page);
-  const rest = await ringCentre(page);
-  const steer = lens(page).getByRole('application', { name: /move the lens/ });
-  await steer.focus();
-  await expect(steer).toHaveCSS('outline-style', 'solid');
-  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x + 0.16, 1);
+test('the bike rides the road as the page scrolls and lights the stops behind it', async ({ page }) => {
+  await open(page);
+  await bring(page, 0, 0.9);
+  await expect(lit(page)).toHaveCount(0);
+  const start = await bikeAt(page);
+
+  await bring(page, 3, 0.45);
+  await expect(lit(page)).toHaveCount(4);
+  await expect.poll(async () => (await bikeAt(page)).y).toBeGreaterThan(start.y + 500);
+
+  await bring(page, 6, 0.2);
+  await expect(lit(page)).toHaveCount(7);
+  // It parks at today's sign.
+  const sign = (await stops(page).last().locator('[data-sign]').boundingBox())!;
   const scrolled = await page.evaluate(() => window.scrollY);
-  await page.keyboard.press('ArrowUp');
-  await expect.poll(async () => (await ringCentre(page)).y).toBeLessThan(rest.y - 0.04);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
-  await page.keyboard.press('Home');
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
+  await expect.poll(async () => (await bikeAt(page)).y).toBeCloseTo(sign.y + scrolled + sign.height / 2, -1);
+
+  await bring(page, 1, 0.45);
+  await expect(lit(page)).toHaveCount(2);
 });
 
-test('arrows with a modifier are left to the browser', async ({ page }) => {
-  await openLens(page);
-  const taken = await lens(page)
-    .locator('[data-steer]')
-    .evaluate((el) =>
-      (['altKey', 'ctrlKey', 'metaKey'] as const).map((modifier) => {
-        const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', [modifier]: true, cancelable: true });
-        el.dispatchEvent(e);
-        return e.defaultPrevented;
-      }),
-    );
-  expect(taken).toEqual([false, false, false]);
-});
-
-for (const [width, height] of [
-  [1360, 850],
-  [1024, 768],
-])
-  test(`the ring stays above the aperture control at f/16, ${width} px`, async ({ page }) => {
+for (const [width, height, path] of [
+  [1440, 900, '/'],
+  [800, 900, '/es/'],
+  [390, 844, '/'],
+  [320, 568, '/es/'],
+] as const)
+  test(`the bike stays on screen and off the words at ${width}px on ${path}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openLens(page);
-    await lens(page).locator('input').fill('6');
-    const panel = (await lens(page).boundingBox())!;
-    // Also with the pointer pushing it down.
-    await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height * 0.8, { steps: 3 });
-    await page.waitForTimeout(1200);
-    const control = (await lens(page).locator('[data-control]').boundingBox())!;
-    const ring = (await lens(page).locator('[data-ring]').boundingBox())!;
-    expect(ring.y + ring.height).toBeLessThanOrEqual(control.y + 1);
+    await open(page, path);
+    for (let i = 0; i < 7; i++) {
+      await bring(page, i, 0.55);
+      await page.waitForTimeout(700);
+      const bike = (await page.locator('[data-bike] svg').boundingBox())!;
+      expect(bike.x).toBeGreaterThanOrEqual(0);
+      expect(bike.x + bike.width).toBeLessThanOrEqual(width);
+      const covered = await page.evaluate((bike) => {
+        // The drawing's box has air around it.
+        const [left, right] = [bike.x + 8, bike.x + bike.width - 8];
+        const [top, bottom] = [bike.y + 8, bike.y + bike.height - 4];
+        return Array.from(document.querySelectorAll('#path li :is(h3, .org, .text)')).flatMap((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).some(
+            (r) => r.left < right && r.right > left && r.top < bottom && r.bottom > top,
+          )
+            ? [el.textContent]
+            : [];
+        });
+      }, bike);
+      expect(covered, `stop ${i}`).toEqual([]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 
-test('the ring is never drawn inside out while the lens starts', async ({ page }) => {
+test('the road is measured again when the window changes size', async ({ page }) => {
+  await open(page);
+  await bring(page, 6, 0.2);
+  await expect(lit(page)).toHaveCount(7);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    Object.assign(window, { seen });
-    new MutationObserver((changes) => {
-      for (const { target } of changes) {
-        const el = target as Element;
-        if (el.matches?.('[data-ring]')) seen.push(el.getAttribute('style') ?? '');
-      }
-    }).observe(document, { subtree: true, attributeFilter: ['style'] });
-  });
-  await openLens(page);
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen.length).toBeGreaterThan(0);
-  expect(seen.filter((style) => style.includes('scale(-'))).toEqual([]);
-});
-
-test('a vertical swipe leaves the lens alone, a sideways drag moves it', async ({ page }) => {
-  await openLens(page);
-  const rest = await ringCentre(page);
-  const drag = (dx: number, dy: number) =>
-    lens(page).evaluate(
-      (el, [dx, dy]) => {
-        const box = el.getBoundingClientRect();
-        const fire = (type: string, k: number) =>
-          el.dispatchEvent(
-            new PointerEvent(type, {
-              pointerType: 'touch',
-              bubbles: true,
-              clientX: box.x + box.width * 0.4 + dx * k,
-              clientY: box.y + box.height * 0.4 + dy * k,
-            }),
-          );
-        fire('pointerdown', 0);
-        fire('pointermove', 0.3);
-        fire('pointermove', 1);
-        fire('pointercancel', 1);
-      },
-      [dx, dy],
-    );
-  await drag(4, 60);
-  await page.waitForTimeout(900);
-  expect((await ringCentre(page)).x).toBeCloseTo(rest.x, 2);
-  // Grabbed away from its centre, the lens keeps that distance: it moves by what the finger moved.
-  await drag(100, 8);
-  const { width } = (await lens(page).boundingBox())!;
-  await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(rest.x + 100 / width, 1);
-});
-
-for (const [width, height] of [
-  [390, 844],
-  [320, 568],
-])
-  test(`the ring stays whole and clear of the slider at f/16, ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openLens(page);
-    await lens(page).locator('input').fill('6');
-    await page.waitForTimeout(900);
-    const panel = (await lens(page).boundingBox())!;
-    const control = (await lens(page).locator('[data-control]').boundingBox())!;
-    const ring = (await lens(page).locator('[data-ring]').boundingBox())!;
-    expect(ring.y).toBeGreaterThanOrEqual(panel.y - 1);
-    expect(ring.y + ring.height).toBeLessThanOrEqual(control.y + 1);
-  });
-
-test('the aperture works with the arrow keys and announces the stop', async ({ page }) => {
-  await openLens(page);
-  const slider = page.getByRole('slider', { name: 'Aperture' });
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/4');
-  const clip = () =>
-    lens(page)
-      .locator('[data-sharp]')
-      .evaluate((el) => (el as HTMLElement).style.clipPath);
-  const blur = () =>
-    lens(page)
-      .locator('[data-blur]')
-      .evaluate((el) => (el as HTMLElement).style.filter);
-  const [clipBefore, blurBefore] = [await clip(), await blur()];
-  await slider.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/5.6');
-  await expect.poll(clip).not.toBe(clipBefore);
-  expect(await blur()).not.toBe(blurBefore);
-  await page.keyboard.press('ArrowLeft');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'f/4');
-  expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-});
-
-test('scrolling rides the bike from the start of the road to the end and back', async ({ page }) => {
-  await page.goto('/');
-  const to = (where: number) =>
-    road(page).evaluate((el, where) => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo(0, top - window.innerHeight * where);
-    }, where);
-  const t = async () => Number(await road(page).getAttribute('data-t'));
-  await to(0.95);
-  await expect(road(page)).toHaveAttribute('data-ready', '');
-  await expect.poll(t).toBeLessThan(0.1);
-  const bike = road(page).locator('[data-bike]');
-  const start = await bike.getAttribute('transform');
-  await to(-0.4);
-  await expect.poll(t, { timeout: 8000 }).toBeGreaterThan(0.9);
-  expect(await bike.getAttribute('transform')).not.toBe(start);
-  await to(0.95);
-  await expect.poll(t, { timeout: 8000 }).toBeLessThan(0.1);
-});
-
-test.describe('touch phone, 320 px', () => {
-  test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true });
-  test('a tap moves the lens, the page still scrolls, nothing overflows', async ({ page }) => {
-    await openLens(page);
-    const box = (await lens(page).boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.35);
-    await expect.poll(async () => (await ringCentre(page)).x).toBeCloseTo(0.3, 1);
-    expect(await lens(page).evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  });
+  await bring(page, 6, 0.2);
+  await expect
+    .poll(async () => {
+      const sign = (await stops(page).last().locator('[data-sign]').boundingBox())!;
+      const scrolled = await page.evaluate(() => window.scrollY);
+      return Math.abs((await bikeAt(page)).y - (sign.y + scrolled + sign.height / 2));
+    })
+    .toBeLessThan(3);
+  // Phones: the road hugs the left edge.
+  expect((await bikeAt(page)).x).toBeLessThan(80);
 });
 
 test.describe('no javascript', () => {
   test.use({ javaScriptEnabled: false });
-  test('both chapters show their finished static picture', async ({ page }) => {
+  test('the road is whole, every stop is lit and the bike is parked at today', async ({ page }) => {
     await page.goto('/');
-    await expect(lens(page).locator('[data-ring]')).toBeVisible();
-    await expect(lens(page).locator('[data-sharp]')).toHaveCSS('clip-path', /circle/);
-    await expect(lens(page).locator('input')).toBeHidden();
-    await expect(road(page).locator('[data-bike]')).toBeVisible();
+    await expect(lit(page)).toHaveCount(7);
+    for (const text of await stops(page).locator('.text').all()) await expect(text).toBeVisible();
+    const last = stops(page).last();
+    await expect(last.locator('[data-bike] svg')).toBeVisible();
+    await expect(last.locator('.flag')).toBeVisible();
+    await expect(page.locator('#path .lit').first()).toBeVisible();
   });
 });

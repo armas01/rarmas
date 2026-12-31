@@ -1,14 +1,605 @@
 ---
 import Section from '../layout/Section.astro';
+import { TALL, bendPath } from '../../motion/visuals/road';
 import { getContent } from '../../content/schema';
 const { path } = getContent(Astro.currentLocale);
+
+// Wide screens: the road winds down the middle, in thousandths of the width, away from each sign.
+// Phones: it hugs the left edge, in px.
+const roads = [
+  { name: 'wide', units: 1000, mid: 500, swing: 60 },
+  { name: 'narrow', units: 72, mid: 36, swing: 8 },
+];
+const segments = path.stops.map((_, i) =>
+  roads.map((r) => ({ ...r, peak: r.mid + (i % 2 ? -r.swing : r.swing) })),
+);
+const last = path.stops.length - 1;
+const spokes = Array.from({ length: 12 }, (_, i) => i * 30);
+const WHEELS = [
+  { x: -66, y: -34, r: 34 },
+  { x: 66, y: -38, r: 38 },
+];
 ---
 
 <Section id="path" scene="ember" aliases={['timeline', 'motorcycling']} labelledby="path-title">
   <div class="shell">
-    <p class="eyebrow">{path.eyebrow}</p>
-    <h2 id="path-title" class="h2">
-      {path.title}
-    </h2>
+    <header data-motion="reveal-up">
+      <p class="eyebrow">{path.eyebrow}</p>
+      <h2 id="path-title">{path.title}</h2>
+      <p class="intro">{path.body}</p>
+      <p class="hint">{path.hint}</p>
+    </header>
+
+    <div class="trip" data-motion="road">
+      <ol>
+        {path.stops.map((stop, i) => (
+          <li data-lit class={i % 2 ? 'right' : 'left'}>
+            {/* Every verge lies under every stretch of tar, so joins never show. */}
+            {segments[i].map((r) => (
+              <Fragment>
+                <svg
+                  class={`road under ${r.name}`}
+                  viewBox={`0 0 ${r.units} ${TALL}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path class="verge" d={bendPath(r.mid, r.peak, i === last)} />
+                </svg>
+                <svg
+                  class={`road over ${r.name}`}
+                  viewBox={`0 0 ${r.units} ${TALL}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  data-road
+                  data-units={r.units}
+                  data-mid={r.mid}
+                  data-peak={r.peak}
+                >
+                  <path class="tar" d={bendPath(r.mid, r.peak, i === last)} />
+                  <path class="dashes" d={bendPath(r.mid, r.peak, i === last)} />
+                </svg>
+              </Fragment>
+            ))}
+            <div class="lit" aria-hidden="true">
+              <div>
+                {segments[i].map((r) => (
+                  <svg class={`road ${r.name}`} viewBox={`0 0 ${r.units} ${TALL}`} preserveAspectRatio="none">
+                    <path class="glow" d={bendPath(r.mid, r.peak, i === last)} />
+                    <path class="ridden" d={bendPath(r.mid, r.peak, i === last)} />
+                  </svg>
+                ))}
+              </div>
+            </div>
+
+            <div class="stop">
+              <p class="sign" data-sign>
+                {stop.date}
+              </p>
+              <h3>{stop.title}</h3>
+              <p class="org">{stop.org}</p>
+              <p class="text">{stop.body}</p>
+            </div>
+
+            {i === last && (
+              <Fragment>
+                <svg class="flag" viewBox="0 0 34 56" aria-hidden="true">
+                  <path class="pole" d="M5 54 V3 M1 54 H11" />
+                  <path class="cloth" d="M5 4 C14 0 20 10 31 6 L27 16 L31 25 C20 29 14 19 5 23 Z" />
+                </svg>
+                <div class="bike" data-bike aria-hidden="true">
+                  <div class="body" data-body>
+                    <svg viewBox="-112 -192 228 200">
+                      <ellipse class="shadow" cx="0" cy="1" rx="104" ry="7" />
+                      {WHEELS.map(({ x, y, r }) => (
+                        <g transform={`translate(${x} ${y})`}>
+                          <circle class="tyre" r={r - 3} />
+                          <circle class="ink" r={r} />
+                          <circle class="tread" r={r - 1} />
+                          <g class="spokes" data-spin>
+                            {spokes.map((a) => (
+                              <path d={`M0 -5 L${r / 4} ${-(r - 9)}`} transform={`rotate(${a})`} />
+                            ))}
+                          </g>
+                          <circle class="ink" r={r - 8} />
+                          {r > 36 && <circle class="ink" r="14" />}
+                          <circle class="part" r="5" />
+                        </g>
+                      ))}
+
+                      {/* swingarm, exhaust, engine and skid plate */}
+                      <path class="part" d="M-68 -38 L-12 -56 L-8 -43 L-64 -28 Z" />
+                      <path class="ink" d="M26 -36 C8 -30 -18 -36 -36 -46" />
+                      <path class="part" d="M-36 -54 L-92 -71 q-12 -1 -9 9 L-42 -40 Z" />
+                      <path class="part" d="M-16 -72 L26 -76 L36 -52 L26 -28 L-8 -28 L-20 -48 Z" />
+                      <rect class="part" x="6" y="-58" width="36" height="18" rx="7" />
+                      <path class="ink" d="M16 -57 v16 M24 -57 v16 M32 -57 v16 M-4 -48 a9 9 0 1 0 .1 0" />
+                      <path class="ink" d="M-14 -24 L30 -23 L44 -42 M-8 -34 H10" />
+
+                      {/* long-travel fork */}
+                      <path class="ink" d="M62 -36 L33 -108 M71 -40 L42 -110 M58 -56 L68 -60" />
+
+                      {/* panniers over the rear wheel, roll bag on the rack */}
+                      <path class="ink" d="M-58 -96 L-98 -102 L-100 -92 M-14 -80 L-58 -92 L-30 -56 Z" />
+                      <rect class="part" x="-104" y="-124" width="40" height="20" rx="9" />
+                      <path class="ink" d="M-94 -124 v20 M-75 -124 v20" />
+
+                      {/* fuel tank, seat, high front fender, beak, screen */}
+                      <path
+                        class="paint"
+                        d="M38 -106 C26 -122 0 -120 -12 -98 L-14 -82 L2 -68 L30 -72 L46 -94 Z"
+                      />
+                      <path class="ink" d="M-10 -84 L22 -92 L44 -96 M6 -70 L20 -90" />
+                      <path
+                        class="part"
+                        d="M-8 -96 C-24 -90 -40 -92 -58 -98 L-62 -90 C-44 -80 -24 -80 -8 -85 Z"
+                      />
+                      <path class="paint" d="M40 -82 C58 -94 90 -88 106 -66 C86 -78 62 -80 46 -72 Z" />
+                      <path class="paint" d="M34 -116 C54 -114 68 -104 94 -90 L60 -91 L44 -88 L36 -98 Z" />
+                      <path class="screen" d="M42 -114 C46 -128 44 -144 36 -154 C54 -148 62 -130 60 -110 Z" />
+                      <path class="lamp" d="M50 -108 L64 -101 L52 -98 Z" />
+
+                      <g data-rider>
+                        <path
+                          class="rider"
+                          d="M-42 -100 C-22 -110 6 -108 18 -98 C22 -90 18 -82 14 -76 L5 -48 L19 -40 V-33 H-9 L-8 -48 L-2 -77 C-12 -83 -32 -82 -42 -90 Z"
+                        />
+                        <path class="ink" d="M-2 -77 L14 -76 M-8 -48 L5 -48" />
+                        <path
+                          class="rider"
+                          d="M-45 -97 C-46 -120 -32 -143 -12 -150 C2 -153 12 -143 8 -132 C2 -118 -12 -112 -18 -97 Z"
+                        />
+                        <path
+                          class="rider"
+                          d="M-12 -143 C2 -142 9 -130 15 -122 L28 -126 L31 -116 L11 -110 C2 -114 -8 -126 -18 -134 Z"
+                        />
+                        <path
+                          class="helmet"
+                          d="M-13 -164 C-13 -182 8 -189 20 -177 L36 -171 L22 -167 C28 -160 26 -150 17 -147 C4 -142 -11 -148 -13 -164 Z"
+                        />
+                        <path class="visor" d="M5 -172 C14 -174 21 -169 23 -162 L8 -159 Z" />
+                      </g>
+
+                      {/* handlebar, hand guard, mirror */}
+                      <path class="ink" d="M39 -110 L27 -121 M34 -118 L30 -142" />
+                      <path class="paint" d="M24 -130 C36 -133 45 -122 38 -112 L30 -116 Z" />
+                      <ellipse class="part" cx="28" cy="-145" rx="7" ry="4.5" />
+
+                      <rect class="box" x="-108" y="-92" width="58" height="46" rx="5" />
+                      <path class="ink" d="M-108 -80 H-50 M-96 -84 v8 M-62 -84 v8" />
+                      <path class="badge" d="M-96 -56 L-85 -72 L-79 -64 L-74 -70 L-63 -56 Z" />
+                    </svg>
+                  </div>
+                </div>
+              </Fragment>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      {/* The trip is not over: the road carries on into the distance. */}
+      <div class="ahead" aria-hidden="true">
+        <svg viewBox="0 0 120 200">
+          <defs>
+            <linearGradient id="road-ahead" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="hsl(24 40% 90%)" stop-opacity="0.6" />
+              <stop offset="1" stop-color="hsl(24 40% 90%)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            class="far-tar"
+            d="M45 0 C45 50 86 92 82 140 C80 166 70 180 68 196 C72 178 90 164 93 140 C100 88 75 50 75 0 Z"
+          />
+          <path
+            class="far-edge"
+            stroke="url(#road-ahead)"
+            d="M45 0 C45 50 86 92 82 140 C80 166 70 180 68 196 M75 0 C75 50 100 88 93 140 C90 164 72 178 68 196"
+          />
+          <path
+            class="far-dashes"
+            d="M60 4 V18 M62 36 L66 50 M72 70 L78 80 M86 100 L88 110 M88 128 V135 M84 150 L82 155 M76 168 L74 172"
+          />
+        </svg>
+      </div>
+    </div>
   </div>
 </Section>
+
+<style>
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  h2 {
+    margin-top: var(--space-4);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .intro {
+    margin-top: var(--space-5);
+    max-width: 54ch;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .hint {
+    margin-top: var(--space-4);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(30 100% 76%);
+  }
+
+  .trip {
+    isolation: isolate;
+    max-width: 1080px;
+    margin: var(--space-8) auto 0;
+  }
+  ol {
+    container-type: inline-size;
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    /* From the middle of the road's swing to the text. */
+    --gap: 112px;
+    /* Room for the bike to pass under the text of the stop before. */
+    --top: 76px;
+    position: relative;
+    display: flex;
+    min-height: 240px;
+    padding-block: var(--top) var(--space-2);
+  }
+  li.left {
+    justify-content: flex-end;
+    padding-right: calc(50% + var(--gap));
+    text-align: right;
+  }
+  li.right {
+    padding-left: calc(50% + var(--gap));
+  }
+  .stop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: flex-start;
+    max-width: 400px;
+  }
+  .left .stop {
+    align-items: flex-end;
+  }
+  /* The sign at the roadside: the date, on an arm that reaches the road. */
+  .sign {
+    position: relative;
+    isolation: isolate;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-1);
+    background: var(--surface);
+    box-shadow: var(--edge);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .sign::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border: 2px solid hsl(30 100% 68%);
+    border-radius: inherit;
+    background: hsl(20 90% 48% / 0.24);
+    opacity: 0;
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  .sign::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: calc(-1 * var(--reach));
+    width: var(--reach);
+    height: 2px;
+    margin-top: -1px;
+    background: linear-gradient(to right, hsl(30 100% 78%) 10px, hsl(30 30% 80% / 0.45) 10px);
+    clip-path: inset(-6px 0);
+  }
+  .sign {
+    --reach: calc(var(--gap) + 6cqw - 12px);
+  }
+  .left .sign::after {
+    left: auto;
+    right: calc(-1 * var(--reach));
+    transform: scaleX(-1);
+  }
+  li[data-lit] .sign::before {
+    opacity: 1;
+  }
+  h3 {
+    margin-top: var(--space-3);
+    font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .org {
+    margin-top: var(--space-1);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: hsl(30 100% 80%);
+  }
+  .text {
+    margin-top: var(--space-2);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .road,
+  .lit,
+  .lit > div {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .road {
+    overflow: visible;
+  }
+  .under {
+    z-index: -2;
+  }
+  .over {
+    z-index: -1;
+  }
+  .lit {
+    overflow: hidden;
+  }
+  .narrow {
+    display: none;
+    width: 72px;
+  }
+  .road path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .verge {
+    /* Solid, so the ends that overlap at a join do not show. */
+    stroke: hsl(22 16% 36%);
+    stroke-width: 30;
+  }
+  .tar {
+    stroke: #121011;
+    stroke-width: 27;
+  }
+  .dashes {
+    stroke: hsl(24 30% 85% / 0.5);
+    stroke-width: 2;
+    stroke-dasharray: 9 13;
+  }
+  .glow {
+    stroke: hsl(24 92% 55% / 0.3);
+    stroke-width: 18;
+  }
+  .ridden {
+    stroke: hsl(26 96% 64%);
+    stroke-width: 4;
+  }
+
+  /* The road comes out of the dark. */
+  li:first-child svg.road {
+    mask-image: linear-gradient(transparent, #000 56px);
+  }
+
+  .flag {
+    position: absolute;
+    top: calc(var(--top) - 34px);
+    left: calc(56% + 58px);
+    width: 34px;
+    overflow: visible;
+  }
+  .pole {
+    fill: none;
+    stroke: hsl(30 40% 93%);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .cloth {
+    fill: hsl(24 90% 56%);
+    stroke: hsl(30 40% 93%);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  /* A point on the road: the bike's wheels stand on it. */
+  .bike {
+    --size: 108px;
+    position: absolute;
+    top: calc(var(--top) + 22px);
+    left: 56%;
+    z-index: 1;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    color: hsl(30 40% 93%);
+    will-change: transform;
+  }
+  .body {
+    width: 0;
+    height: 0;
+  }
+  .bike svg {
+    position: absolute;
+    width: var(--size);
+    max-width: none;
+    /* The wheels' contact point is 112 across and 192 down in a 228 by 200 view. */
+    left: calc(var(--size) * -0.491);
+    top: calc(var(--size) * -0.842);
+    overflow: visible;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .bike :is(path, circle, rect, ellipse):not(.tread) {
+    stroke-width: 1.4;
+    vector-effect: non-scaling-stroke;
+  }
+  .shadow {
+    fill: rgb(0 0 0 / 0.5);
+  }
+  .bike .ink {
+    fill: none;
+    stroke: currentColor;
+  }
+  .tyre {
+    fill: rgb(8 7 8 / 0.7);
+    stroke: none;
+  }
+  .tread {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    stroke-dasharray: 3 6;
+    stroke-linecap: butt;
+    opacity: 0.55;
+  }
+  .spokes path {
+    stroke: currentColor;
+    opacity: 0.55;
+  }
+  .part,
+  .box,
+  .rider {
+    fill: #1a1618;
+    stroke: currentColor;
+  }
+  .box {
+    fill: #2a2524;
+  }
+  .paint {
+    fill: hsl(24 82% 44%);
+    stroke: currentColor;
+  }
+  .helmet {
+    fill: #2a2524;
+    stroke: currentColor;
+  }
+  .screen {
+    fill: hsl(24 80% 80% / 0.22);
+    stroke: currentColor;
+  }
+  .lamp,
+  .visor {
+    fill: hsl(36 100% 74%);
+    stroke: none;
+  }
+  .badge {
+    fill: none;
+    stroke: hsl(24 90% 66%);
+  }
+
+  .ahead {
+    position: relative;
+    z-index: -1;
+    height: 200px;
+    padding-left: calc(50% - 60px);
+  }
+  .ahead svg {
+    width: 120px;
+    height: 200px;
+  }
+  .far-tar {
+    fill: #121011;
+    opacity: 0.75;
+  }
+  .far-edge {
+    fill: none;
+    stroke-width: 1.5;
+  }
+  .far-dashes {
+    fill: none;
+    stroke: hsl(24 30% 85% / 0.4);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  @media (max-width: 999px) {
+    li {
+      --gap: 88px;
+    }
+  }
+  @media (max-width: 759px) {
+    li {
+      --gap: 44px;
+      --top: var(--space-5);
+      min-height: 0;
+      padding-block: var(--top) var(--space-5);
+    }
+    li:is(.left, .right) {
+      justify-content: flex-start;
+      padding-right: 0;
+      padding-left: calc(36px + var(--gap));
+      text-align: left;
+    }
+    .left .stop {
+      align-items: flex-start;
+    }
+    .sign {
+      --reach: calc(var(--gap) - 8px);
+      font-size: 1.0625rem;
+    }
+    .left .sign::after {
+      right: auto;
+      left: calc(-1 * var(--reach));
+      transform: none;
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: block;
+    }
+    .verge {
+      stroke-width: 20;
+    }
+    .tar {
+      stroke-width: 17;
+    }
+    .glow {
+      stroke-width: 12;
+    }
+    .ridden {
+      stroke-width: 3;
+    }
+    .flag {
+      top: calc(var(--top) + 40px);
+      left: 2px;
+      width: 24px;
+    }
+    .bike {
+      --size: 68px;
+      left: 43px;
+    }
+    .bike :is(path, circle, rect, ellipse):not(.tread) {
+      stroke-width: 0.9;
+    }
+    .ahead {
+      height: 160px;
+      padding-left: 0;
+      margin-left: -12px;
+    }
+    .ahead svg {
+      width: 96px;
+      height: 160px;
+    }
+  }
+</style>
