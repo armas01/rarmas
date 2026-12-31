@@ -60,3 +60,22 @@ describe('a first frame earlier than the start', () => {
     expect(wrist()).toBe(moving);
   });
 });
+
+// Safari does not focus a button that is tapped or clicked.
+describe('a press on the gripper button that gives it no focus', () => {
+  it('does what the button said when the press began', () => {
+    stubBrowser();
+    const el = document.createElement('div');
+    el.dataset.labelGrip = 'Close';
+    el.dataset.labelRelease = 'Open';
+    el.innerHTML = '<svg></svg><button></button>';
+    arm(el, {} as any);
+    const button = el.querySelector('button')!;
+    let now = performance.now() + 20;
+    for (let i = 0; i < 400 && el.dataset.grip !== 'closed'; i++) frames.shift()!((now += 30));
+    expect([el.dataset.grip, button.textContent]).toEqual(['closed', 'Close']);
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    button.click();
+    expect([el.dataset.grip, button.textContent]).toEqual(['closed', 'Open']);
+  });
+});

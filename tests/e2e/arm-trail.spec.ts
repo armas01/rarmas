@@ -266,3 +266,44 @@ test.describe('without JavaScript', () => {
       await expect(b).toBeHidden();
   });
 });
+
+/** Waits until the idle loop has shut the jaws, while the button still offers to close them. */
+async function loopHasClosed(panel: Locator) {
+  await expect(panel).toHaveAttribute('data-grip', 'closed', { timeout: 12000 });
+  expect(await panel.getByRole('button').textContent()).toBe('Close gripper');
+}
+
+async function expectStillClosed(panel: Locator) {
+  await expect(panel.getByRole('button')).toHaveText('Open gripper');
+  expect(await panel.getAttribute('data-grip')).toBe('closed');
+}
+
+test('a mouse click does what the button said', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  await loopHasClosed(panel);
+  await panel.getByRole('button').click();
+  await expectStillClosed(panel);
+});
+
+test.describe('tapping the gripper button', () => {
+  test.use({ hasTouch: true });
+  test('does what the button said', async ({ page }) => {
+    const panel = await open(page, 'robotics');
+    await loopHasClosed(panel);
+    await panel.getByRole('button').tap();
+    await expectStillClosed(panel);
+  });
+});
+
+test('after a click the idle loop resumes, and Enter does what the button said', async ({ page }) => {
+  const panel = await open(page, 'robotics');
+  const button = panel.getByRole('button');
+  await button.click();
+  await button.click();
+  await expect(button).toHaveText('Close gripper');
+  await expect(button).toBeFocused();
+  await expect(panel).toHaveAttribute('data-grip', 'open');
+  await loopHasClosed(panel);
+  await page.keyboard.press('Enter');
+  await expectStillClosed(panel);
+});

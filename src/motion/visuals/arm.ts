@@ -129,6 +129,8 @@ const arm: MotionModule = (el) => {
   let closed = false;
   /** What the button's name says: only the user's own actions change it, never the idle loop. */
   let named = false;
+  /** What the button offered when a press on it began, before focus could rename it. */
+  let offered: boolean | null = null;
   /** Where the held part sits relative to the fingers; eases to nothing after a grab. */
   let slip = { x: 0, y: 0 };
   let press = { x: 0, y: 0, touch: false, dragging: false };
@@ -190,8 +192,9 @@ const arm: MotionModule = (el) => {
   };
 
   const tick = (dt: number, now: number) => {
-    // Nothing moves by itself under a keyboard user's hands.
-    if (document.activeElement !== button && now - lastInput > RESUME_AFTER) autoplay(dt);
+    // Nothing moves by itself under a keyboard user's hands. Focus left by a click or tap is not that.
+    const keyboard = document.activeElement === button && button.matches(':focus-visible');
+    if (!keyboard && now - lastInput > RESUME_AFTER) autoplay(dt);
     // A damped spring with a speed limit: the lag and settle of a servo.
     for (const axis of ['x', 'y'] as const) {
       vel[axis] += (70 * (target[axis] - pos[axis]) - 15.5 * vel[axis]) * dt;
@@ -267,9 +270,9 @@ const arm: MotionModule = (el) => {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
     aim(p.x, p.y);
   };
-  const toggle = () => {
+  const setJaws = (shut: boolean) => {
     takeOver();
-    closed = !closed;
+    closed = shut;
     rename();
     draw();
   };
@@ -288,15 +291,24 @@ const arm: MotionModule = (el) => {
     }
     point(e);
   };
+  // "Close gripper" must close, even if the idle loop had already shut the jaws unannounced.
+  const offer = () => {
+    offered = !named;
+  };
   const onClick = (e: MouseEvent) => {
-    if (!button.contains(e.target as Node)) {
-      // The end of a drag is not a tap. (detail is 0 for clicks made without a pointer.)
-      if (e.detail && travelled(e) > 8) return;
-      point(e);
+    if (button.contains(e.target as Node)) {
+      setJaws(offered ?? !named);
+      offered = null;
+      return;
     }
-    toggle();
+    // The end of a drag is not a tap. (detail is 0 for clicks made without a pointer.)
+    if (e.detail && travelled(e) > 8) return;
+    point(e);
+    // A tap on the drawing toggles the jaws as they are seen.
+    setJaws(!closed);
   };
   const onKey = (e: KeyboardEvent) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) offer();
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-12, 0],
       ArrowRight: [12, 0],
@@ -313,6 +325,7 @@ const arm: MotionModule = (el) => {
   el.addEventListener('pointerdown', onDown);
   el.addEventListener('click', onClick);
   button.addEventListener('keydown', onKey);
+  button.addEventListener('pointerdown', offer);
   button.addEventListener('focus', takeOver);
   // Leaving the button starts the wait again.
   button.addEventListener('blur', takeOver);
@@ -328,6 +341,7 @@ const arm: MotionModule = (el) => {
     el.removeEventListener('pointerdown', onDown);
     el.removeEventListener('click', onClick);
     button.removeEventListener('keydown', onKey);
+    button.removeEventListener('pointerdown', offer);
     button.removeEventListener('focus', takeOver);
     button.removeEventListener('blur', takeOver);
     button.hidden = true;
