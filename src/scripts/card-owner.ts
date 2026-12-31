@@ -1,10 +1,10 @@
 // Owner-only tools, loaded lazily on the owner's devices: flip/QR, share sheet,
-// print-ready QR downloads, and the stats panel (needs the admin key).
+// print-ready QR downloads, and the stats panel (needs the live session).
+import type { SupabaseClient } from '@supabase/supabase-js';
 import qrcode from 'qrcode-generator';
-import { analytics } from '../data/site.json';
 import { track } from './track';
+import { hasStoredSession, onOwner, onVerdict } from './owner/session';
 import {
-  ADMIN_KEY,
   CARD_URL,
   EVENT_KEY,
   cardLink,
@@ -63,7 +63,8 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '')
     .toLowerCase();
 
-export function initOwner(doc: Document, win: Window, root: HTMLElement | null): void {
+/** Wires the tools up once. Returns how to put them away again. */
+export function initOwner(doc: Document, win: Window, root: HTMLElement | null): () => void {
   const greetTemplate = root?.dataset.greetingTemplate ?? 'Great meeting you at {event}';
 
   // --- flip between the card and its QR side ---
@@ -75,6 +76,8 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
   const frontLabel = flipLabel?.textContent ?? '';
   const setFlipped = (on: boolean) => {
     if (!flip || !toggle) return;
+    // Visitors can't flip the card, also after the tools are put away.
+    if (on && !root?.hasAttribute('data-owner-mode')) return;
     flip.toggleAttribute('data-flipped', on);
     toggle.setAttribute('aria-pressed', String(on));
     if (flipLabel) flipLabel.textContent = on ? (toggle.dataset.labelBack ?? frontLabel) : frontLabel;
@@ -212,21 +215,14 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
     }),
   );
 
-  // --- stats (admin key only) ---
-  const key = read(win, ADMIN_KEY);
+  // --- stats (signed in only) ---
   const panel = doc.querySelector<HTMLElement>('[data-admin]');
-  if (key && panel) {
-    panel.hidden = false;
-    void loadStats(doc, win, panel, key, 30);
-    panel.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((b) =>
-      b.addEventListener('click', () => {
-        panel
-          .querySelectorAll('[data-range]')
-          .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        void loadStats(doc, win, panel, key, Number(b.dataset.range));
-      }),
-    );
-  }
+  if (panel) initStats(doc, win, panel);
+
+  return () => {
+    sheet?.close();
+    setFlipped(false);
+  };
 }
 
 interface Stats {
@@ -236,14 +232,33 @@ interface Stats {
   byDay: { day: string; views: number; saves: number }[];
 }
 
-export async function fetchStats(win: Window, key: string, days: number): Promise<Stats> {
-  const res = await win.fetch(`${analytics.url}/rest/v1/rpc/card_stats`, {
-    method: 'POST',
-    headers: { apikey: analytics.key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ admin_key: key, days }),
+export async function fetchStats(sb: SupabaseClient, days: number): Promise<Stats> {
+  const { data, error } = await sb.rpc('card_stats', { days });
+  if (error) throw error;
+  return data as Stats;
+}
+
+function initStats(doc: Document, win: Window, panel: HTMLElement): void {
+  let sb: SupabaseClient | undefined;
+  let days = 30;
+  const load = () => sb && void loadStats(doc, panel, sb, days);
+  const say = (text: string) =>
+    panel.querySelector('[data-admin-body]')?.replaceChildren(el(doc, 'p', 'admin-msg', text));
+
+  panel.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((b) =>
+    b.addEventListener('click', () => {
+      panel.querySelectorAll('[data-range]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      days = Number(b.dataset.range);
+      load();
+    }),
+  );
+
+  if (!hasStoredSession(win)) say('Sign in to see your stats.');
+  onVerdict((v) => v === 'offline' && say("You're offline. Stats need a connection."));
+  onOwner((client) => {
+    sb = client;
+    load();
   });
-  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'key' : `http ${res.status}`);
-  return (await res.json()) as Stats;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls?: string, text?: string) {
@@ -253,24 +268,15 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls?: 
   return n;
 }
 
-async function loadStats(doc: Document, win: Window, panel: HTMLElement, key: string, days: number) {
+async function loadStats(doc: Document, panel: HTMLElement, sb: SupabaseClient, days: number) {
   const body = panel.querySelector<HTMLElement>('[data-admin-body]');
   if (!body) return;
   body.setAttribute('aria-busy', 'true');
   let s: Stats;
   try {
-    s = await fetchStats(win, key, days);
-  } catch (err) {
-    body.replaceChildren(
-      el(
-        doc,
-        'p',
-        'admin-msg',
-        (err as Error).message === 'key'
-          ? 'This admin key was not accepted. Open your private ?admin link again.'
-          : "Couldn't load stats right now.",
-      ),
-    );
+    s = await fetchStats(sb, days);
+  } catch {
+    body.replaceChildren(el(doc, 'p', 'admin-msg', "Couldn't load stats right now."));
     body.removeAttribute('aria-busy');
     return;
   }

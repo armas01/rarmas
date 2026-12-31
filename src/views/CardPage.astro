@@ -195,7 +195,7 @@ const email = site.identity.email;
         <p class="status" role="status" aria-live="polite" data-share-status></p>
       </form>
     </dialog>
-    <section class="admin" data-admin hidden aria-labelledby="admin-title">
+    <section class="admin" id="stats" data-admin data-owner hidden aria-labelledby="admin-title">
       <div class="admin-head">
         <h2 id="admin-title">Card stats</h2>
         <div class="range" role="group" aria-label="Period">
@@ -643,6 +643,16 @@ const email = site.identity.email;
     color: var(--bg);
     border-color: transparent;
   }
+  /* "See it as a visitor": the owner bar and the room kept for it go too. */
+  :global(html[data-card-visitor] .owner-bar) {
+    display: none;
+  }
+  :global(html[data-card-visitor][data-is-owner] body) {
+    padding-bottom: 0;
+  }
+  :global(html[data-card-visitor][data-is-owner] .card-page) {
+    min-height: 100svh;
+  }
   .owner-chip {
     position: relative;
     display: flex;
@@ -735,6 +745,7 @@ const email = site.identity.email;
   }
   .admin {
     position: relative;
+    scroll-margin-top: calc(var(--nav-h) + var(--space-2));
     width: min(100%, 440px);
     display: grid;
     gap: 14px;

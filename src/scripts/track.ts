@@ -3,7 +3,7 @@ import { analytics } from '../data/site.json';
 
 export type TrackKind = 'view' | 'save' | 'share' | 'copy' | 'whatsapp';
 export interface TrackData {
-  page?: 'card' | 'pro' | 'life';
+  page?: 'card' | 'pro';
   event?: string | null;
   source?: 'qr' | 'link' | 'direct';
 }

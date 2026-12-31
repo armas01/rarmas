@@ -1,39 +1,96 @@
 // Visitor-side card behaviour. Owner tools (share sheet, QR, stats) live in card-owner.ts and
 // are only downloaded on the owner's devices.
 import { track } from './track';
+import { onVerdict } from './owner/session';
 import { ADMIN_KEY, OWNER_KEY, cleanEvent, read, write } from './card-shared';
 
 export { cleanEvent, cardLink, shareMessage } from './card-shared';
 
 /**
- * Audience: visitors only see the card, Save contact and links. The owner's device unlocks the
- * owner tools once via ?admin=<key> (tools + stats) or ?admin / ?me (tools only). The flags are
- * stripped from the URL and remembered locally. Tools reveal nothing private; stats need the key.
+ * Whether this device opens the owner tools. Only signing in sets the flag (never the URL), so they
+ * work with no signal; they reveal nothing private. Leftovers of the old ?me and ?admin=<key> links
+ * are thrown away.
  */
 export function resolveOwner(win: Window): boolean {
+  write(win, ADMIN_KEY, '');
   const url = new URL(win.location.href);
   const p = url.searchParams;
   if (p.has('admin') || p.has('me')) {
-    write(win, OWNER_KEY, '1');
-    const key = p.get('admin');
-    if (key) write(win, ADMIN_KEY, key);
     p.delete('admin');
     p.delete('me');
-    win.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+    win.history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
   return read(win, OWNER_KEY) === '1';
 }
 
-export function initCard(doc: Document, win: Window): void {
-  const root = doc.querySelector<HTMLElement>('[data-card]');
-  const owner = resolveOwner(win);
-  root?.toggleAttribute('data-owner-mode', owner);
-  doc.querySelectorAll<HTMLElement>('[data-owner]').forEach((el) => (el.hidden = !owner));
+function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagged: boolean): void {
+  let shown = false;
+  let visitor = false; // "See it as a visitor", for this page view only
+  let tools: Promise<(() => void) | undefined> | undefined;
+
+  const show = (on: boolean) => {
+    shown = on;
+    root?.toggleAttribute('data-owner-mode', on);
+    doc.querySelectorAll<HTMLElement>('[data-owner]').forEach((el) => (el.hidden = !on));
+  };
+  const open = () => {
+    if (shown || visitor) return;
+    show(true);
+    // The owner bar links to the stats, which were hidden when the browser looked for them.
+    if (win.location.hash === '#stats') doc.getElementById('stats')?.scrollIntoView();
+    tools ??= import('./card-owner').then(
+      (m) => m.initOwner(doc, win, root),
+      () => undefined,
+    );
+  };
+  const close = () => {
+    show(false);
+    void tools?.then((reset) => reset?.());
+  };
+  const asVisitor = (on: boolean) => {
+    visitor = on;
+    doc.documentElement.toggleAttribute('data-card-visitor', on);
+  };
+
   doc.querySelector('[data-owner-exit]')?.addEventListener('click', () => {
-    write(win, OWNER_KEY, '');
-    write(win, ADMIN_KEY, '');
-    win.location.replace(win.location.pathname + win.location.search);
+    asVisitor(true);
+    close();
   });
+  // Coming back with the Back button restores the page as it was left.
+  win.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    asVisitor(false);
+    if (read(win, OWNER_KEY) === '1') open();
+  });
+
+  show(false);
+  if (flagged) open();
+  onVerdict((v) => {
+    if (v === 'owner') open();
+    else if (v === 'denied') close();
+  });
+}
+
+/**
+ * What loads before the service worker takes over bypasses it (on the first visit, or while a new
+ * version replaces an old one), so hand it those addresses to cache for offline use.
+ */
+function keepForOffline(win: Window & typeof globalThis): void {
+  const sw = win.navigator.serviceWorker;
+  sw.addEventListener(
+    'controllerchange',
+    () => {
+      new win.PerformanceObserver((list) =>
+        sw.controller?.postMessage({ keep: list.getEntries().map((e) => e.name) }),
+      ).observe({ type: 'resource', buffered: true });
+    },
+    { once: true },
+  );
+}
+
+export function initCard(doc: Document, win: Window & typeof globalThis): void {
+  const root = doc.querySelector<HTMLElement>('[data-card]');
+  const flagged = resolveOwner(win);
 
   // Greeting for visitors: rarmas.cl/card/?met=BCG → "Great meeting you at BCG"
   const params = new URLSearchParams(win.location.search);
@@ -56,13 +113,14 @@ export function initCard(doc: Document, win: Window): void {
     win.history.replaceState(null, '', win.location.pathname + (q ? `?${q}` : '') + win.location.hash);
   }
 
-  if (owner) {
-    void import('./card-owner').then((m) => m.initOwner(doc, win, root));
-  }
+  ownerTools(doc, win, root, flagged);
 
   // Offline: cache the card so it opens instantly even with bad signal at events
-  if ('serviceWorker' in win.navigator && win.location.protocol === 'https:') {
-    const scope = win.location.pathname.startsWith('/es/') ? '/es/card/' : '/card/';
-    win.navigator.serviceWorker.register(`${scope}sw.js`, { scope }).catch(() => {});
+  if ('serviceWorker' in win.navigator) {
+    keepForOffline(win);
+    if (win.location.protocol === 'https:') {
+      const scope = win.location.pathname.startsWith('/es/') ? '/es/card/' : '/card/';
+      win.navigator.serviceWorker.register(`${scope}sw.js`, { scope }).catch(() => {});
+    }
   }
 }
