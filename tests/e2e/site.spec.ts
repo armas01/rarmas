@@ -420,7 +420,8 @@ for (const width of [768, 1280])
       };
     }, FOCUSABLE);
     expect(all.join()).toContain('robotics:BUTTON:Close gripper');
-    expect(all.join()).toContain(':BUTTON:Hike');
+    // The three lines take their names from the words beside them.
+    expect(all.filter((name) => name.startsWith('projects:BUTTON:'))).toHaveLength(3);
     expect(all.join()).toContain('photos:A:More on Instagram');
     expect(reached).toEqual(all);
   });
