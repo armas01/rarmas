@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import cfg from '../../src/data/privado.json';
 import { cleanEvent } from '../../src/scripts/card';
 import { buildVCard } from '../../src/pages/rodo-armas.vcf';
 
@@ -34,29 +36,88 @@ describe('share links', () => {
 });
 
 describe('audience', () => {
-  it('?me turns on owner mode, strips the flag from the URL and persists', async () => {
+  it('URL flags unlock nothing: they are stripped and the old admin key is deleted', async () => {
+    const { resolveOwner } = await import('../../src/scripts/card');
+    for (const flag of ['?me', '?admin=s3cret', '?admin']) {
+      localStorage.clear();
+      localStorage.setItem('card:adminKey', 'old');
+      localStorage.setItem('card:owner', '1'); // what the old ?me link left behind
+      history.replaceState(null, '', `/card/${flag}&met=BCG&src=qr`);
+      expect(resolveOwner(window)).toBe(false);
+      expect(location.search).toBe('?met=BCG&src=qr');
+      expect(localStorage.length).toBe(0);
+    }
+  });
+  it('the flag written at sign-in opens the tools', async () => {
     const { resolveOwner } = await import('../../src/scripts/card');
     localStorage.clear();
-    history.replaceState(null, '', '/card/?met=BCG');
-    expect(resolveOwner(window)).toBe(false);
-    history.replaceState(null, '', '/card/?me&met=BCG');
-    expect(resolveOwner(window)).toBe(true);
-    expect(location.search).toBe('?met=BCG');
     history.replaceState(null, '', '/card/');
+    localStorage.setItem('card:owner:2', '1');
     expect(resolveOwner(window)).toBe(true);
     localStorage.clear();
   });
 });
 
+describe('owner tools that fail to load', () => {
+  it('are hidden, and asked for again at the next chance', async () => {
+    vi.resetModules();
+    let tries = 0;
+    const initOwner = vi.fn(() => () => {});
+    vi.doMock('../../src/scripts/card-owner', () => {
+      if (!tries++) throw new Error('no signal');
+      return { initOwner };
+    });
+    localStorage.clear();
+    localStorage.setItem('card:owner:2', '1');
+    history.replaceState(null, '', '/card/');
+    document.body.innerHTML = '<main data-card><button data-owner hidden></button></main>';
+    const { initCard } = await import('../../src/scripts/card');
+    const { announce } = await import('../../src/scripts/owner/session');
+    const button = document.querySelector('button')!;
+    initCard(document, window as unknown as Window & typeof globalThis);
+    await vi.waitFor(() => expect(button.hidden).toBe(true));
+    expect(initOwner).not.toHaveBeenCalled();
+    announce('owner');
+    await vi.waitFor(() => expect(initOwner).toHaveBeenCalledOnce());
+    expect(button.hidden).toBe(false);
+    vi.doUnmock('../../src/scripts/card-owner');
+    localStorage.clear();
+  });
+});
+
+describe('stats', () => {
+  it('come from the signed-in client, and an error is thrown', async () => {
+    const { fetchStats } = await import('../../src/scripts/card-owner');
+    const stats = { totals: {}, bySource: {}, byEvent: [], byDay: [] };
+    const rpc = vi.fn(async () => ({ data: stats, error: null }));
+    await expect(fetchStats({ rpc } as unknown as SupabaseClient, 7)).resolves.toEqual(stats);
+    expect(rpc).toHaveBeenCalledWith('card_stats', { days: 7 });
+    rpc.mockResolvedValueOnce({ data: null as never, error: { message: 'no' } as never });
+    await expect(fetchStats({ rpc } as unknown as SupabaseClient, 7)).rejects.toThrow();
+  });
+});
+
 describe('admin and tracking', () => {
-  it('?admin=key stores the key and owner flag, then strips them', async () => {
-    const { resolveOwner } = await import('../../src/scripts/card');
-    localStorage.clear();
-    history.replaceState(null, '', '/card/?admin=s3cret&met=BCG');
-    expect(resolveOwner(window)).toBe(true);
-    expect(localStorage.getItem('card:adminKey')).toBe('s3cret');
-    expect(location.search).toBe('?met=BCG');
-    localStorage.clear();
+  it('counts into the login project, sending only the columns visitors may insert', async () => {
+    const { track } = await import('../../src/scripts/track');
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response());
+    const win = {
+      location: { hostname: 'rarmas.cl' },
+      navigator: { language: 'es-CL' },
+      localStorage: { getItem: () => null },
+      fetch,
+    } as unknown as Window;
+    track('view', { page: 'card', event: 'BCG', source: 'qr' }, win);
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${cfg.url}/rest/v1/card_events`);
+    expect((init.headers as Record<string, string>).apikey).toBe(cfg.key);
+    expect(JSON.parse(init.body as string)).toEqual({
+      kind: 'view',
+      page: 'card',
+      event: 'BCG',
+      source: 'qr',
+      lang: 'es-CL',
+    });
   });
   it('QR links carry src=qr', async () => {
     const { cardLink } = await import('../../src/scripts/card');

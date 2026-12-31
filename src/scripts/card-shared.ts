@@ -1,7 +1,9 @@
 export const CARD_URL = 'https://rarmas.cl/card/';
 export const EVENT_KEY = 'card:lastEvent';
-export const OWNER_KEY = 'card:owner';
-export const ADMIN_KEY = 'card:adminKey';
+/** Written only when the database confirms the owner. */
+export const OWNER_KEY = 'card:owner:2';
+/** Left by the old ?me and ?admin=<key> links, which unlocked the tools without signing in. */
+export const OLD_KEYS = ['card:owner', 'card:adminKey'];
 
 /** Keep only letters, digits and a little punctuation; cap the length. Rendered via textContent. */
 export function cleanEvent(raw: string | null | undefined): string {

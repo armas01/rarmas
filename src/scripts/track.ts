@@ -1,21 +1,16 @@
 // Named import: only this key of site.json is shipped to the browser.
 import { analytics } from '../data/site.json';
+import { OWNER_KEY, read } from './card-shared';
 
 export type TrackKind = 'view' | 'save' | 'share' | 'copy' | 'whatsapp';
 export interface TrackData {
-  page?: 'card' | 'pro' | 'life';
+  page?: 'card' | 'pro';
   event?: string | null;
   source?: 'qr' | 'link' | 'direct';
 }
 
-const OWNER_KEY = 'card:owner';
-
 export function isOwnerDevice(win: Window = window): boolean {
-  try {
-    return win.localStorage.getItem(OWNER_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return read(win, OWNER_KEY) === '1';
 }
 
 /** Only the real site counts (not localhost, previews or CI), and never when the visitor opts out. */
