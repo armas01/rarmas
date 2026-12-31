@@ -671,6 +671,8 @@ const { x: sx, y: sy } = SHOULDER;
     .questions p {
       min-height: 3lh;
       animation: answer var(--dur-1) var(--ease-out);
+      /* Runs to its end even off screen (see idle.ts), where it would stop half faded. */
+      animation-play-state: running !important;
     }
   }
   @media (min-width: 1200px) {
