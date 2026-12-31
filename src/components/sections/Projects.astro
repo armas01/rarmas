@@ -32,7 +32,15 @@ const picks = ['ski', 'tennis', 'hike'] as const;
               <LineMark line={pick} />
               {projects.lines[pick].label}
             </h3>
-            <p id={`line-${pick}-body`}>{projects.lines[pick].body}</p>
+            <p id={`line-${pick}-body`}>
+              {projects.lines[pick].body}
+              <span class="names">
+                {projects.items
+                  .filter((p) => p.line === pick)
+                  .map((p) => p.name)
+                  .join(' · ')}
+              </span>
+            </p>
             {/* The whole line is the button; it is only there once the script is. */}
             <button
               type="button"
@@ -238,6 +246,12 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     font-size: 1rem;
     line-height: 1.5;
     text-wrap: balance;
+  }
+  .names {
+    display: block;
+    color: var(--text);
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
   .line button {
     position: absolute;
