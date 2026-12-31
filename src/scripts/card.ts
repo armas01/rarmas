@@ -3,6 +3,7 @@
 import { track } from './track';
 import { onVerdict } from './owner/session';
 import { OLD_KEYS, OWNER_KEY, cleanEvent, read, write } from './card-shared';
+import { initFlip, setFlipped } from '../components/card/flip';
 
 export { cleanEvent, cardLink, shareMessage } from './card-shared';
 
@@ -50,6 +51,7 @@ function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagge
   };
   const close = () => {
     show(false);
+    setFlipped(doc, false);
     void tools?.then((reset) => reset?.());
   };
   const asVisitor = (on: boolean) => {
@@ -73,6 +75,28 @@ function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagge
   onVerdict((v) => {
     if (v === 'owner') open();
     else if (v === 'denied') close();
+  });
+}
+
+/** How long Save contact shows its checkmark. */
+const SAVED_MS = 4000;
+
+/**
+ * Answers a press of Save contact. The download is the link's own doing, and whether the phone kept
+ * the contact cannot be known.
+ */
+function answerSave(doc: Document, win: Window, button: HTMLElement): void {
+  const status = doc.querySelector<HTMLElement>('[data-save-status]');
+  let timer = 0;
+  button.addEventListener('click', () => {
+    win.clearTimeout(timer);
+    button.setAttribute('data-saved', '');
+    if (status) status.textContent = button.querySelector('.done')?.textContent?.trim() ?? '';
+    doc.querySelector('[data-say-hi]')?.setAttribute('data-show', '');
+    timer = win.setTimeout(() => {
+      button.removeAttribute('data-saved');
+      if (status) status.textContent = '';
+    }, SAVED_MS);
   });
 }
 
@@ -105,13 +129,23 @@ export function initCard(doc: Document, win: Window & typeof globalThis): void {
     greet.textContent = (root?.dataset.greetingTemplate ?? '{event}').replace('{event}', met);
     greet.hidden = false;
   }
+  // The same place joins the three stars on the card.
+  const sky = doc.querySelector<HTMLElement>('[data-sky]');
+  const name = sky?.querySelector<HTMLElement>('[data-met-name]');
+  if (sky && name && met) {
+    name.textContent = met;
+    sky.setAttribute('data-met', '');
+  }
+  initFlip(doc, win);
 
   // Anonymous stats: a view, and whether they saved the contact
   const source = params.get('src') === 'qr' ? 'qr' : met ? 'link' : 'direct';
   track('view', { page: 'card', event: met, source }, win);
-  doc
-    .querySelector('a[href$=".vcf"]')
-    ?.addEventListener('click', () => track('save', { page: 'card', event: met, source }, win));
+  const save = doc.querySelector<HTMLElement>('a[href$=".vcf"]');
+  if (save) {
+    save.addEventListener('click', () => track('save', { page: 'card', event: met, source }, win));
+    answerSave(doc, win, save);
+  }
   if (params.has('src')) {
     params.delete('src');
     const q = params.toString();

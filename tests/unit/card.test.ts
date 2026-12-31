@@ -85,6 +85,32 @@ describe('owner tools that fail to load', () => {
   });
 });
 
+describe('Save contact', () => {
+  it('counts one save per press, and says so', async () => {
+    vi.resetModules();
+    const win = window as unknown as Window & typeof globalThis & { happyDOM: { setURL(url: string): void } };
+    const back = win.location.href;
+    localStorage.clear();
+    win.happyDOM.setURL('https://rarmas.cl/card/?met=BCG');
+    const fetch = vi.spyOn(win, 'fetch').mockImplementation(async () => new Response());
+    document.body.innerHTML =
+      '<main data-card><a href="/x.vcf"><span class="done">Contact ready</span></a>' +
+      '<a data-say-hi></a><p data-save-status></p></main>';
+    const { initCard } = await import('../../src/scripts/card');
+    initCard(document, win);
+    const save = document.querySelector<HTMLAnchorElement>('a[href$=".vcf"]')!;
+    save.addEventListener('click', (e) => e.preventDefault()); // happy-dom would navigate
+    save.click();
+    const saves = fetch.mock.calls.filter(([, init]) => String(init?.body).includes('"kind":"save"'));
+    expect(saves).toHaveLength(1);
+    expect(save.hasAttribute('data-saved')).toBe(true);
+    expect(document.querySelector('[data-say-hi]')!.hasAttribute('data-show')).toBe(true);
+    expect(document.querySelector('[data-save-status]')!.textContent).toBe('Contact ready');
+    fetch.mockRestore();
+    win.happyDOM.setURL(back);
+  });
+});
+
 describe('stats', () => {
   it('come from the signed-in client, and an error is thrown', async () => {
     const { fetchStats } = await import('../../src/scripts/card-owner');

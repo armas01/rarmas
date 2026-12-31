@@ -1,21 +1,13 @@
 ---
-import QRCode from 'qrcode';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/layout/Navbar.astro';
+import Card from '../components/card/Card.astro';
+import Landscape from '../components/card/Landscape.astro';
 import { getContent } from '../content/schema';
 import site from '../data/site.json';
 const content = getContent(Astro.currentLocale);
 
 const { card, cardMeta } = content;
-const cardUrl = 'https://rarmas.cl/card/';
-// QR is rendered at build time: no QR library ships to the browser.
-// The QR carries src=qr so stats can tell scans from shared links.
-const qrSvg = await QRCode.toString(`${cardUrl}?src=qr`, {
-  type: 'svg',
-  margin: 0,
-  errorCorrectionLevel: 'M',
-  color: { dark: '#0a0a0b', light: '#ffffff' },
-});
 const email = site.identity.email;
 const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
 ---
@@ -35,6 +27,7 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
       }
     })();
   </script>}
+  <Landscape />
   <Navbar view="card" />
   {/* public/card/sw.js recognises this page by `data-card`: it saves no other answer as the card. */}
   <main
@@ -47,43 +40,26 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     data-copy-failed={card.copyFailed}
     data-greeting-template={card.greeting}
   >
-    <div class="bg" aria-hidden="true">
-      <span class="orb orb-a"></span>
-      <span class="orb orb-b"></span>
-    </div>
-
     <p class="greeting" data-greeting hidden></p>
 
-    <div class="stage" data-motion="reveal-up" data-motion-trigger="load">
-      <div class="tilt" data-motion="tilt">
-        <div class="flip" data-flip>
-          <section class="face front" aria-label={content.ui.cardAria}>
-            <div class="front-top">
-              <img src="/logo.png" alt="" width="36" height="36" class="logo" />
-              <span class="loc">{card.location}</span>
-            </div>
-            <div class="front-body">
-              <h1 class="name">{card.name}</h1>
-              <p class="role">{card.role}</p>
-              <p class="org">{card.org}</p>
-            </div>
-            <p class="tagline">{card.tagline}</p>
-          </section>
-          <section class="face back" aria-label={content.ui.qrAria} aria-hidden="true">
-            <div class="qr" set:html={qrSvg} role="img" aria-label={`QR code linking to ${cardUrl}`} />
-            <p class="qr-hint">{card.qrHint}</p>
-            <p class="qr-url">rarmas.cl/card</p>
-          </section>
-        </div>
-      </div>
-    </div>
+    <Card />
 
     <div class="actions" data-motion="reveal-up" data-motion-trigger="load" data-motion-delay="0.15">
       <a class="act primary" href="/rodo-armas.vcf" download="Rodo Armas.vcf">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
-        </svg>
-        {card.save}
+        <span class="save-label">
+          <span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+            </svg>
+            {card.save}
+          </span>
+          <span class="done">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12.5l5 5L20 7" pathLength="1" />
+            </svg>
+            {card.saved}
+          </span>
+        </span>
       </a>
       <button class="act share-open" type="button" data-share-open data-owner hidden aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -98,6 +74,7 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
         data-flip-toggle
         data-owner
         hidden
+        data-label={card.flip}
         data-label-back={card.flipBack}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -135,6 +112,14 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
         </a>
       </li>
     </ul>
+
+    {/* Room kept under the links, so that nothing moves when it shows. */}
+    <p class="after">
+      <a class="hit hi" data-say-hi href={site.links.linkedin} target="_blank" rel="noreferrer">
+        {card.sayHi} <span aria-hidden="true">→</span>
+      </a>
+    </p>
+    <p class="visually-hidden" role="status" data-save-status></p>
 
     <dialog class="sheet" data-share-sheet aria-labelledby="share-title">
       <form method="dialog" class="sheet-inner" data-share-form>
@@ -255,177 +240,61 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
 
 <style>
   .card-page {
+    /* The panels let the landscape through, and grey text is lighter because what is behind it changes. */
+    --muted: rgb(245 245 247 / 0.78);
+    --surface: rgb(18 18 26 / 0.72);
+    --surface-2: rgb(40 40 54 / 0.82);
+    --line: rgb(255 255 255 / 0.14);
+    --edge: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --accent-gradient: linear-gradient(135deg, var(--accent-a), var(--accent-b));
     position: relative;
     min-height: 100svh;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-5);
-    padding: calc(var(--nav-h) + 16px) 16px 40px;
+    gap: var(--space-4);
+    padding: calc(var(--nav-h) + 8px) 16px 24px;
     overflow: clip;
   }
-  .bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+  /* Accents take the colour of the hour. */
+  :global(html[data-hour='cyan']) .card-page {
+    --accent-a: hsl(190 85% 58%);
+    --accent-b: hsl(212 90% 68%);
   }
-  .orb {
-    position: absolute;
-    border-radius: 50%;
-    opacity: 0.5;
+  :global(html[data-hour='ember']) .card-page {
+    --accent-a: hsl(18 96% 62%);
+    --accent-b: hsl(38 96% 64%);
   }
-  .orb-a {
-    width: min(110vw, 900px);
-    aspect-ratio: 1;
-    top: -30%;
-    right: -35%;
-    background: radial-gradient(
-      closest-side,
-      var(--accent-a),
-      color-mix(in srgb, var(--accent-a) 30%, transparent) 45%,
-      transparent
-    );
+  :global(html[data-hour='dawn']) .card-page {
+    --accent-a: hsl(38 98% 72%);
+    --accent-b: hsl(12 96% 72%);
   }
-  .orb-b {
-    width: min(100vw, 820px);
-    aspect-ratio: 1;
-    bottom: -35%;
-    left: -35%;
-    background: radial-gradient(
-      closest-side,
-      var(--accent-b),
-      color-mix(in srgb, var(--accent-b) 30%, transparent) 45%,
-      transparent
-    );
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .card-page {
+      --muted: rgb(245 245 247 / 0.92);
+      --surface: #14141c;
+      --surface-2: #22222d;
+      --line: rgb(255 255 255 / 0.32);
+    }
   }
   .greeting {
     position: relative;
-    padding: 8px 16px;
-    border-radius: var(--radius-pill);
+    max-width: min(100%, 440px);
+    padding: 6px 16px;
+    border-radius: 20px;
     background: var(--surface);
     border: 1px solid var(--line);
+    box-shadow: var(--edge);
     font-size: 0.9375rem;
     font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .greeting::before {
     content: '👋 ';
-  }
-
-  /* --- the card --- */
-  .stage {
-    position: relative;
-    width: min(100%, 440px);
-    perspective: 1200px;
-  }
-  .tilt {
-    transform-style: preserve-3d;
-  }
-  .flip {
-    position: relative;
-    aspect-ratio: 1.6;
-    transform-style: preserve-3d;
-    transition: transform 0.9s var(--ease-out);
-  }
-  .flip[data-flipped] {
-    transform: rotateY(180deg);
-  }
-  .face {
-    position: absolute;
-    inset: 0;
-    border-radius: 24px;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    overflow: hidden;
-  }
-  .front {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: clamp(18px, 6%, 28px);
-    background:
-      radial-gradient(120% 140% at 100% 0%, rgb(61 123 255 / 0.35), transparent 55%),
-      radial-gradient(120% 140% at 0% 100%, rgb(139 92 246 / 0.3), transparent 55%), var(--surface);
-    border: 1px solid rgb(255 255 255 / 0.12);
-    box-shadow:
-      0 30px 80px -30px rgb(0 0 0 / 0.8),
-      inset 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-  .front-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .logo {
-    box-sizing: border-box;
-    padding: 5px;
-    border-radius: 10px;
-    background: #fff;
-  }
-  .loc {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .name {
-    font-size: clamp(1.75rem, 8vw, 2.5rem);
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: var(--tracking-display);
-  }
-  .role {
-    margin-top: 8px;
-    font-weight: 600;
-    font-size: clamp(0.875rem, 3.6vw, 1rem);
-  }
-  .org {
-    color: var(--muted);
-    font-size: clamp(0.8125rem, 3.2vw, 0.9375rem);
-  }
-  .tagline {
-    font-size: clamp(0.75rem, 3vw, 0.875rem);
-    font-weight: 600;
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .back {
-    transform: rotateY(180deg);
-    display: grid;
-    grid-template-columns: 46% minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    align-items: center;
-    column-gap: clamp(14px, 5%, 24px);
-    padding: clamp(16px, 6%, 26px);
-    background: #fff;
-    color: #0a0a0b;
-  }
-  .qr {
-    grid-row: span 2;
-    align-self: center;
-    width: 100%;
-    aspect-ratio: 1;
-  }
-  .qr :global(svg) {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  .qr-hint {
-    align-self: end;
-    font-weight: 700;
-    font-size: clamp(0.9375rem, 4vw, 1.125rem);
-    line-height: 1.2;
-  }
-  .qr-url {
-    align-self: start;
-    margin-top: 6px;
-    overflow-wrap: anywhere;
-    font-size: 0.8125rem;
-    color: rgb(10 10 11 / 0.6);
   }
 
   /* --- actions --- */
@@ -446,6 +315,7 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     border-radius: 16px;
     border: 1px solid var(--line);
     background: var(--surface);
+    box-shadow: var(--edge);
     color: var(--text);
     font: inherit;
     font-weight: 600;
@@ -455,8 +325,10 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
       transform 0.25s var(--ease-out),
       background-color 0.25s var(--ease-out);
   }
-  .act:active {
+  .act:active,
+  .links a:active {
     transform: scale(0.97);
+    transition-duration: 0.1s;
   }
   .act:hover {
     background: var(--surface-2);
@@ -466,6 +338,61 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     background: var(--text);
     color: var(--bg);
     border-color: transparent;
+  }
+  /* "Save contact" and its answer share one place, so the button never changes size. */
+  .save-label {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+  .save-label > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-area: 1 / 1;
+    transition: opacity 0.25s var(--ease-out);
+  }
+  .done {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .act[data-saved] .save-label > :first-child {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .act[data-saved] .done {
+    visibility: visible;
+    opacity: 1;
+  }
+  .done path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .act[data-saved] .done path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.5s var(--ease-out) 0.1s;
+  }
+  .after {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin-block: -8px;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .hi {
+    visibility: hidden;
+    opacity: 0;
+    padding: 4px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: rgb(12 12 20 / 0.82);
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  .hi[data-show] {
+    visibility: visible;
+    opacity: 1;
   }
   .act svg,
   .links svg {
@@ -491,15 +418,18 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 14px 8px;
+    gap: 4px;
+    padding: 9px 8px;
     border-radius: 16px;
     border: 1px solid var(--line);
-    background: rgb(20 20 22 / 0.6);
+    background: var(--surface);
+    box-shadow: var(--edge);
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--text);
-    transition: background-color 0.25s var(--ease-out);
+    transition:
+      transform 0.25s var(--ease-out),
+      background-color 0.25s var(--ease-out);
   }
   .links a:hover {
     background: var(--surface-2);
@@ -511,6 +441,9 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     align-items: center;
     justify-content: center;
     gap: var(--space-3) var(--space-5);
+    padding: 6px 16px;
+    border-radius: 24px;
+    background: rgb(10 10 17 / 0.72);
   }
   .more {
     display: flex;
@@ -544,7 +477,7 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 24px;
-    background: var(--surface);
+    background: #16161d;
     color: var(--text);
     box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.8);
   }
@@ -674,6 +607,9 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     gap: 4px 10px;
     font-size: 0.8125rem;
     color: var(--muted);
+    padding: 4px 14px;
+    border-radius: 24px;
+    background: rgb(10 10 17 / 0.72);
   }
   .owner-chip button {
     border: 0;
@@ -834,11 +770,13 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     font-weight: 600;
   }
   @media (min-width: 900px) {
-    .stage,
     .actions,
     .admin,
     .links {
       width: 480px;
+    }
+    .greeting {
+      max-width: 560px;
     }
   }
 </style>
