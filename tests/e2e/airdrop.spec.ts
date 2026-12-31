@@ -51,3 +51,24 @@ for (const [phone, device, width, offered] of [
     }
     await context.close();
   });
+
+test('a tap on Share before its code arrives opens it as soon as it does', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route(/card-owner.*\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await asOwner(page);
+  await page.goto('/card/');
+  const share = page.locator('[data-share-open]');
+  await share.click();
+  await expect(share).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('[data-share-sheet]')).toBeHidden();
+  arrive();
+  await expect(page.locator('[data-share-sheet]')).toBeVisible();
+  await expect(share).not.toHaveAttribute('aria-busy');
+  // Closed, it stays closed.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-share-sheet]')).toBeHidden();
+});

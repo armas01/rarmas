@@ -30,6 +30,10 @@ function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagge
   let shown = false;
   let visitor = false; // "See it as a visitor", for this page view only
   let tools: Promise<(() => void) | undefined> | undefined;
+  // Share shows before its code arrives: a tap in between is kept, not lost.
+  const share = doc.querySelector<HTMLElement>('[data-share-open]');
+  let ready = false;
+  share?.addEventListener('click', () => !ready && share.setAttribute('aria-busy', 'true'));
 
   const show = (on: boolean) => {
     shown = on;
@@ -42,8 +46,16 @@ function ownerTools(doc: Document, win: Window, root: HTMLElement | null, flagge
     // The owner bar links to the stats, which were hidden when the browser looked for them.
     if (win.location.hash === '#stats') doc.getElementById('stats')?.scrollIntoView();
     tools ??= import('./card-owner').then(
-      (m) => m.initOwner(doc, win, root),
+      (m) => {
+        const reset = m.initOwner(doc, win, root);
+        ready = true;
+        const tapped = share?.hasAttribute('aria-busy');
+        share?.removeAttribute('aria-busy');
+        if (tapped && shown) share?.click();
+        return reset;
+      },
       () => {
+        share?.removeAttribute('aria-busy');
         // Better no tools than dead buttons. The next chance to open them tries again.
         tools = undefined;
         show(false);
