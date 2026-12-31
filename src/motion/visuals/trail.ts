@@ -2,12 +2,14 @@ import type { MotionModule } from '../types';
 
 export type Segment = 'ski' | 'tennis' | 'hike';
 
-/** One continuous line across the panel (viewBox 400 x 300): each path starts where the last ends. */
+/** One continuous line across the panorama (viewBox 1200 x 360): each path starts where the last ends. */
 export const LINE: Record<Segment, string> = {
-  ski: 'M 20 62 C 62 70 72 92 48 106 S 18 134 58 144 S 112 150 92 168 S 80 196 136 198',
-  tennis: 'M 136 198 Q 148 188 162 206 C 178 96 228 96 246 204 Q 258 172 274 208',
-  hike: 'M 274 208 C 300 214 345 206 370 194 C 384 186 340 176 320 166 C 306 158 345 150 370 140 C 382 132 345 122 334 112 C 326 102 352 96 361 88 C 366 80 354 72 350 62',
+  ski: 'M 44 82 C 110 90 150 112 110 134 S 70 174 146 184 S 250 190 218 222 S 160 268 258 270 S 330 282 366 296',
+  tennis: 'M 366 296 Q 420 254 478 286 C 520 74 660 74 706 282 Q 730 222 752 278 Q 764 260 776 296',
+  hike: 'M 776 296 C 850 314 990 290 1060 268 C 1090 256 990 244 960 228 C 936 214 1030 200 1084 184 C 1110 172 1030 158 1008 146 C 992 136 1044 124 1056 112 C 1066 100 1046 86 1040 66',
 };
+/** Where the ball's flight starts and ends, left to right. */
+const COURT = { from: 366, to: 776 };
 
 const SECONDS: Record<Segment, number> = { ski: 3.2, tennis: 2.4, hike: 4.5 };
 const STEPS = 14;
@@ -36,13 +38,13 @@ function pose(segment: Segment, t: number, lengthAtX: (x: number) => number): Po
   }
   if (segment === 'tennis') {
     // Constant speed across the court gives the arcs their natural hang and drop.
-    const x = 136 + t * (274 - 136);
+    const x = COURT.from + t * (COURT.to - COURT.from);
     return {
       at: lengthAtX(x),
       transform: (path, total) => {
         const p = path.getPointAtLength(lengthAtX(x) * total);
         // Squash on impact only: the ball that has come to rest is round.
-        const squash = t < 1 ? Math.max(0, (p.y - 196) / 10) : 0;
+        const squash = t < 1 ? Math.min(1, Math.max(0, (p.y - 268) / 16)) : 0;
         return `translate(${p.x} ${p.y}) scale(${1 + squash * 0.35} ${1 - squash * 0.3})`;
       },
     };
@@ -66,6 +68,9 @@ const trail: MotionModule = (el) => {
   const group = el.querySelector<HTMLElement>('[role="group"]');
   const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('button[data-pick]'));
   if (!group || !buttons.length) return;
+  // Project cards of a line, in the same section, answer the choice.
+  const section = el.closest<HTMLElement>('section');
+  const panel = el.querySelector<HTMLElement>('[data-panorama]') ?? el;
   const piece = (segment: Segment) => {
     const root = el.querySelector(`[data-seg="${segment}"]`)!;
     const draw = Array.from(root.querySelectorAll<SVGPathElement>('.draw'));
@@ -90,6 +95,7 @@ const trail: MotionModule = (el) => {
   };
 
   let current: Segment = 'ski';
+  let chosen: Segment | null = null;
   let time = 0;
   let running = false;
   let frame = 0;
@@ -105,7 +111,7 @@ const trail: MotionModule = (el) => {
     traveller.setAttribute('transform', now.transform(draw[0], draw[0].getTotalLength()));
     if (current === 'tennis') {
       const swing = t < 0.25 ? Math.sin((t / 0.25) * Math.PI) * 38 : 0;
-      racket?.setAttribute('transform', `rotate(${swing} 178 142)`);
+      racket?.setAttribute('transform', `rotate(${swing} 470 214)`);
     }
     if (t >= 1) running = false;
   };
@@ -123,26 +129,43 @@ const trail: MotionModule = (el) => {
     frame = requestAnimationFrame(loop);
   };
 
-  const select = (segment: Segment) => {
-    el.dataset.active = segment;
+  const choose = (segment: Segment | null) => {
+    chosen = segment;
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.pick === segment));
+    for (const host of [el, section]) {
+      if (!host) continue;
+      if (segment) host.dataset.chosen = segment;
+      else delete host.dataset.chosen;
+    }
   };
   const play = (segment: Segment) => {
     // The line left behind is shown whole; its traveller stays where it got to.
     for (const path of pieces[current].draw) path.style.strokeDashoffset = '0';
     racket?.removeAttribute('transform');
     current = segment;
+    // Which third of the panorama a narrow screen shows.
+    el.dataset.view = segment;
     time = 0;
     running = true;
     seen = true;
-    select(segment);
     render();
     sync();
+  };
+  const clear = () => {
+    running = false;
+    cancelAnimationFrame(frame);
+    for (const path of pieces[current].draw) path.style.strokeDashoffset = '0';
+    racket?.removeAttribute('transform');
+    choose(null);
   };
 
   const onClick = (e: Event) => {
     const pick = (e.target as Element).closest<HTMLButtonElement>('button[data-pick]');
-    if (pick) play(pick.dataset.pick as Segment);
+    if (!pick) return;
+    const segment = pick.dataset.pick as Segment;
+    if (segment === chosen) return clear();
+    choose(segment);
+    play(segment);
   };
   const io = new IntersectionObserver(
     (entries) => {
@@ -153,17 +176,20 @@ const trail: MotionModule = (el) => {
     },
     { threshold: [0, 0.5] },
   );
-  io.observe(el);
+  io.observe(panel);
   document.addEventListener('visibilitychange', sync);
   group.addEventListener('click', onClick);
-  group.hidden = false;
+  for (const b of buttons) b.hidden = false;
+  el.setAttribute('data-ready', '');
 
   return () => {
     cancelAnimationFrame(frame);
     io.disconnect();
     document.removeEventListener('visibilitychange', sync);
     group.removeEventListener('click', onClick);
-    group.hidden = true;
+    choose(null);
+    for (const b of buttons) b.hidden = true;
+    el.removeAttribute('data-ready');
   };
 };
 

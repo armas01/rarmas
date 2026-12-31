@@ -1,19 +1,52 @@
 ---
 import Section from '../layout/Section.astro';
 import PhotoSlot from '../ui/PhotoSlot.astro';
+import Panorama from '../project-art/Panorama.astro';
+import Art from '../project-art/Art.astro';
+import LineMark from '../project-art/LineMark.astro';
 import { getContent } from '../../content/schema';
 const content = getContent(Astro.currentLocale);
 
 const { projects } = content;
+const picks = ['ski', 'tennis', 'hike'] as const;
 ---
 
 <Section id="projects" scene="green" aliases={['adventure']} labelledby="projects-title">
-  <div class="shell">
-    <p class="eyebrow">{projects.eyebrow}</p>
-    <h2 id="projects-title" class="h2 projects-title" data-motion="reveal-words">
-      {projects.title}
-    </h2>
-    <p class="lede">{projects.body}</p>
+  <div class="shell wide">
+    <header class="head">
+      <p class="eyebrow">{projects.eyebrow}</p>
+      <h2 id="projects-title" class="projects-title" data-motion="reveal-words">
+        {projects.title}
+      </h2>
+      <p class="lede">{projects.body}</p>
+    </header>
+
+    <div class="trail" data-motion="trail">
+      <div class="panorama" data-panorama>
+        <Panorama />
+      </div>
+      <div class="lines" role="group" aria-label={projects.hint}>
+        {picks.map((pick) => (
+          <div class="line">
+            <h3 id={`line-${pick}`}>
+              <LineMark line={pick} />
+              {projects.lines[pick].label}
+            </h3>
+            <p id={`line-${pick}-body`}>{projects.lines[pick].body}</p>
+            {/* The whole line is the button; it is only there once the script is. */}
+            <button
+              type="button"
+              data-pick={pick}
+              aria-pressed="false"
+              aria-labelledby={`line-${pick}`}
+              aria-describedby={`line-${pick}-body`}
+              hidden
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+
     <ul class="grid" data-motion="reveal-up" data-motion-stagger="0.07">
       {projects.items.map((p) => {
         const external = p.href?.startsWith('https:');
@@ -21,11 +54,23 @@ const { projects } = content;
           <li
             class:list={['project', { linked: p.href }]}
             data-project={p.id}
+            data-line={p.line}
             data-motion={p.href ? 'tilt' : undefined}
           >
-            <PhotoSlot src={p.photo?.src ?? null} alt={p.photo?.alt ?? p.name} ratio="16 / 9" />
+            {p.photo ? (
+              <PhotoSlot src={p.photo.src} alt={p.photo.alt} ratio="16 / 9" />
+            ) : (
+              <figure class="slot">
+                <Art id={p.id} />
+              </figure>
+            )}
             <div class="info">
-              <p class="status">{p.status}</p>
+              <p class="status">
+                <span class="mark" role="img" aria-label={projects.lines[p.line].label}>
+                  <LineMark line={p.line} />
+                </span>
+                {p.status}
+              </p>
               <h3>{p.name}</h3>
               <p class="summary">{p.summary}</p>
               {p.href ? (
@@ -54,9 +99,15 @@ const { projects } = content;
       })}
     </ul>
     <p role="status" lang="en" data-projects-note></p>
-    {/* The empty image frame for cards that the owner's script adds. */}
+    {/* The drawing for cards that the owner's script adds, which also names it. */}
     <template data-project-slot>
-      <PhotoSlot src={null} alt="" ratio="16 / 9" />
+      <figure class="slot">
+        <div class="placeholder" role="img" aria-label="">
+          <span>
+            <Art />
+          </span>
+        </div>
+      </figure>
     </template>
   </div>
 </Section>
@@ -80,39 +131,215 @@ const { projects } = content;
 </script>
 
 <style>
+  .wide {
+    --hue: 156;
+    max-width: 1440px;
+  }
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    column-gap: var(--space-7);
+  }
+  .head > :global(*) {
+    grid-column: 1;
+  }
   .projects-title {
     margin-top: var(--space-4);
     max-width: 18ch;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   .lede {
     margin-top: var(--space-4);
-    max-width: 48ch;
+    max-width: 40ch;
     color: var(--muted);
   }
+  @media (min-width: 900px) {
+    .head {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .head > .eyebrow {
+      grid-column: 1 / -1;
+    }
+    .head > .lede {
+      grid-column: 2;
+      max-width: 28ch;
+      text-wrap: balance;
+    }
+  }
+
+  .trail {
+    margin-top: var(--space-6);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .panorama {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-3);
+    background: hsl(165 40% 7% / 0.55);
+    box-shadow: var(--edge);
+  }
+  /* The other two places recede; their travellers less, so they stay readable. */
+  .trail[data-chosen] :global([data-seg] > *) {
+    opacity: 0.4;
+  }
+  .trail[data-chosen] :global([data-seg] > [data-traveller]) {
+    opacity: 0.7;
+  }
+  .trail[data-chosen='ski'] :global([data-seg='ski'] > *),
+  .trail[data-chosen='tennis'] :global([data-seg='tennis'] > *),
+  .trail[data-chosen='hike'] :global([data-seg='hike'] > *) {
+    opacity: 1;
+  }
+  .trail[data-chosen='ski'] :global([data-seg='ski'] > .twin) {
+    opacity: 0.45;
+  }
+  .lines {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .line {
+    position: relative;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-1);
+    background: var(--surface);
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out);
+  }
+  .line:has(button[aria-pressed='true']) {
+    border-color: var(--accent-a);
+    background: hsl(var(--hue) 55% 30% / 0.5);
+  }
+  .line:has(button:active) {
+    transform: scale(0.97);
+    transition-duration: 0.1s;
+  }
+  .line h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .line p {
+    margin-top: var(--space-1);
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+  .line button {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .line button[hidden] {
+    display: none;
+  }
+  .line button:focus-visible {
+    outline: 2px solid var(--accent-a);
+    outline-offset: 3px;
+  }
+  @media (max-width: 719px) {
+    .lines {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+    /* One place at a time, at a size that can be seen; the drawing slides to the chosen one. */
+    .trail[data-ready] :global(.panorama > svg) {
+      width: 300%;
+      max-width: none;
+      transition: transform 0.6s var(--ease-out);
+    }
+    .trail[data-view='tennis'] :global(.panorama > svg) {
+      transform: translateX(-33.333%);
+    }
+    .trail[data-view='hike'] :global(.panorama > svg) {
+      transform: translateX(-66.667%);
+    }
+  }
+
   /* The card rules are :global under .grid so that the owner's cards, built in the browser, share them. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
-    margin: var(--space-8) 0 0;
+    margin: var(--space-7) 0 0;
     padding: 0;
     list-style: none;
   }
   .grid :global(.project) {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
     min-width: 0;
-    padding: var(--space-4);
+    padding: var(--space-3);
     border-radius: var(--radius-3);
-    background: var(--surface);
     border: 1px solid var(--line);
-    transition: box-shadow var(--dur-1) var(--ease-out);
+    background: var(--surface);
+    box-shadow: var(--edge);
+    transition:
+      border-color var(--dur-1) var(--ease-out),
+      box-shadow var(--dur-1) var(--ease-out);
   }
   .grid :global(.linked:hover),
   .grid :global(.linked:focus-within) {
-    box-shadow: 0 24px 48px -24px rgb(10 10 11 / 0.28);
+    border-color: rgb(255 255 255 / 0.32);
+  }
+  .grid :global(.project > *) {
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  /* A chosen line: its projects stand forward, the others step back but stay readable. */
+  :global(#projects[data-chosen='ski']) .grid :global([data-line='ski']),
+  :global(#projects[data-chosen='tennis']) .grid :global([data-line='tennis']),
+  :global(#projects[data-chosen='hike']) .grid :global([data-line='hike']) {
+    border-color: var(--accent-a);
+    box-shadow:
+      var(--edge),
+      0 0 0 1px var(--accent-a),
+      0 0 48px -12px var(--accent-a);
+  }
+  :global(#projects[data-chosen='ski'])
+    .grid
+    :global([data-line]:not([data-line='ski']):not(:focus-within) > *),
+  :global(#projects[data-chosen='tennis'])
+    .grid
+    :global([data-line]:not([data-line='tennis']):not(:focus-within) > *),
+  :global(#projects[data-chosen='hike'])
+    .grid
+    :global([data-line]:not([data-line='hike']):not(:focus-within) > *) {
+    opacity: 0.72;
+  }
+  .grid :global(.slot) {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--radius-1);
+    background: radial-gradient(120% 100% at 20% 0%, hsl(170 45% 18% / 0.9), hsl(200 30% 8% / 0.92) 70%);
+  }
+  .grid :global(.slot img),
+  .grid :global(.placeholder),
+  .grid :global(.placeholder > span) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .grid :global(.info) {
     display: flex;
@@ -124,13 +351,6 @@ const { projects } = content;
     padding: 0 var(--space-2) var(--space-2);
     overflow-wrap: anywhere;
   }
-  /* An empty frame that reads as room for a photo. */
-  .grid :global(.placeholder) {
-    place-content: center;
-    outline: 1px dashed rgb(10 10 11 / 0.24);
-    outline-offset: -10px;
-    padding: var(--space-5);
-  }
   .grid :global(.status) {
     display: inline-flex;
     align-items: center;
@@ -141,7 +361,11 @@ const { projects } = content;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .grid :global(.status)::before {
+  .grid :global(.mark) {
+    display: inline-flex;
+  }
+  /* Cards from the database belong to no line. */
+  .grid :global([data-owner-card] .status)::before {
     content: '';
     width: 8px;
     height: 8px;
@@ -149,7 +373,7 @@ const { projects } = content;
     background: var(--accent-gradient);
   }
   .grid :global(h3) {
-    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+    font-size: 1.5rem;
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: -0.03em;
@@ -157,6 +381,9 @@ const { projects } = content;
   .grid :global(.summary) {
     max-width: 48ch;
     color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
   .grid :global(.go),
   .grid :global(.private),
@@ -177,13 +404,14 @@ const { projects } = content;
     padding: 0 var(--space-2) 0 var(--space-5);
     background: var(--text);
     color: var(--bg);
-    transition: box-shadow var(--dur-1) var(--ease-out);
+    transition: transform var(--dur-1) var(--ease-out);
   }
-  .grid :global(.go:hover) {
-    box-shadow: 0 12px 24px -10px rgb(10 10 11 / 0.55);
+  .grid :global(.go:active) {
+    transform: scale(0.97);
+    transition-duration: 0.1s;
   }
   .grid :global(.go:focus-visible) {
-    outline: var(--focus-ring);
+    outline: 2px solid var(--accent-a);
     outline-offset: 3px;
   }
   .grid :global(.arrow) {
@@ -204,7 +432,7 @@ const { projects } = content;
   .grid :global(.badge) {
     padding: 0 var(--space-4);
     min-height: 28px;
-    border: 1px dashed rgb(10 10 11 / 0.3);
+    border: 1px dashed rgb(245 245 247 / 0.4);
     color: var(--muted);
     font-size: 0.8125rem;
   }
@@ -218,32 +446,20 @@ const { projects } = content;
     margin-top: var(--space-5);
   }
 
-  /* The first project leads: full width, picture beside the words. */
-  .grid :global(.project:first-child) {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-6);
+  /* Two to a row. The first takes a whole one, as does a last card that would be left alone. */
+  @media (min-width: 720px) and (max-width: 1023px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .grid :global(.project:first-child),
+    .grid :global(.project:last-child:nth-child(even)) {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+    }
   }
-  .grid :global(.project:first-child .info) {
-    align-self: stretch;
-    justify-content: center;
-    gap: var(--space-4);
-    padding-block: var(--space-4);
-  }
-  .grid :global(.project:first-child h3) {
-    font-size: clamp(2rem, 4vw, 3.25rem);
-  }
-  .grid :global(.project:first-child .summary) {
-    font-size: 1.1875rem;
-  }
-  .grid :global(.project:first-child .go),
-  .grid :global(.project:first-child .private) {
-    margin-top: var(--space-2);
-  }
-
-  /* Desktop: three to a row. Six tracks let a short last row still fill the width. */
+  /* Desktop: the two long climbs lead, then three to a row. Six tracks let any last row fill the width. */
   @media (min-width: 1024px) {
     .grid {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -251,49 +467,26 @@ const { projects } = content;
     .grid :global(.project) {
       grid-column: span 2;
     }
-    /* Two left over share the row. */
-    .grid :global(.project:nth-child(3n + 2):nth-last-child(2)),
-    .grid :global(.project:nth-child(3n + 3):last-child) {
+    .grid :global(.project:nth-child(-n + 2)),
+    .grid :global(.project:nth-child(3n):nth-last-child(2)),
+    .grid :global(.project:nth-child(3n + 1):last-child) {
       grid-column: span 3;
     }
-    /* One left over takes it, laid out like the first. */
-    .grid :global(.project:nth-child(3n + 2):last-child) {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      align-items: center;
-      gap: var(--space-6);
+    .grid :global(.project:nth-child(-n + 2) .slot) {
+      aspect-ratio: 2 / 1;
     }
-  }
-  @media (max-width: 1023px) {
-    .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .grid :global(.project:nth-child(-n + 2) h3) {
+      font-size: 2rem;
     }
-    /* A card left alone on its row takes the whole of it, picture beside the words. */
-    .grid :global(.project:last-child:nth-child(even)) {
+    /* One left over takes the row, picture beside the words. */
+    .grid :global(.project:nth-child(3n):last-child) {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: center;
     }
-  }
-  @media (max-width: 767px) {
-    .grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .grid :global(.project:first-child),
-    .grid :global(.project:last-child:nth-child(even)) {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-4);
-    }
-    .grid :global(.project:first-child .summary) {
-      font-size: var(--fs-body);
-    }
-    .grid :global(.project:first-child .info) {
-      padding-block: 0 var(--space-2);
-    }
-    .grid :global(.slot) {
-      aspect-ratio: 2 / 1 !important; /* beats the inline ratio: less of the screen on a phone */
+    .grid :global(.project:nth-child(3n):last-child .slot) {
+      aspect-ratio: 2 / 1;
     }
   }
 </style>

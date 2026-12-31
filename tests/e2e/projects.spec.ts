@@ -134,7 +134,7 @@ test('says so when the private part cannot be downloaded', async ({ page }) => {
   await page.route('**/_astro/projects-owner*.js', (route) => route.abort());
   await page.goto('/');
   await expect(page.locator('#projects').getByRole('status')).toHaveText("Couldn't load private projects");
-  await expect(page.locator('#projects [data-project]')).toHaveCount(4);
+  await expect(page.locator('#projects [data-project]')).toHaveCount(5);
   expect(errors).toEqual([]);
 });
 
@@ -149,36 +149,70 @@ test('the download error leaves with the owner', async ({ page, context }) => {
   await expect(note).toBeEmpty();
 });
 
-for (const count of [1, 2]) {
-  test(`on desktop ${count} private card(s) fill their row`, async ({ page }) => {
-    await page.setViewportSize({ width: 1360, height: 850 });
-    await asOwnerWith(page, [row('alpha', 'Alpha'), row('beta', 'Beta')].slice(0, count));
-    await page.goto('/');
-    await expect(extras(page)).toHaveCount(count);
-    const list = page.locator('#projects ul');
-    await list.scrollIntoViewIfNeeded();
-    await expect(list).toHaveAttribute('data-motion-state', 'done');
-    const listBox = (await list.boundingBox())!;
-    const boxes = await Promise.all((await extras(page).all()).map(async (c) => (await c.boundingBox())!));
-    const gap = 24;
-    for (const box of boxes) expect(box.width).toBeCloseTo((listBox.width - gap * (count - 1)) / count, 0);
-    if (count === 1) {
-      const slot = (await extras(page).locator('.slot').boundingBox())!;
-      const info = (await extras(page).locator('.info').boundingBox())!;
-      expect(info.x).toBeGreaterThan(slot.x + slot.width);
-      expect(slot.height).toBeLessThanOrEqual(360);
-    } else {
-      expect(boxes[0]!.y).toBeCloseTo(boxes[1]!.y, 0);
-    }
-  });
+for (const count of [0, 1, 2]) {
+  for (const width of [390, 900, 1360]) {
+    test(`at ${width} px no row of cards has a hole, with ${count} private card(s)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 850 });
+      await asOwnerWith(page, [row('alpha', 'Alpha'), row('beta', 'Beta')].slice(0, count));
+      await page.goto('/');
+      await expect(extras(page)).toHaveCount(count);
+      const list = page.locator('#projects ul');
+      await list.scrollIntoViewIfNeeded();
+      await expect(list).toHaveAttribute('data-motion-state', 'done');
+      // Layout boxes: a tilted or still-rising card does not move them.
+      const rows = await list.evaluate((ul) => {
+        const found = new Map<number, number[]>();
+        for (const li of Array.from(ul.children) as HTMLElement[])
+          found.set(li.offsetTop, [...(found.get(li.offsetTop) ?? []), li.offsetWidth]);
+        return { width: ul.clientWidth, widths: [...found.values()] };
+      });
+      const gap = 24;
+      for (const widths of rows.widths) {
+        const filled = widths.reduce((a, b) => a + b, gap * (widths.length - 1));
+        expect(Math.abs(filled - rows.width), JSON.stringify(rows)).toBeLessThan(3);
+      }
+    });
+  }
 }
+
+test('on desktop one private card left over takes the row, its drawing beside the words', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await asOwnerWith(page, [row('alpha', 'Alpha')]);
+  await page.goto('/');
+  await expect(extras(page)).toHaveCount(1);
+  const slot = (await extras(page).locator('.slot').boundingBox())!;
+  const info = (await extras(page).locator('.info').boundingBox())!;
+  expect(info.x).toBeGreaterThan(slot.x + slot.width);
+  expect(slot.height).toBeLessThanOrEqual(360);
+});
+
+test('every public card has its drawing and the mark of its line', async ({ page }) => {
+  await page.goto('/es/');
+  for (const [id, line, mark] of [
+    ['agricultura', 'hike', 'Trekking'],
+    ['saldo', 'hike', 'Trekking'],
+    ['ai-designing', 'tennis', 'Tenis'],
+    ['lucas', 'ski', 'Ski'],
+    ['macropad', 'tennis', 'Tenis'],
+  ]) {
+    await expect(card(page, id)).toHaveAttribute('data-line', line);
+    await expect(card(page, id).locator('.slot svg')).toHaveCount(1);
+    await expect(card(page, id).getByRole('img', { name: mark })).toHaveCount(1);
+  }
+  await expect(card(page, 'saldo').getByRole('link', { name: 'Abrir Saldo' })).toHaveAttribute(
+    'href',
+    '/saldo/',
+  );
+});
 
 test('a database error leaves the public cards and says so', async ({ page }) => {
   await asOwnerWith(page, { message: 'fault' }, 500);
   await page.goto('/');
   await expect(page.locator('#projects').getByRole('status')).toHaveText("Couldn't load private projects");
   await expect(page.locator('#projects').getByRole('status')).toHaveCSS('margin-top', '24px');
-  await expect(page.locator('#projects [data-project]')).toHaveCount(4);
+  await expect(page.locator('#projects [data-project]')).toHaveCount(5);
   await expect(card(page, 'lucas').locator('h3')).toHaveText('Lucas');
   await expect(card(page, 'agricultura').getByRole('link', { name: 'Open Agricultura' })).toBeVisible();
 });

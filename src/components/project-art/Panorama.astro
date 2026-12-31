@@ -1,0 +1,219 @@
+---
+import { LINE } from '../../motion/visuals/trail';
+
+const pine = (x: number, y: number, h: number) =>
+  `M ${x} ${y} l 0 ${-h * 0.18} M ${x - h * 0.34} ${y - h * 0.18} L ${x - h * 0.12} ${y - h * 0.5} L ${x - h * 0.25} ${y - h * 0.5} L ${x} ${y - h} L ${x + h * 0.25} ${y - h * 0.5} L ${x + h * 0.12} ${y - h * 0.5} L ${x + h * 0.34} ${y - h * 0.18} Z`;
+const gate = (x: number, y: number) => `M ${x} ${y} v -20 l 11 4 -11 4`;
+---
+
+<svg viewBox="0 0 1200 360" aria-hidden="true" focusable="false">
+  {/* The range and the ground that the three places share. */}
+  <path
+    class="range"
+    d="M 0 232 L 130 150 L 190 186 L 300 112 L 420 214 L 500 168 L 560 196 L 660 128 L 780 224 L 880 150 L 930 178 L 1040 100 L 1200 206"
+  />
+  <path class="ground" d="M 0 318 C 160 332 300 302 420 314 M 790 320 C 920 306 1060 336 1200 318" />
+  <circle class="sun" cx="742" cy="66" r="25" />
+  <path class="birds" d="M 560 62 q 9 -9 18 0 q 9 -9 18 0 M 612 88 q 6 -6 12 0 q 6 -6 12 0" />
+  <path
+    class="pine"
+    d={`${pine(404, 250, 34)} ${pine(424, 258, 24)} ${pine(776, 256, 40)} ${pine(800, 262, 26)}`}
+  />
+
+  <g data-seg="ski">
+    <g class="scene">
+      <path class="snow" d="M 0 70 L 62 34 L 116 84 C 200 140 270 250 400 298 C 270 320 110 306 0 314 Z" />
+      <path class="edge" d="M 0 70 L 62 34 L 116 84 C 200 140 270 250 400 298" />
+      <path class="snowcap" d="M 41 46 L 52 47 L 59 54 L 68 46 L 78 49" />
+      <path
+        class="pine"
+        d={`${pine(24, 276, 52)} ${pine(54, 296, 36)} ${pine(236, 164, 34)} ${pine(266, 190, 24)} ${pine(352, 256, 28)}`}
+      />
+      <path class="gate" d={`${gate(66, 152)} ${gate(176, 198)} ${gate(146, 252)}`} />
+    </g>
+    <path class="rail" d={LINE.ski} />
+    <path class="draw twin" pathLength="100" transform="translate(12 -3)" d={LINE.ski} />
+    <path class="draw" pathLength="100" d={LINE.ski} />
+    <g data-traveller transform="translate(150 185) rotate(8)">
+      <g transform="scale(1.5)">
+        <path class="kit" d="M -15 1 L 13 1 Q 18 1 19 -4 M -12 -3 L 16 -3 Q 20 -3 21 -7" />
+        <path class="figure" d="M -2 -1 L 4 -10 L -4 -15 L 2 -26" />
+        <circle class="head" cx="4" cy="-32" r="4.2" />
+        <path class="kit" d="M 1 -24 L 7 -18 L 13 -20 M 13 -20 L -11 -7" />
+      </g>
+    </g>
+  </g>
+
+  <g data-seg="tennis">
+    <g class="scene">
+      {/* Court in an oblique view, net across the middle. */}
+      <path class="court" d="M 498 232 L 752 232 L 690 326 L 436 326 Z" />
+      <path
+        class="thin"
+        d="M 486 250 L 740 250 M 448 308 L 702 308 M 530 250 L 492 308 M 694 250 L 656 308 M 511 279 L 675 279"
+      />
+      <path
+        class="mesh"
+        d="M 625 214 L 625 232 M 610 227 L 610 250 M 596 240 L 596 268 M 581 252 L 581 286 M 567 264 L 567 304 M 625 222 L 563 318"
+      />
+      <path class="net" d="M 625 232 L 625 208 L 563 302 L 563 326 M 625 232 L 563 326" />
+      <g data-part="racket">
+        <g transform="translate(466 208) rotate(34)">
+          <ellipse class="frame" cx="0" cy="-20" rx="18" ry="23" />
+          <path
+            class="mesh"
+            d="M -9 -40 V 0 M 0 -43 V 3 M 9 -40 V 0 M -16 -30 H 16 M -18 -20 H 18 M -16 -10 H 16"
+          />
+          <path class="kit" d="M -9 0 L -2.5 13 L -2.5 36 M 9 0 L 2.5 13 L 2.5 36 M -4 36 L 4 36" />
+        </g>
+      </g>
+    </g>
+    <path class="rail" d={LINE.tennis} />
+    <path class="draw" pathLength="100" d={LINE.tennis} />
+    <g data-traveller transform="translate(592 126)">
+      <circle class="ball" r="10" />
+      <path class="seam" d="M -7 -6.8 Q 2.3 0 -7 6.8 M 7 -6.8 Q -2.3 0 7 6.8" />
+    </g>
+  </g>
+
+  <g data-seg="hike">
+    <g class="scene">
+      <path
+        class="rock"
+        d="M 816 314 L 918 196 L 944 190 L 1040 58 L 1090 134 L 1110 128 L 1200 236 L 1200 314 C 1080 330 930 304 816 314 Z"
+      />
+      <path class="edge" d="M 816 314 L 918 196 L 944 190 L 1040 58 L 1090 134 L 1110 128 L 1200 236" />
+      <path class="snowcap" d="M 1012 96 L 1022 90 L 1032 100 L 1042 88 L 1052 97 L 1064 94" />
+      <path
+        class="pine"
+        d={`${pine(872, 318, 44)} ${pine(904, 324, 30)} ${pine(1148, 296, 52)} ${pine(1178, 310, 34)}`}
+      />
+      {/* Summit: flag and cairn. */}
+      <path class="kit" d="M 1064 96 L 1064 20" />
+      <path class="flag" d="M 1064 21 C 1076 14 1084 29 1102 24 L 1097 44 C 1083 48 1075 33 1064 41 Z" />
+      <path
+        class="cairn"
+        d="M 1008 100 q 9 -7 18 0 q -9 5 -18 0 Z M 1012 93 q 5 -7 12 0 q -6 3 -12 0 Z M 1015 87 q 3 -5 6 0 q -3 2 -6 0 Z"
+      />
+    </g>
+    <path class="rail" d={LINE.hike} />
+    <path class="draw" pathLength="100" d={LINE.hike} />
+    <g data-traveller transform="translate(1040 66) scale(-1 1)">
+      <g transform="scale(1.5)">
+        <path class="pack" d="M -2 -21 C -10 -22 -11 -11 -5 -9 L -1 -10 Z" />
+        <path class="figure" d="M -6 0 L -1 -10 L 5 -6 L 7 0 M -1 -10 L 1 -21" />
+        <circle class="head" cx="2.5" cy="-25.5" r="3.8" />
+        <path class="kit" d="M 1 -19 L 7 -13 L 10 -15 M 10 -17 L 12 0" />
+      </g>
+    </g>
+  </g>
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 10 / 3;
+    fill: none;
+    stroke: rgb(245 245 247 / 0.82);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  svg *:not(.draw) {
+    vector-effect: non-scaling-stroke;
+  }
+  [data-seg] > * {
+    transition: opacity var(--dur-1) var(--ease-out);
+  }
+  .range {
+    stroke: rgb(245 245 247 / 0.16);
+  }
+  .ground {
+    stroke: rgb(245 245 247 / 0.3);
+  }
+  .sun {
+    fill: hsl(44 90% 72% / 0.16);
+    stroke: hsl(44 90% 76% / 0.6);
+  }
+  .birds {
+    stroke: rgb(245 245 247 / 0.4);
+  }
+  .edge {
+    stroke: rgb(245 245 247 / 0.72);
+  }
+  .snow {
+    fill: hsl(190 60% 85% / 0.12);
+    stroke: none;
+  }
+  .snowcap {
+    stroke: rgb(245 245 247 / 0.6);
+  }
+  .gate {
+    stroke: hsl(var(--hue) 75% 68% / 0.75);
+  }
+  .rock {
+    fill: #15201c;
+    stroke: none;
+  }
+  .court {
+    fill: hsl(var(--hue) 55% 40% / 0.28);
+  }
+  .thin {
+    stroke: rgb(245 245 247 / 0.55);
+  }
+  .mesh {
+    stroke: rgb(245 245 247 / 0.32);
+    stroke-width: 1;
+  }
+  .pine {
+    fill: #122019;
+    stroke: hsl(var(--hue) 35% 62%);
+  }
+  .rail {
+    stroke: hsl(var(--hue) 40% 70% / 0.25);
+  }
+  .draw {
+    stroke: hsl(var(--hue) 85% 66%);
+    /* In drawing units: non-scaling strokes would break the dash that draws the line. */
+    stroke-width: 2.6;
+    stroke-dasharray: 100 100;
+  }
+  .twin {
+    opacity: 0.4;
+  }
+  .figure {
+    stroke-width: 3.5;
+    stroke: var(--text);
+  }
+  .head {
+    fill: var(--text);
+    stroke: none;
+  }
+  .kit {
+    stroke: var(--text);
+  }
+  .pack {
+    fill: hsl(var(--hue) 70% 45%);
+    stroke: var(--text);
+  }
+  .frame {
+    stroke-width: 2.5;
+    stroke: var(--text);
+  }
+  .ball {
+    fill: hsl(68 90% 62%);
+    stroke: none;
+  }
+  .seam {
+    stroke: rgb(10 10 11 / 0.6);
+    stroke-width: 1.2;
+  }
+  .flag {
+    fill: hsl(var(--hue) 85% 60%);
+  }
+  .cairn {
+    fill: #22222e;
+  }
+</style>

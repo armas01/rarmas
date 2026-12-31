@@ -1,0 +1,172 @@
+---
+interface Props {
+  /** A project's id. Anything else gets the neutral drawing. */
+  id?: string;
+}
+const { id } = Astro.props;
+const bars = (x: number, y: number, heights: number[]) =>
+  heights.map((h, i) => `M ${x + i * 6} ${y - h / 2} v ${h}`).join(' ');
+const dots = (x: number, y: number, n: number) => Array.from({ length: n }, (_, i) => ({ x: x + i * 9, y }));
+const rows = [...dots(58, 62, 6), ...dots(58, 86, 4), ...dots(58, 110, 7), ...dots(58, 134, 5)];
+---
+
+<svg viewBox="0 0 320 180" aria-hidden="true" focusable="false">
+  {id === 'agricultura' && (
+    <>
+      <path class="a fill" d="M 40 134 C 36 84 72 46 136 40 C 138 104 100 140 40 134 Z" />
+      <path
+        class="a"
+        d="M 30 152 C 50 118 76 92 112 66 M 62 110 L 62 84 M 62 110 L 90 112 M 86 89 L 87 66 M 86 89 L 112 91"
+      />
+      <path
+        class="panel"
+        d="M 166 28 H 282 Q 292 28 292 38 V 104 Q 292 114 282 114 H 188 L 168 130 L 172 114 H 166 Q 156 114 156 104 V 38 Q 156 28 166 28 Z"
+      />
+      <rect x="170" y="42" width="108" height="58" rx="6" />
+      <path class="a" d="M 172 94 L 204 66 L 222 82 L 238 70 L 276 98" />
+      <circle class="a" cx="254" cy="58" r="7" />
+      <path
+        class="panel"
+        d="M 190 138 H 290 Q 304 138 304 152 Q 304 166 290 166 H 190 Q 176 166 176 152 Q 176 138 190 138 Z"
+      />
+      <path class="a" d={`${bars(212, 152, [6, 14, 20, 10, 16, 22, 12, 8, 16, 10, 6, 12])}`} />
+      <path d="M 192 146 L 202 152 L 192 158 Z" />
+    </>
+  )}
+  {id === 'saldo' && (
+    <>
+      <g transform="translate(0 -10)">
+        <rect class="panel" x="40" y="26" width="164" height="128" rx="10" />
+        <path class="faint" d="M 40 50 H 204 M 52 74 H 192 M 52 98 H 192 M 52 122 H 192 M 140 50 V 154" />
+        <path d="M 54 38 H 98" />
+        {rows.map((d) => (
+          <circle class="ink" cx={d.x} cy={d.y} r="2.6" />
+        ))}
+        <path d="M 154 62 H 188 M 162 86 H 188 M 148 110 H 188 M 158 134 H 188" />
+      </g>
+      <path class="a" d="M 22 164 C 56 164 66 148 100 154 S 150 174 196 160 S 256 130 302 136" />
+      <path class="a" d="M 228 74 V 60 C 228 34 268 34 268 60 V 74" />
+      <rect class="panel a" x="216" y="74" width="64" height="50" rx="9" />
+      <circle class="a" cx="248" cy="94" r="6" />
+      <path class="a" d="M 248 100 V 110" />
+    </>
+  )}
+  {id === 'ai-designing' && (
+    <>
+      <path
+        class="faint"
+        d={`${Array.from({ length: 19 }, (_, i) => `M ${16 + i * 16} 10 V 170`).join(' ')} ${Array.from({ length: 11 }, (_, i) => `M 16 ${10 + i * 16} H 304`).join(' ')}`}
+      />
+      <text class="ink" x="44" y="118" font-size="80">
+        Aa
+      </text>
+      <text class="ink" x="166" y="118" font-size="48">
+        Aa
+      </text>
+      <text class="ink" x="242" y="118" font-size="28">
+        Aa
+      </text>
+      <path class="a" d="M 32 122 H 292" />
+      <path
+        class="a"
+        d="M 44 138 V 148 M 44 143 H 140 M 140 138 V 148 M 166 138 V 148 M 166 143 H 224 M 224 138 V 148 M 242 138 V 148 M 242 143 H 276 M 276 138 V 148"
+      />
+      <rect class="a fill" x="32" y="26" width="16" height="16" />
+      <rect class="a fill" x="56" y="26" width="32" height="16" />
+      <rect class="a fill" x="96" y="26" width="64" height="16" />
+    </>
+  )}
+  {id === 'lucas' && (
+    <>
+      <path d="M 104 46 V 30" />
+      <circle class="a fill" cx="104" cy="24" r="6" />
+      <rect class="panel" x="50" y="46" width="108" height="100" rx="24" />
+      <path d="M 50 84 H 40 V 108 H 50 M 158 84 H 168 V 108 H 158" />
+      <circle class="ink" cx="82" cy="80" r="6" />
+      <circle class="ink" cx="126" cy="80" r="6" />
+      <path class="a" d="M 72 122 L 90 110 L 104 118 L 120 104 L 136 108" />
+      <path
+        class="panel"
+        d="M 204 34 H 270 Q 282 34 282 46 V 92 Q 282 104 270 104 H 216 L 188 116 L 196 96 Q 192 94 192 90 V 46 Q 192 34 204 34 Z"
+      />
+      <path
+        class="a fill"
+        d="M 208 90 V 76 H 220 V 90 Z M 229 90 V 64 H 241 V 90 Z M 250 90 V 50 H 262 V 90 Z"
+      />
+    </>
+  )}
+  {id === 'macropad' && (
+    <>
+      <rect class="panel" x="38" y="22" width="244" height="136" rx="18" />
+      {[0, 1, 2].flatMap((row) =>
+        [0, 1, 2].map((col) => (
+          <rect
+            class:list={['key', { 'a fill': row === 1 && col === 1 }]}
+            x={56 + col * 44}
+            y={37 + row * 37}
+            width="34"
+            height="32"
+            rx="7"
+          />
+        )),
+      )}
+      <circle class="key" cx="232" cy="72" r="30" />
+      <circle cx="232" cy="72" r="20" />
+      <path class="a" d="M 232 72 L 245 57 M 196 78 A 37 37 0 0 1 258 46" />
+      <path class="faint" d="M 204 126 H 260 M 204 138 H 242" />
+    </>
+  )}
+  {!['agricultura', 'saldo', 'ai-designing', 'lucas', 'macropad'].includes(id ?? '') && (
+    <>
+      <rect class="panel dashed" x="104" y="40" width="112" height="100" rx="12" />
+      <path class="a" d="M 160 62 L 188 90 L 160 118 L 132 90 Z" />
+      <circle class="ink" cx="160" cy="90" r="5" />
+      <path class="faint" d="M 24 90 H 92 M 228 90 H 296" />
+    </>
+  )}
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: rgb(245 245 247 / 0.78);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .a {
+    stroke: var(--accent-a);
+  }
+  .fill {
+    fill: color-mix(in srgb, var(--accent-a) 22%, transparent);
+  }
+  .panel,
+  .key {
+    fill: rgb(245 245 247 / 0.05);
+  }
+  .panel.a {
+    fill: #14221f;
+  }
+  .key.a {
+    fill: color-mix(in srgb, var(--accent-a) 30%, transparent);
+  }
+  .ink {
+    fill: var(--text);
+    stroke: none;
+  }
+  text {
+    font-family: inherit;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .faint {
+    stroke: rgb(245 245 247 / 0.14);
+    stroke-width: 1.25;
+  }
+  .dashed {
+    stroke-dasharray: 6 7;
+  }
+</style>

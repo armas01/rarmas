@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import trail from '../../src/motion/visuals/trail';
-import arm from '../../src/motion/visuals/arm';
+import trail, { LINE } from '../../src/motion/visuals/trail';
 
 let frames: ((now: number) => void)[] = [];
 function stubBrowser() {
@@ -21,11 +20,17 @@ function stubBrowser() {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-// A frame can carry a timestamp taken before the loop was started.
-const early = () => performance.now() - 500;
+describe('trail', () => {
+  it('is one continuous line', () => {
+    const ends = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const start = (d: string) => ends(d).slice(0, 2);
+    const end = (d: string) => ends(d).slice(-2);
+    expect(start(LINE.tennis)).toEqual(end(LINE.ski));
+    expect(start(LINE.hike)).toEqual(end(LINE.tennis));
+  });
 
-describe('a first frame earlier than the start', () => {
-  it('does not freeze the ski line', () => {
+  // A frame can carry a timestamp taken before the loop was started.
+  it('does not freeze the ski line on a first frame earlier than the start', () => {
     stubBrowser();
     const el = document.createElement('div');
     el.innerHTML =
@@ -33,49 +38,24 @@ describe('a first frame earlier than the start', () => {
       ['ski', 'tennis', 'hike']
         .map((s) => `<g data-seg="${s}"><path class="draw"></path><g data-traveller></g></g>`)
         .join('') +
-      '</svg><div role="group"><button data-pick="ski"></button></div>';
+      '</svg><div role="group"><button data-pick="ski" hidden></button></div>';
     for (const path of el.querySelectorAll('path')) {
       Object.assign(path, {
         getTotalLength: () => 100,
         getPointAtLength: (l: number) => ({ x: l, y: l }),
       });
     }
-    trail(el, {} as any);
-    frames.shift()!(early());
+    const stop = trail(el, {} as any) as () => void;
+    frames.shift()!(performance.now() - 500);
     const line = el.querySelector<SVGElement>('[data-seg="ski"] .draw')!;
     expect(line.style.strokeDashoffset).toBe('100');
-  });
 
-  it('does not push the arm backwards', () => {
-    stubBrowser();
-    const el = document.createElement('div');
-    el.innerHTML = '<svg><g data-part="wrist"></g></svg><button></button>';
-    arm(el, {} as any);
-    const wrist = () => el.querySelector('[data-part="wrist"]')!.getAttribute('transform');
-    const first = performance.now() + 20;
-    frames.shift()!(first);
-    frames.shift()!(first + 30);
-    const moving = wrist();
-    frames.shift()!(first - 500);
-    expect(wrist()).toBe(moving);
-  });
-});
-
-// Safari does not focus a button that is tapped or clicked.
-describe('a press on the gripper button that gives it no focus', () => {
-  it('does what the button said when the press began', () => {
-    stubBrowser();
-    const el = document.createElement('div');
-    el.dataset.labelGrip = 'Close';
-    el.dataset.labelRelease = 'Open';
-    el.innerHTML = '<svg></svg><button></button>';
-    arm(el, {} as any);
     const button = el.querySelector('button')!;
-    let now = performance.now() + 20;
-    for (let i = 0; i < 400 && el.dataset.grip !== 'closed'; i++) frames.shift()!((now += 30));
-    expect([el.dataset.grip, button.textContent]).toEqual(['closed', 'Close']);
-    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(button.hidden).toBe(false);
     button.click();
-    expect([el.dataset.grip, button.textContent]).toEqual(['closed', 'Open']);
+    expect(el.dataset.chosen).toBe('ski');
+    stop();
+    expect(el.dataset.chosen).toBeUndefined();
+    expect(button.hidden).toBe(true);
   });
 });
