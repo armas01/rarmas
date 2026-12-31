@@ -94,16 +94,16 @@ describe('final wording', () => {
   });
   it('says what is counted, and that the Card keeps a copy', () => {
     expect(en.privacy.sections[0].body).toBe(
-      "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language.",
+      "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language. Nothing in that count says who you are.",
     );
     expect(es.privacy.sections[0].body).toBe(
-      'Cuando abres la página profesional o la tarjeta, o guardas mi contacto, el sitio registra que ocurrió y cuándo, en qué página, si llegaste por un código QR o un enlace, el nombre del evento si el enlace lo trae y el idioma de tu navegador.',
+      'Cuando abres la página profesional o la tarjeta, o guardas mi contacto, el sitio registra que ocurrió y cuándo, en qué página, si llegaste por un código QR o un enlace, el nombre del evento si el enlace lo trae y el idioma de tu navegador. Nada de eso dice quién eres.',
     );
-    expect(en.privacy.sections[1].body).toContain(
-      'The Card keeps a copy of itself in your browser so it opens without signal.',
+    expect(en.privacy.sections[2].body).toContain(
+      'The Card keeps a copy of itself in your browser so it opens without signal',
     );
-    expect(es.privacy.sections[1].body).toContain(
-      'La tarjeta guarda una copia de sí misma en tu navegador para abrirse sin señal.',
+    expect(es.privacy.sections[2].body).toContain(
+      'La tarjeta guarda una copia de sí misma en tu navegador para abrirse sin señal',
     );
   });
 });

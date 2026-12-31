@@ -32,7 +32,7 @@ for (const p of pages) {
   test(`${p.path} says what is counted and how to opt out`, async ({ page }) => {
     await page.goto(p.path);
     await expect(page.locator('h1')).toHaveText(p.title);
-    await expect(page.locator('main h2')).toHaveCount(5);
+    await expect(page.locator('main h2')).toHaveCount(8);
     await expect(page.locator('main')).toContainText(p.optOut);
     await expect(page.locator('main')).toContainText(p.copy);
     await expect(page.locator('header nav a[aria-current="page"]')).toHaveCount(0);

@@ -23,11 +23,28 @@ const { email } = site.identity;
             </p>
           </section>
         ))}
+        <section
+          data-forget
+          data-none={privacy.forget.none}
+          data-done={privacy.forget.done}
+          data-failed={privacy.forget.failed}
+        >
+          <h2>{privacy.forget.title}</h2>
+          <p>{privacy.forget.body}</p>
+          <button type="button" hidden>
+            {privacy.forget.button}
+          </button>
+          <p role="status"></p>
+        </section>
       </div>
     </div>
   </main>
   <Footer />
 </BaseLayout>
+
+<script>
+  import('../scripts/visitor/forget').then((m) => m.initForget(document, window));
+</script>
 
 <style>
   .privacy {
@@ -55,6 +72,21 @@ const { email } = site.identity;
     margin-top: var(--space-2);
     color: var(--muted);
     overflow-wrap: anywhere;
+  }
+  button {
+    min-height: 44px;
+    margin-top: var(--space-4);
+    padding: 0 var(--space-5);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--text);
+    color: var(--bg);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button[hidden] {
+    display: none;
   }
   section a {
     display: inline-flex;

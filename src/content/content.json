@@ -329,7 +329,19 @@
     "proSite": "Professional site",
     "printQr": "Print-ready QR:",
     "account": "Sign in",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "visitor": {
+      "aria": "Cookies",
+      "text": "I use a cookie to see what's useful here and to recognise you when you come back.",
+      "accept": "Accept",
+      "close": "Close",
+      "privacy": "What it saves",
+      "nameTitle": "Thanks! What's your name?",
+      "nameLabel": "Your name",
+      "save": "Save",
+      "thanks": "Good to meet you, {name}.",
+      "failed": "That didn't save. Try again."
+    }
   },
   "projects": {
     "eyebrow": "Outside my 9-5",
@@ -410,19 +422,27 @@
   },
   "privacy": {
     "title": "Privacy",
-    "intro": "This site is built to know as little about you as possible.",
+    "intro": "This site remembers you only if you let it. Here is exactly what that means.",
     "sections": [
       {
-        "title": "What is counted",
-        "body": "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language."
+        "title": "What everyone's visit counts",
+        "body": "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language. Nothing in that count says who you are."
       },
       {
-        "title": "What is never counted",
-        "body": "Your name, your IP address, your device or anything that could identify you. The site sets no cookies for visitors, and your language choice is remembered only in your own browser. The Card keeps a copy of itself in your browser so it opens without signal. Like any website, the services that host it keep their own technical logs of requests."
+        "title": "What the cookie adds if you accept",
+        "body": "A random code is kept in your browser, in a cookie called \"visitor\". With it the site records your visits, the sections you read, the links you use (my CV, email, social networks and projects), the site you came from, the event in the link, your language, and whether you are on a phone or a computer. If you write your name, it is saved with that. I use it to see what is useful here and to know who I met."
       },
       {
-        "title": "How to opt out",
-        "body": "Turn on Do Not Track or Global Privacy Control in your browser and this site counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
+        "title": "What is never saved",
+        "body": "This site does not save your IP address, your location or anything you type, except the name you choose to give. It shows no ads, and I don't sell or share what it records. The Card keeps a copy of itself in your browser so it opens without signal, and your language choice stays there too. Like any website, the services that host it keep their own technical logs of requests."
+      },
+      {
+        "title": "How long it lasts",
+        "body": "The cookie ends 90 days after your last visit. What it recorded is deleted 12 months after your last visit, or as soon as you ask."
+      },
+      {
+        "title": "How to say no",
+        "body": "Close the message without accepting and no cookie is created. With Do Not Track or Global Privacy Control turned on in your browser, this site doesn't ask and counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
       },
       {
         "title": "Signing in",
@@ -430,8 +450,16 @@
       },
       {
         "title": "Who runs this",
-        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and delivered by Cloudflare, which also measures page visits and loading speed, without cookies. This site's own counts are kept in Supabase. Questions: rodoarmas@gmail.com"
+        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and delivered by Cloudflare, which also measures page visits and loading speed, without cookies. What this site records is kept in Supabase, and only I can read it. To see, correct or delete your data: rodoarmas@gmail.com"
       }
-    ]
+    ],
+    "forget": {
+      "title": "Delete my data",
+      "body": "This deletes the cookie and everything recorded with it, your name included.",
+      "button": "Delete my data",
+      "none": "This browser has no cookie from this site, so there is nothing to delete.",
+      "done": "Done. Everything recorded with your cookie is deleted.",
+      "failed": "That didn't work. Try again, or write to me."
+    }
   }
 }

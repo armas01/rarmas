@@ -208,7 +208,7 @@ describe('startOwnerMode', () => {
     ]);
     expect(links).toEqual([
       ['AI Designing', '/ai-designing/'],
-      ['Card stats', '/card/#stats'],
+      ['Visitors', '/visitors/'],
       ['agricultura', '/agricultura/'],
     ]);
     expect(document.querySelector('[data-owner-bar] button')?.textContent).toBe('Sign out');

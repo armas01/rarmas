@@ -6,7 +6,7 @@ import { AUTH_KEY, RETURN_KEY, announce, hasStoredSession, type Verdict } from '
 
 const LINKS = [
   ['AI Designing', '/ai-designing/'],
-  ['Card stats', '/card/#stats'],
+  ['Visitors', '/visitors/'],
   ['agricultura', '/agricultura/'],
 ] as const;
 

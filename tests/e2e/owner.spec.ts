@@ -41,7 +41,7 @@ test('the owner sees the bar', async ({ page }) => {
     'href',
     '/ai-designing/',
   );
-  await expect(bar(page).getByRole('link', { name: 'Card stats' })).toHaveAttribute('href', '/card/#stats');
+  await expect(bar(page).getByRole('link', { name: 'Visitors' })).toHaveAttribute('href', '/visitors/');
   await expect(bar(page).getByRole('link', { name: 'agricultura' })).toHaveAttribute('href', '/agricultura/');
   await expect(bar(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-is-owner', '');

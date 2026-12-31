@@ -1,0 +1,223 @@
+.visitors {
+  --bar: #3d7bff;
+  min-height: 100svh;
+  padding-block: calc(var(--nav-h) + var(--space-8)) var(--space-9);
+}
+.visitors .top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.visitors h2 {
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.visitors .sub,
+.visitors .none,
+.visitors small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.visitors [data-note]:not(:empty) {
+  margin-top: var(--space-5);
+  color: var(--muted);
+}
+.visitors .ranges {
+  display: flex;
+  gap: var(--space-1);
+}
+.visitors .ranges[hidden],
+.visitors .enter[hidden] {
+  display: none;
+}
+.visitors button {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.visitors .enter {
+  margin-top: var(--space-4);
+}
+.visitors .enter,
+.visitors [aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.visitors [data-panel] {
+  transition: opacity 0.2s;
+}
+.visitors [aria-busy] {
+  opacity: 0.5;
+}
+.visitors .tiles,
+.visitors .boxes,
+.visitors .people {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+.visitors .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.visitors .boxes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+}
+.visitors .people {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+}
+.visitors :is(.tile, .box, .person) {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+.visitors .tile {
+  display: grid;
+}
+.visitors .tile b {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.visitors .tile span {
+  font-weight: 650;
+}
+.visitors .wide {
+  grid-column: 1 / -1;
+}
+.visitors .days {
+  display: flex;
+  height: 160px;
+  margin-top: var(--space-5);
+  border-bottom: 1px solid rgb(255 255 255 / 0.2);
+}
+/* The whole column answers the pointer, not only the bar. */
+.visitors .day {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.visitors .day i {
+  width: calc(100% - 2px);
+  max-width: 24px;
+  height: calc(var(--h) * 100%);
+  border-radius: 4px 4px 0 0;
+  background: var(--bar);
+}
+.visitors .day em {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.8125rem;
+  font-style: normal;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+.visitors .day:nth-child(-n + 3) em {
+  left: 0;
+  transform: none;
+}
+.visitors .day:nth-last-child(-n + 3) em {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.visitors .day:hover em {
+  visibility: visible;
+}
+.visitors .day:hover i {
+  filter: brightness(1.3);
+}
+.visitors .ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.visitors summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.visitors :is(td, th) {
+  padding: 4px 24px 4px 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.visitors .rank {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.visitors .rank li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px var(--space-3);
+}
+.visitors .rank i {
+  grid-column: 1 / -1;
+  width: calc(var(--w) * 100%);
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bar);
+}
+.visitors .who {
+  margin-top: var(--space-8);
+}
+.visitors .who h2 {
+  font-size: 1.5rem;
+}
+.visitors .more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--space-6);
+  font-weight: 650;
+}
+.visitors .person {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.visitors .person h3 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.visitors .person .nameless {
+  color: var(--muted);
+}
+.visitors .forget {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+.visitors .forget[data-sure] {
+  border-color: #ff6b6b;
+  color: #ff9a9a;
+}
