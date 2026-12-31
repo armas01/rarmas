@@ -25,6 +25,7 @@ export function ask(doc: Document, win: Window & typeof globalThis = window): vo
   box.querySelector('[data-ask-accept]')!.addEventListener('click', () => {
     keepToken(doc, win.crypto.randomUUID());
     saved = record(doc, win);
+    box.setAttribute('data-naming', '');
     part('ask').hidden = true;
     form.hidden = false;
     input.focus({ preventScroll: true });

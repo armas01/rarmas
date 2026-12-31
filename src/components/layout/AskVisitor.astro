@@ -54,12 +54,34 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     opacity: 1;
     transform: none;
   }
+  /* A phone's keyboard covers the bottom of the screen, so the name is asked at the top. */
+  @media (max-width: 767px), (pointer: coarse) {
+    .ask[data-naming] {
+      top: calc(var(--nav-h) + var(--space-3) + env(safe-area-inset-top));
+      bottom: auto;
+      animation: from-top 0.4s var(--ease-out);
+    }
+  }
+  /* On its side a phone leaves so little room that it goes over the navbar. */
+  @media (max-height: 500px) and (pointer: coarse) {
+    .ask[data-naming] {
+      top: max(var(--space-2), env(safe-area-inset-top));
+      z-index: 150;
+    }
+  }
+  @keyframes from-top {
+    from {
+      opacity: 0;
+      transform: translateY(-24px);
+    }
+  }
   .ask[hidden],
   .part[hidden] {
     display: none;
   }
   .part {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
   a {

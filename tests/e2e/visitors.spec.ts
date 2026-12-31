@@ -85,6 +85,37 @@ test('on a phone it waits until the opening is behind', async ({ page, baseURL }
   await expect(box(page)).toBeVisible();
 });
 
+for (const [device, width, height, keyboard] of [
+  ['small phone', 320, 568, 260],
+  ['phone', 390, 844, 340],
+  ['phone on its side', 844, 390, 210],
+] as const)
+  test(`the name is asked above the keyboard on a ${device}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'en-US',
+      baseURL,
+    });
+    const page = await context.newPage();
+    for (const path of ['/card/?demo', '/?demo']) {
+      await context.clearCookies();
+      await page.goto(path);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await box(page).getByRole('button', { name: 'Accept' }).tap();
+      await expect(page.getByLabel("Thanks! What's your name?")).toBeFocused();
+      await page.waitForTimeout(600);
+      const at = (await box(page).boundingBox())!;
+      const nav = (await page.locator('header').first().boundingBox())!;
+      expect(at.y).toBeGreaterThanOrEqual(height > width ? nav.y + nav.height - 1 : 0);
+      const save = (await box(page).getByRole('button', { name: 'Save' }).boundingBox())!;
+      expect(save.x + save.width).toBeLessThanOrEqual(at.x + at.width);
+      expect(at.y + at.height).toBeLessThanOrEqual(height - keyboard);
+    }
+    await context.close();
+  });
+
 test('a name that cannot be saved says so and can be tried again', async ({ page, baseURL }) => {
   await live(page, baseURL!, { fail: ['visita_nombre'] });
   await page.goto(`${SITE}/card/`);
