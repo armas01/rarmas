@@ -37,6 +37,8 @@ export const ContentSchema = z.object({
     location: Text,
     // {event} is replaced with the sanitized ?met= query value
     greeting: Text.refine((v) => v.includes('{event}')),
+    // Without an event: morning, afternoon, evening
+    hello: z.array(Text).length(3),
     save: Text,
     share: Text,
     shareTitle: Text,
@@ -74,7 +76,10 @@ export const ContentSchema = z.object({
     hint: Text, // how to interact with the lens
     aperture: Text,
     chartAlt: Text,
-    steps: z.array(z.object({ title: Text, body: Text })).length(3),
+    // source: whose idea the step is
+    steps: z.array(z.object({ title: Text, body: Text, source: Text })).length(3),
+    sourcesLabel: Text,
+    sources: z.array(Link).min(1),
   }),
   agents: z.object({
     eyebrow: Text,

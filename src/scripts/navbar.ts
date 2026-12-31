@@ -36,11 +36,11 @@ export function initNavbar(root: HTMLElement, win: Window = window): () => void 
     }
     const delta = y - lastY;
     if (isOpen() || root.contains(doc.activeElement)) {
-      root.removeAttribute('data-hidden');
+      root.removeAttribute('data-small');
     } else if (delta > 8 && y > 400) {
-      root.setAttribute('data-hidden', '');
+      root.setAttribute('data-small', '');
     } else if (delta < 0) {
-      root.removeAttribute('data-hidden');
+      root.removeAttribute('data-small');
     }
     if (Math.abs(delta) > 8 || delta < 0) lastY = y;
   };
@@ -95,7 +95,7 @@ export function initNavbar(root: HTMLElement, win: Window = window): () => void 
     overlay.toggleAttribute('hidden', !next);
     html.classList.toggle('menu-open', next);
     if (next) {
-      root.removeAttribute('data-hidden');
+      root.removeAttribute('data-small');
       overlay.querySelector<HTMLElement>('a')?.focus();
     } else if (restoreFocus) {
       toggle.focus();

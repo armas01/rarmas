@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Rodo Armas · Strategy & agentic AI",
-    "description": "Strategy analyst at Uber Eats. I help plan growth in Latin America and build AI that gets people to an answer faster. There is also a motorcycle."
+    "description": "Rodo Armas, an engineer who works in strategy. From a hard question to something that works, told with a camera, the stars and a motorcycle."
   },
   "cardMeta": {
     "title": "Rodo Armas · Card",
@@ -48,8 +48,8 @@
     }
   },
   "hero": {
-    "headline": "I plan the route, then build the machine.",
-    "lede": "I'm Rodo, an engineer from Santiago and a strategy analyst at Uber Eats. The route is how we grow in Latin America, the machine is the AI I build so nobody hunts for the same answer twice, and the motorcycle is for fun.",
+    "headline": "From a hard question to something that works.",
+    "lede": "I'm Rodo, an engineer who works in strategy. I look for what matters, leave out the rest, and build what's left.",
     "primary": {
       "label": "See my work",
       "href": "#strategy"
@@ -111,34 +111,53 @@
     ],
     "turn": "Turn the card over",
     "saved": "Contact ready",
-    "sayHi": "Say hi on LinkedIn"
+    "sayHi": "Say hi on LinkedIn",
+    "hello": ["Good morning", "Good afternoon", "Good evening"]
   },
   "strategy": {
     "eyebrow": "Strategy",
-    "title": "Deciding what to leave out",
-    "body": "I help Uber Eats decide where to put its effort to grow in Latin America. It works like photography: the picture gets better as you take things out.",
+    "title": "Strategy is choosing what to give up",
+    "body": "Trying to do everything is the easiest way to do nothing well. Like a photo, a strategy gets better as you take things out.",
     "hint": "Pick a step, or move the lens yourself",
     "aperture": "Aperture",
     "chartAlt": "Illustration: a blurred, crowded chart that becomes clear through a camera lens.",
     "steps": [
       {
-        "title": "Set the line",
-        "body": "You can't tell you're off course without one. I forecast ours every month, and modeled demand for the yearly plan."
+        "title": "Diagnose the problem",
+        "body": "Name the one or two things that really hold you back.",
+        "source": "Rumelt"
       },
       {
-        "title": "Find the gap",
-        "body": "When reality leaves the plan, I look for the cause first, so the fix lands in the right place."
+        "title": "Choose where to win",
+        "body": "Pick a place, and say what you'll give up for it.",
+        "source": "Lafley & Martin, Porter"
       },
       {
-        "title": "Pick the way back",
-        "body": "Ten options delay a decision. I size them, and bring the one worth acting on."
+        "title": "Build an action plan",
+        "body": "A few steps that push in the same direction.",
+        "source": "Rumelt"
+      }
+    ],
+    "sourcesLabel": "Ideas from",
+    "sources": [
+      {
+        "label": "Porter, “What Is Strategy?”, 1996",
+        "href": "https://hbr.org/1996/11/what-is-strategy"
+      },
+      {
+        "label": "Rumelt, “The perils of bad strategy”, 2011",
+        "href": "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/the-perils-of-bad-strategy"
+      },
+      {
+        "label": "Lafley & Martin, “Playing to Win”, 2013",
+        "href": "https://rogerlmartin.com/thought-pillars/strategy"
       }
     ]
   },
   "agents": {
     "eyebrow": "Agentic AI",
-    "title": "Drawing lines between the stars",
-    "body": "At Uber Eats the answers existed, but finding them meant digging through queries, docs, decks and people's heads. I built a knowledge server (MCP) so delivery teams across Latin America, and their AI agents, can just ask, get a verified answer fast and spend the time deciding.",
+    "title": "Building constellations",
+    "body": "In most companies, the answers already exist. They sit in files, chats and people's heads, like stars nobody has connected. Agents draw the lines: you ask, and the right pieces come together.",
     "hint": "Ask a question to see what it connects",
     "hub": "Knowledge MCP",
     "sources": ["Queries", "MCP servers", "Docs & guides", "Decks", "Skills", "Team knowledge"],
@@ -161,8 +180,8 @@
     ],
     "act": {
       "eyebrow": "From answers to action",
-      "title": "Agents are robots too",
-      "body": "You trust a robot when it has a clear job, the right tools and someone checking its work. I specialized in robotics first, so I build AI agents the same way.",
+      "title": "An agent only knows what you tell it",
+      "body": "Leave something out and it will guess, and the guess can look very polished. Working well with AI starts like working well with people: say clearly what you want, then check that it happened.",
       "hint": "Guide the arm, press to close the gripper",
       "grip": "Close gripper",
       "release": "Open gripper"
@@ -348,8 +367,8 @@
         "name": "Saldo",
         "summary": "What you really have left before payday, with the bills already counted. It reads your bank's alert emails for you and keeps it all private.",
         "status": "In progress",
-        "href": "/saldo/",
-        "ownerHref": null,
+        "href": null,
+        "ownerHref": "/saldo/",
         "line": "hike",
         "photo": null
       },
@@ -368,7 +387,7 @@
         "name": "Lucas",
         "summary": "Personal finance you can just ask about. An AI assistant built with a team in 36 hours at Platanus Hack.",
         "status": "Prototype",
-        "href": null,
+        "href": "https://github.com/platanus-hack/platanus-hack-25-team-29",
         "ownerHref": null,
         "line": "ski",
         "photo": null

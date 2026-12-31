@@ -53,7 +53,7 @@ describe.each(['en', 'es'] as const)('two spaces facts (%s)', (locale) => {
       ['lucas', 'ski'],
       ['macropad', 'tennis'],
     ]);
-    expect(c.projects.items[1]).toMatchObject({ href: '/saldo/', ownerHref: null });
+    expect(c.projects.items[1]).toMatchObject({ href: null, ownerHref: '/saldo/' });
     expect(c.projects.items[0]).toMatchObject({ href: null, ownerHref: '/agricultura/' });
   });
   it('publishes no old ranking, dollar figures or phone number', () => {
@@ -65,8 +65,8 @@ describe('final wording', () => {
   const en = getContent('en');
   const es = getContent('es');
   it('opens with the approved sentence', () => {
-    expect(en.hero.headline).toBe('I plan the route, then build the machine.');
-    expect(es.hero.headline).toBe('Trazo la ruta y construyo la máquina.');
+    expect(en.hero.headline).toBe('From a hard question to something that works.');
+    expect(es.hero.headline).toBe('De una pregunta difícil a algo que funciona.');
   });
   it('keeps the footer note', () => {
     expect(en.contact.footerNote).toBe('Built in Santiago.');

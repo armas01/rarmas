@@ -67,7 +67,7 @@ test('the keyboard reaches and chooses a question, with a visible ring', async (
 test('the sky is named by the title and the old address lands on it', async ({ page }) => {
   await page.goto('/#astronomy');
   await expect(section(page)).toBeInViewport();
-  await expect(page.getByRole('group', { name: 'Drawing lines between the stars' })).toContainText(
+  await expect(page.getByRole('group', { name: 'Building constellations' })).toContainText(
     'Knowledge MCP',
   );
 });

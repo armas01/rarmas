@@ -46,8 +46,8 @@ test.describe('backdrop', () => {
 });
 
 for (const [path, headline, names] of [
-  ['/', 'I plan the route, then build the machine.', ['Strategy', 'Agentic AI', 'Projects']],
-  ['/es/', 'Trazo la ruta y construyo la máquina.', ['Estrategia', 'IA agéntica', 'Proyectos']],
+  ['/', 'From a hard question to something that works.', ['Strategy', 'Agentic AI', 'Projects']],
+  ['/es/', 'De una pregunta difícil a algo que funciona.', ['Estrategia', 'IA agéntica', 'Proyectos']],
 ] as const)
   test(`the opening says who I am and its stars lead to the work on ${path}`, async ({ page }) => {
     await page.goto(path);
@@ -143,7 +143,9 @@ async function worstContrast(page: Page, scope: string) {
     }
     return out;
   }, scope);
-  const hide = await page.addStyleTag({ content: '* { color: transparent !important; }' });
+  const hide = await page.addStyleTag({
+    content: '* { color: transparent !important; text-decoration-color: transparent !important; }',
+  });
   const shot = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
   await hide.evaluate((el) => (el as HTMLElement).remove());
   return page.evaluate(

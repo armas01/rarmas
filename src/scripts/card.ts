@@ -3,7 +3,9 @@
 import { track } from './track';
 import { onVerdict } from './owner/session';
 import { OLD_KEYS, OWNER_KEY, cleanEvent, read, write } from './card-shared';
+import { decode } from '../components/card/decode';
 import { initFlip, setFlipped } from '../components/card/flip';
+import { reducedMotion } from '../motion/prefers';
 
 export { cleanEvent, cardLink, shareMessage } from './card-shared';
 
@@ -121,13 +123,18 @@ export function initCard(doc: Document, win: Window & typeof globalThis): void {
   const root = doc.querySelector<HTMLElement>('[data-card]');
   const flagged = resolveOwner(win);
 
-  // Greeting for visitors: rarmas.cl/card/?met=BCG → "Great meeting you at BCG"
+  // Greeting: rarmas.cl/card/?met=BCG → "Great meeting you at BCG", or a hello for the hour
   const params = new URLSearchParams(win.location.search);
   const met = cleanEvent(params.get('met'));
   const greet = doc.querySelector<HTMLElement>('[data-greeting]');
-  if (greet && met) {
-    greet.textContent = (root?.dataset.greetingTemplate ?? '{event}').replace('{event}', met);
+  const hour = new Date().getHours();
+  const hello = root?.dataset.hello?.split('|')[hour >= 5 && hour < 12 ? 0 : hour >= 12 && hour < 20 ? 1 : 2];
+  const salute = met ? (root?.dataset.greetingTemplate ?? '{event}').replace('{event}', met) : hello;
+  if (greet && salute) {
+    greet.textContent = salute;
     greet.hidden = false;
+    // Its letters are measured, so the font has to be there first.
+    if (!reducedMotion()) void doc.fonts?.ready.then(() => decode(greet, win));
   }
   // The same place joins the three stars on the card.
   const sky = doc.querySelector<HTMLElement>('[data-sky]');

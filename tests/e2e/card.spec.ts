@@ -245,6 +245,20 @@ for (const path of ['/card/', '/es/card/'])
       expect(gap).toBeGreaterThan(2);
     });
 
+test('the greeting is worked out letter by letter, without moving anything', async ({ page }) => {
+  await page.goto('/card/?met=BCG');
+  const greet = page.locator('[data-greeting]');
+  await expect(greet.locator('i.noise').first()).toBeAttached();
+  const during = (await greet.boundingBox())!;
+  // Screen readers get the sentence at once.
+  await expect(greet.locator('.visually-hidden')).toHaveText('Great meeting you at BCG');
+  await expect(greet.locator('i')).toHaveCount(0);
+  await expect(greet).toHaveText('Great meeting you at BCG');
+  const after = (await greet.boundingBox())!;
+  expect(Math.abs(after.width - during.width)).toBeLessThan(2);
+  expect(after.height).toBe(during.height);
+});
+
 test.describe('turning the card over', () => {
   const sides = (page: Page) => [page.locator('[data-face="front"]'), page.locator('[data-face="back"]')];
   async function showing(page: Page, back: boolean) {
@@ -823,7 +837,7 @@ test.describe('at an event, with the service worker', () => {
     await loseSignal(page, '/card/?met=Later');
     await expect(page.locator('[data-greeting]')).toHaveText('Great meeting you at Later');
     await page.goto(`${site.origin}/card/`);
-    await expect(page.locator('[data-greeting]')).toBeHidden();
+    await expect(page.locator('[data-greeting]')).toHaveText(/^Good (morning|afternoon|evening)$/);
   });
 
   for (const status of [503, 404])

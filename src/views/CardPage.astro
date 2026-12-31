@@ -39,6 +39,7 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     data-copied={card.copied}
     data-copy-failed={card.copyFailed}
     data-greeting-template={card.greeting}
+    data-hello={card.hello.join('|')}
   >
     <p class="greeting" data-greeting hidden></p>
 
@@ -292,6 +293,20 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;
+  }
+  /* Letters still being worked out take the colour of the light. */
+  .greeting :global(.word) {
+    white-space: nowrap;
+  }
+  .greeting :global(i) {
+    display: inline-block;
+    font-style: normal;
+    text-align: center;
+  }
+  .greeting :global(i.noise) {
+    color: var(--accent-a);
+    /* Capitals and digits are wider than the letters whose place they hold. */
+    font-size: 0.74em;
   }
   .greeting::before {
     content: '👋 ';

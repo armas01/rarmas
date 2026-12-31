@@ -175,9 +175,9 @@ const all = t.countAll.replace('{total}', String(items.length));
     height: var(--nav-h);
     background: var(--bg);
   }
-  /* The navbar slides away when scrolling down: the toolbar takes its place. */
-  :global(header[data-nav][data-hidden] ~ main) .toolbar {
-    top: 0;
+  /* The navbar shrinks when scrolling down: the toolbar moves up under it. */
+  :global(header[data-nav][data-small] ~ main) .toolbar {
+    top: calc(var(--nav-h) - 10px);
   }
   /* One line each: the toolbar stays on screen, so it keeps to about 110 px. */
   .search {

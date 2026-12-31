@@ -3,12 +3,12 @@ import type { MotionModule } from '../types';
 export const STOPS = [1.8, 2.8, 4, 5.6, 8, 11, 16] as const;
 /** Where the lens looks at each step of Strategy, as fractions of the scene. It starts on the first. */
 export const FOCUS = [
-  { x: 0.27, y: 0.56 },
-  { x: 0.55, y: 0.54 },
-  { x: 0.76, y: 0.4 },
+  { x: 0.27, y: 0.52 },
+  { x: 0.53, y: 0.55 },
+  { x: 0.76, y: 0.33 },
 ] as const;
 /** Moved by hand, the lens is on a step from this close. */
-const CLOSE = 0.11;
+const CLOSE = 0.09;
 /** Degrees between two engraved stops on the ring. */
 export const STOP_ANGLE = 22;
 

@@ -193,13 +193,36 @@ test('the account button is in the bar on desktop and in the menu on phones', as
   await expect(page.locator('.nav-inner [data-account]')).toBeVisible();
 });
 
+for (const width of [390, 1280])
+  test(`scrolling down shrinks the bar and never hides it, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const bar = page.locator('header[data-nav]');
+    const inner = page.locator('header .nav-inner');
+    const height = () => inner.evaluate((el) => el.getBoundingClientRect().height);
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect(bar).toHaveAttribute('data-state', 'floating');
+    await page.waitForTimeout(1300);
+    const full = await height();
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await expect(bar).toHaveAttribute('data-small', '');
+    await expect.poll(height).toBeLessThan(full - 4);
+    await expect(inner).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => window.scrollTo(0, 2300));
+    await expect(bar).not.toHaveAttribute('data-small');
+    await expect.poll(height).toBeGreaterThan(full - 1);
+  });
+
 test('the bar never overflows from tablet to desktop widths', async ({ page }) => {
   for (const width of [768, 920, 1024, 1100, 1200, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/es/');
-    for (const state of ['top', 'floating']) {
+    for (const state of ['top', 'floating', 'small']) {
       if (state === 'floating') await page.evaluate(() => window.scrollTo(0, 300));
-      await expect(page.locator('header[data-nav]')).toHaveAttribute('data-state', state);
+      if (state === 'small') await page.evaluate(() => window.scrollTo(0, 1200));
+      const bar = page.locator('header[data-nav]');
+      if (state === 'small') await expect(bar).toHaveAttribute('data-small', '');
+      else await expect(bar).toHaveAttribute('data-state', state);
       // Polled: the bar animates between its two sizes
       await expect
         .poll(
@@ -252,7 +275,7 @@ test.describe('Spanish', () => {
   test('pages are in Spanish with hreflang and a switch back to English', async ({ page }) => {
     await page.goto('/es/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es-CL');
-    await expect(page.locator('h1')).toHaveText('Trazo la ruta y construyo la máquina.');
+    await expect(page.locator('h1')).toHaveText('De una pregunta difícil a algo que funciona.');
     await expect(page.locator('link[hreflang="en"]')).toHaveAttribute('href', 'https://rarmas.cl/');
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',

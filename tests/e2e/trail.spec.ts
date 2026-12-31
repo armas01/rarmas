@@ -66,11 +66,11 @@ test('the lines work from the keyboard, and a card stepped back stays usable', a
   await pick(page, 'ski').focus();
   await page.keyboard.press('Enter');
   await expect(pick(page, 'ski')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => solid(page, 'saldo')).toBe(0.72);
-  await card(page, 'saldo').getByRole('link').focus();
-  await expect.poll(() => solid(page, 'saldo')).toBe(1);
-  await card(page, 'saldo').getByRole('link').click();
-  await expect(page).toHaveURL(/\/saldo\/$/);
+  await expect.poll(() => solid(page, 'ai-designing')).toBe(0.72);
+  await card(page, 'ai-designing').getByRole('link').focus();
+  await expect.poll(() => solid(page, 'ai-designing')).toBe(1);
+  await card(page, 'ai-designing').getByRole('link').click();
+  await expect(page).toHaveURL(/\/ai-designing\/$/);
 });
 
 test('a chosen line passes axe', async ({ page }) => {

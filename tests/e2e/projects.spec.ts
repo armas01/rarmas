@@ -31,7 +31,12 @@ test('a visitor sees agricultura as private and nothing asks for the private lis
   await page.locator('#projects').scrollIntoViewIfNeeded();
   await expect(card(page, 'agricultura').getByText('Private', { exact: true })).toBeVisible();
   await expect(card(page, 'agricultura').getByRole('link')).toHaveCount(0);
-  await expect(card(page, 'lucas').getByRole('link')).toHaveCount(0);
+  await expect(card(page, 'saldo').getByText('Private', { exact: true })).toBeVisible();
+  await expect(card(page, 'saldo').getByRole('link')).toHaveCount(0);
+  await expect(card(page, 'lucas').getByRole('link')).toHaveAttribute(
+    'href',
+    'https://github.com/platanus-hack/platanus-hack-25-team-29',
+  );
   await expect(card(page, 'ai-designing').getByRole('link')).toHaveAttribute('href', '/ai-designing/');
   await expect(card(page, 'macropad').getByRole('link')).toHaveAttribute('target', '_blank');
   await expect(extras(page)).toHaveCount(0);
@@ -51,6 +56,10 @@ test('the owner can open agricultura and sees the projects that are only in the 
   await page.goto('/');
   const open = card(page, 'agricultura').getByRole('link', { name: 'Open Agricultura' });
   await expect(open).toHaveAttribute('href', '/agricultura/');
+  await expect(card(page, 'saldo').getByRole('link', { name: 'Open Saldo' })).toHaveAttribute(
+    'href',
+    '/saldo/',
+  );
   // Still marked, so it is clear that visitors cannot open it.
   await expect(card(page, 'agricultura').getByText('Private', { exact: true })).toHaveAttribute('lang', 'en');
 
@@ -201,10 +210,6 @@ test('every public card has its drawing and the mark of its line', async ({ page
     await expect(card(page, id).locator('.slot svg')).toHaveCount(1);
     await expect(card(page, id).getByRole('img', { name: mark })).toHaveCount(1);
   }
-  await expect(card(page, 'saldo').getByRole('link', { name: 'Abrir Saldo' })).toHaveAttribute(
-    'href',
-    '/saldo/',
-  );
 });
 
 test('a database error leaves the public cards and says so', async ({ page }) => {

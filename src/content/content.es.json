@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Rodo Armas · Estrategia e IA agéntica",
-    "description": "Analista de estrategia en Uber Eats. Ayudo a planificar el crecimiento en Latinoamérica y construyo IA para llegar antes a una respuesta. También hay una moto."
+    "description": "Rodo Armas, ingeniero que trabaja en estrategia. De una pregunta difícil a algo que funciona, contado con una cámara, las estrellas y una moto."
   },
   "cardMeta": {
     "title": "Rodo Armas · Tarjeta",
@@ -48,8 +48,8 @@
     }
   },
   "hero": {
-    "headline": "Trazo la ruta y construyo la máquina.",
-    "lede": "Soy Rodo, ingeniero de Santiago y analista de estrategia en Uber Eats. La ruta es cómo crecemos en Latinoamérica, la máquina es la IA que construyo para que nadie busque dos veces la misma respuesta y la moto es por gusto.",
+    "headline": "De una pregunta difícil a algo que funciona.",
+    "lede": "Soy Rodo, ingeniero, y trabajo en estrategia. Busco lo que importa, dejo fuera el resto y construyo lo que queda.",
     "primary": {
       "label": "Ver mi trabajo",
       "href": "#strategy"
@@ -111,34 +111,53 @@
     ],
     "turn": "Dar vuelta la tarjeta",
     "saved": "Contacto listo",
-    "sayHi": "Salúdame en LinkedIn"
+    "sayHi": "Salúdame en LinkedIn",
+    "hello": ["Buenos días", "Buenas tardes", "Buenas noches"]
   },
   "strategy": {
     "eyebrow": "Estrategia",
-    "title": "Decidir qué dejar fuera",
-    "body": "Ayudo a que Uber Eats decida dónde poner su energía para crecer en Latinoamérica. Es como sacar una buena foto: mejora a medida que le quitas cosas.",
+    "title": "Estrategia es elegir a qué renunciar",
+    "body": "Querer hacerlo todo es la forma más fácil de no hacer nada bien. Como una foto, una estrategia mejora cuando le quitas cosas.",
     "hint": "Elige un paso o mueve el lente",
     "aperture": "Apertura",
     "chartAlt": "Ilustración: un gráfico borroso y recargado que se aclara a través del lente de una cámara.",
     "steps": [
       {
-        "title": "Marcar la línea",
-        "body": "Sin una línea, nadie nota que se desvió. Cada mes estimo la nuestra, y modelé la demanda para el plan anual."
+        "title": "Diagnosticar el problema",
+        "body": "Ponle nombre a eso que de verdad te frena: una cosa, a lo más dos.",
+        "source": "Rumelt"
       },
       {
-        "title": "Encontrar la brecha",
-        "body": "Cuando la realidad se aleja del plan, busco la causa primero, para arreglar lo que de verdad falló."
+        "title": "Elegir dónde ganar",
+        "body": "Escoge un lugar y di a qué vas a renunciar por él.",
+        "source": "Lafley y Martin, Porter"
       },
       {
-        "title": "Elegir el camino de vuelta",
-        "body": "Diez opciones retrasan una decisión. Las mido y propongo la que vale la pena."
+        "title": "Armar un plan de acción",
+        "body": "Pocos pasos, todos empujando hacia el mismo lado.",
+        "source": "Rumelt"
+      }
+    ],
+    "sourcesLabel": "Ideas de",
+    "sources": [
+      {
+        "label": "Porter, “What Is Strategy?”, 1996",
+        "href": "https://hbr.org/1996/11/what-is-strategy"
+      },
+      {
+        "label": "Rumelt, “The perils of bad strategy”, 2011",
+        "href": "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/the-perils-of-bad-strategy"
+      },
+      {
+        "label": "Lafley & Martin, “Playing to Win”, 2013",
+        "href": "https://rogerlmartin.com/thought-pillars/strategy"
       }
     ]
   },
   "agents": {
     "eyebrow": "IA agéntica",
-    "title": "Unir las estrellas",
-    "body": "En Uber Eats las respuestas existían, pero había que buscarlas entre queries, documentos, presentaciones y la cabeza de cada uno. Construí un servidor de conocimiento (MCP) para que los equipos de delivery de Latinoamérica, y sus agentes de IA, solo pregunten, reciban rápido una respuesta verificada y usen ese tiempo en decidir.",
+    "title": "Construir constelaciones",
+    "body": "En la mayoría de las empresas, las respuestas ya existen. Están en archivos, en chats y en la cabeza de la gente, como estrellas que nadie ha unido. Los agentes trazan las líneas: preguntas y las piezas correctas se juntan.",
     "hint": "Haz una pregunta para ver qué conecta",
     "hub": "MCP de conocimiento",
     "sources": ["Queries", "Servidores MCP", "Docs y guías", "Presentaciones", "Skills", "Saber del equipo"],
@@ -161,8 +180,8 @@
     ],
     "act": {
       "eyebrow": "De la respuesta a la acción",
-      "title": "Un agente también es un robot",
-      "body": "Uno confía en un robot cuando tiene una tarea clara, buenas herramientas y alguien que revisa su trabajo. Me especialicé en robótica, y así construyo también los agentes de IA.",
+      "title": "Un agente solo sabe lo que le dices",
+      "body": "Si te saltas algo, va a adivinar, y lo que adivina puede verse muy bien. Trabajar bien con IA parte igual que trabajar bien con personas: di con claridad lo que quieres y después revisa que haya pasado.",
       "hint": "Guía el brazo y presiona para cerrar la pinza",
       "grip": "Cerrar pinza",
       "release": "Abrir pinza"
@@ -348,8 +367,8 @@
         "name": "Saldo",
         "summary": "Cuánta plata te queda de verdad hasta el próximo sueldo, con las cuentas ya descontadas. Lee por ti los avisos del banco y todo queda en privado.",
         "status": "En desarrollo",
-        "href": "/saldo/",
-        "ownerHref": null,
+        "href": null,
+        "ownerHref": "/saldo/",
         "line": "hike",
         "photo": null
       },
@@ -368,7 +387,7 @@
         "name": "Lucas",
         "summary": "Para entender tu plata preguntando. Un asistente con IA, hecho en equipo en 36 horas en Platanus Hack.",
         "status": "Prototipo",
-        "href": null,
+        "href": "https://github.com/platanus-hack/platanus-hack-25-team-29",
         "ownerHref": null,
         "line": "ski",
         "photo": null

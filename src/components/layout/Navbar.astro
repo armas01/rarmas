@@ -138,10 +138,6 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     inset: 0 0 auto 0;
     z-index: 100;
     height: var(--nav-h);
-    transition: transform var(--dur-3) var(--ease-out);
-  }
-  .nav[data-hidden] {
-    transform: translateY(-120%);
   }
   .nav-inner {
     position: relative;
@@ -170,7 +166,7 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     height: calc(var(--nav-h) - 12px);
     margin-top: 12px;
     border-radius: 999px;
-    background: rgb(18 18 24 / 0.9);
+    background: rgb(18 18 24 / 0.95);
     backdrop-filter: blur(16px) saturate(1.4);
     -webkit-backdrop-filter: blur(16px) saturate(1.4);
     border: 1px solid var(--line);
@@ -180,6 +176,40 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
     .nav[data-state='floating'] .nav-inner {
       margin-inline: 12px;
     }
+  }
+  /* Reading on: the bar steps back but stays. What is pressed keeps its 44px through .hit. */
+  .nav[data-small] .nav-inner {
+    max-width: 1010px;
+    height: calc(var(--nav-h) - 26px);
+    margin-top: 8px;
+    padding-inline: 12px;
+  }
+  .nav[data-small] .nav-brand span {
+    display: none;
+  }
+  .nav[data-small] .nav-brand img {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .nav[data-small] .view-switch a {
+    padding: 3px 10px;
+    font-size: 0.75rem;
+  }
+  .nav[data-small] .nav-links a {
+    padding: 6px 11px;
+    font-size: 0.8125rem;
+  }
+  .nav[data-small] .nav-indicator {
+    height: 28px;
+  }
+  .nav[data-small] .lang {
+    height: 30px;
+  }
+  .nav[data-small] .nav-cta :global(.btn) {
+    min-height: 34px;
+    padding-inline: 16px;
+    font-size: 0.8125rem;
   }
   .nav-brand {
     display: inline-flex;
@@ -513,6 +543,11 @@ const langHref = otherLocalePath(Astro.url.pathname, Astro.currentLocale);
       height: calc(var(--nav-h) - 8px);
       margin: 8px 8px 0;
       padding-inline: 10px;
+    }
+    .nav[data-small][data-state='floating'] .nav-inner {
+      height: 40px;
+      margin: 6px 44px 0;
+      padding-inline: 8px;
     }
     .nav-brand img {
       width: 30px;
