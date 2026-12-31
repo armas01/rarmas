@@ -64,6 +64,13 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '')
     .toLowerCase();
 
+/** iPhone or iPad. An iPad says it is a Mac, but Macs have no touch screen. */
+export function isAppleTouch(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>): boolean {
+  return (
+    /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1)
+  );
+}
+
 /** Wires the tools up once. Returns how to put them away again. */
 export function initOwner(doc: Document, win: Window, root: HTMLElement | null): () => void {
   const greetTemplate = root?.dataset.greetingTemplate ?? 'Great meeting you at {event}';
@@ -102,6 +109,8 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
   const coarse = typeof win.matchMedia === 'function' && win.matchMedia('(pointer: coarse)').matches;
   const canNative = typeof nav.share === 'function' && coarse && (nav.canShare?.({ url: CARD_URL }) ?? true);
   if (nativeBtn) nativeBtn.hidden = !canNative;
+  const airdrop = doc.querySelectorAll<HTMLElement>('[data-share-airdrop]');
+  airdrop.forEach((el) => (el.hidden = !(canNative && isAppleTouch(nav))));
 
   const current = () => cleanEvent(input?.value);
   const remember = () => write(win, EVENT_KEY, current());
@@ -139,7 +148,8 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
     render();
     if (typeof sheet.showModal === 'function') sheet.showModal();
     else sheet.setAttribute('open', '');
-    input?.focus();
+    // On a phone the keyboard would come up over the ways to share.
+    if (!coarse) input?.focus();
   });
   input?.addEventListener('input', render);
   input?.addEventListener('change', remember);
@@ -150,13 +160,14 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
     if (e.target === sheet) sheet.close(); // tap on the backdrop
   });
 
-  nativeBtn?.addEventListener('click', async () => {
+  /** Opens the system's sharing for the current event. */
+  const shareNative = async (extra: ShareData = {}) => {
     const e = current();
     remember();
     const started = Date.now();
     try {
       // Called synchronously inside the tap so the browser keeps the user gesture.
-      await nav.share!({ title: doc.title, text: shareMessage(e, msgEvent, msgPlain), url: cardLink(e) });
+      await nav.share!({ ...extra, url: cardLink(e) });
       track('share', { event: e }, win, { owner: true });
     } catch (err) {
       // A real "user closed the sheet" takes a moment; an instant rejection means the
@@ -164,7 +175,13 @@ export function initOwner(doc: Document, win: Window, root: HTMLElement | null):
       if ((err as Error)?.name === 'AbortError' && Date.now() - started > 600) return;
       await copyAndSay(e);
     }
-  });
+  };
+  nativeBtn?.addEventListener(
+    'click',
+    () => void shareNative({ title: doc.title, text: shareMessage(current(), msgEvent, msgPlain) }),
+  );
+  // Only the link: with a message beside it, the other phone would get a note instead of the Card.
+  airdrop[0]?.addEventListener('click', () => void shareNative());
   copyBtn?.addEventListener('click', async () => {
     remember();
     await copyAndSay(current());

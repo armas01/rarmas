@@ -1,0 +1,53 @@
+// Sharing the Card from phone to phone. The system's own sharing is replaced by a stand-in.
+import { devices, expect, test } from '@playwright/test';
+import { asOwner } from './helpers/owner';
+
+for (const [phone, device, width, offered] of [
+  ['an iPhone', 'iPhone 14', 390, true],
+  ['a small iPhone', 'iPhone 14', 320, true],
+  ['an Android phone', 'Pixel 7', 390, false],
+] as const)
+  test(`on ${phone} AirDrop is ${offered ? 'offered, with only the link' : 'not offered'}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const { userAgent } = devices[device];
+    const context = await browser.newContext({
+      userAgent,
+      viewport: { width, height: 700 },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'en-US',
+      baseURL,
+    });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const shared: ShareData[] = [];
+      Object.assign(window, { shared });
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+      Object.defineProperty(navigator, 'share', {
+        value: async (data: ShareData) => void shared.push(data),
+      });
+    });
+    await asOwner(page);
+    await page.goto('/card/');
+    await page.locator('[data-share-open]').tap();
+    await expect(page.locator('[data-share-native]')).toBeVisible();
+    // No keyboard over the buttons until the field is tapped.
+    await expect(page.locator('[data-share-event]')).not.toBeFocused();
+    const airdrop = page.getByRole('button', { name: 'AirDrop' });
+    if (!offered) {
+      await expect(airdrop).toBeHidden();
+      await expect(page.locator('#airdrop-hint')).toBeHidden();
+    } else {
+      await page.getByLabel('Where did you meet? (optional)').fill('BCG Finals');
+      await expect(airdrop).toHaveAccessibleDescription(/hold the top of your iPhone close to theirs/);
+      await airdrop.tap();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { shared: ShareData[] }).shared))
+        .toEqual([{ url: 'https://rarmas.cl/card/?met=BCG+Finals' }]);
+      const sheet = (await page.locator('[data-share-sheet]').boundingBox())!;
+      expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
+    }
+    await context.close();
+  });

@@ -54,6 +54,7 @@ export const ContentSchema = z.object({
     copyFailed: Text,
     whatsapp: Text,
     showEventQr: Text,
+    airdropHint: Text,
     close: Text,
     message: Text.refine((v) => v.includes('{event}')),
     messageNoEvent: Text,

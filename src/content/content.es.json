@@ -95,6 +95,7 @@
     "copyFailed": "No se pudo copiar aquí. El link es:",
     "whatsapp": "WhatsApp",
     "showEventQr": "Ver QR",
+    "airdropHint": "Toca AirDrop y acerca la parte de arriba de tu iPhone a la del otro. Si no pasa nada, elige a la persona en la lista de AirDrop.",
     "close": "Cerrar",
     "message": "¡Un gusto conocerte en {event}! Te dejo mi tarjeta:",
     "messageNoEvent": "Te dejo mi tarjeta:",
@@ -112,7 +113,11 @@
     "turn": "Dar vuelta la tarjeta",
     "saved": "Contacto listo",
     "sayHi": "Salúdame en LinkedIn",
-    "hello": ["Buenos días", "Buenas tardes", "Buenas noches"]
+    "hello": [
+      "Buenos días",
+      "Buenas tardes",
+      "Buenas noches"
+    ]
   },
   "strategy": {
     "eyebrow": "Estrategia",
@@ -160,22 +165,40 @@
     "body": "En la mayoría de las empresas, las respuestas ya existen. Están en archivos, en chats y en la cabeza de la gente, como estrellas que nadie ha unido. Los agentes trazan las líneas: preguntas y las piezas correctas se juntan.",
     "hint": "Haz una pregunta para ver qué conecta",
     "hub": "MCP de conocimiento",
-    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Presentaciones", "Skills", "Saber del equipo"],
+    "sources": [
+      "Queries",
+      "Servidores MCP",
+      "Docs y guías",
+      "Presentaciones",
+      "Skills",
+      "Saber del equipo"
+    ],
     "questions": [
       {
         "ask": "¿Alguien ya resolvió esto?",
         "answer": "Partes de la presentación, el documento o la query que ya lo resolvió, y dedicas el día a lo nuevo.",
-        "links": [0, 2, 3]
+        "links": [
+          0,
+          2,
+          3
+        ]
       },
       {
         "ask": "¿Quién sabe de esto?",
         "answer": "Encuentras lo que saben unos pocos sin saber quiénes son, aunque sea tu primera semana.",
-        "links": [5, 2]
+        "links": [
+          5,
+          2
+        ]
       },
       {
         "ask": "¿Cómo lo hacemos acá?",
         "answer": "El agente sigue las guías y skills del equipo, así que pierdes menos tiempo corrigiendo lo que te entrega.",
-        "links": [4, 1, 2]
+        "links": [
+          4,
+          1,
+          2
+        ]
       }
     ],
     "act": {

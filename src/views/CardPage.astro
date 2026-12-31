@@ -154,6 +154,20 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
           <a class="act primary" data-share-whatsapp target="_blank" rel="noreferrer" href="https://wa.me/">
             {card.whatsapp}
           </a>
+          {/* iPhone and iPad only: the system sheet it opens is the one that knows AirDrop. */}
+          <button
+            type="button"
+            class="act wide"
+            data-share-airdrop
+            aria-describedby="airdrop-hint"
+            hidden
+            translate="no"
+          >
+            AirDrop
+          </button>
+          <p class="hint" id="airdrop-hint" data-share-airdrop hidden>
+            {card.airdropHint}
+          </p>
           <button type="button" class="act" data-share-copy>
             {card.copy}
           </button>
@@ -666,6 +680,18 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+  .sheet-actions .hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--muted);
+    text-align: center;
+    text-wrap: pretty;
+  }
+  .sheet-actions [hidden] {
+    display: none;
   }
   .sheet-actions .act.wide {
     grid-column: 1 / -1;

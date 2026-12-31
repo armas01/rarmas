@@ -95,6 +95,7 @@
     "copyFailed": "Couldn't copy here. The link is:",
     "whatsapp": "WhatsApp",
     "showEventQr": "Show QR",
+    "airdropHint": "Tap AirDrop, then hold the top of your iPhone close to theirs. If nothing happens, choose them in the AirDrop list.",
     "close": "Close",
     "message": "Great meeting you at {event}! Here's my contact card:",
     "messageNoEvent": "Here's my contact card:",
@@ -112,7 +113,11 @@
     "turn": "Turn the card over",
     "saved": "Contact ready",
     "sayHi": "Say hi on LinkedIn",
-    "hello": ["Good morning", "Good afternoon", "Good evening"]
+    "hello": [
+      "Good morning",
+      "Good afternoon",
+      "Good evening"
+    ]
   },
   "strategy": {
     "eyebrow": "Strategy",
@@ -160,22 +165,40 @@
     "body": "In most companies, the answers already exist. They sit in files, chats and people's heads, like stars nobody has connected. Agents draw the lines: you ask, and the right pieces come together.",
     "hint": "Ask a question to see what it connects",
     "hub": "Knowledge MCP",
-    "sources": ["Queries", "MCP servers", "Docs & guides", "Decks", "Skills", "Team knowledge"],
+    "sources": [
+      "Queries",
+      "MCP servers",
+      "Docs & guides",
+      "Decks",
+      "Skills",
+      "Team knowledge"
+    ],
     "questions": [
       {
         "ask": "Has anyone solved this before?",
         "answer": "You start from the deck, doc or query that already solved it, and spend the day on what's new.",
-        "links": [0, 2, 3]
+        "links": [
+          0,
+          2,
+          3
+        ]
       },
       {
         "ask": "Who would know about this?",
         "answer": "You can find what a few people know without knowing who they are, even in your first week.",
-        "links": [5, 2]
+        "links": [
+          5,
+          2
+        ]
       },
       {
         "ask": "How do we do this here?",
         "answer": "The agent follows the team's own guides and skills, so you spend less time fixing what it hands you.",
-        "links": [4, 1, 2]
+        "links": [
+          4,
+          1,
+          2
+        ]
       }
     ],
     "act": {
