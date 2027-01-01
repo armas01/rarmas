@@ -218,6 +218,41 @@ SANTANDER_CARD = '\n'.join([
     at((-0, 'PRÓXIMO PERÍODO DE FACTURACIÓN'), (-60, '21/12/2026    20/01/2027')),
 ])
 
+# From October 2026. On some pages the date touches the description, and a payment slip sits between the two pages of movements.
+SANTANDER_CARD_NEW = '\n'.join([
+    at((-43, 'ESTADO DE CUENTA EN MONEDA NACIONAL DE TARJETA DE CRÉDITO')),
+    at((-0, 'Nº DE TARJETA DE CRÉDITO'), (-35, 'XXXX XXXX XXXX 0000'), (-75, 'WORLDMEMBER VISA')),
+    at((-45, 'CUPO TOTAL'), (-64, 'CUPO UTILIZADO'), (-86, 'CUPO DISPONIBLE')),
+    at((-0, 'CUPO TOTAL'), (-48, '$ 1.000.000'), (-68, '$ 200.000'), (-90, '$ 800.000')),
+    at((-1, 'CAE se calcula sobre un supuesto'), (-103, 'PERÍODO FACTURADO'), (-130, '25/09/2026  26/10/2026')),
+    at((-103, 'PAGAR HASTA'), (-136, '10/11/2026')),
+    at((-0, '1.PERÍODO ANTERIOR'), (-64, 'DESDE'), (-86, 'HASTA')),
+    at((-1, 'PERÍODO DE FACTURACIÓN ANTERIOR'), (-63, '25/08/2026'), (-85, '24/09/2026')),
+    at((-1, 'SALDO ADEUDADO INICIO PERÍODO ANTERIOR'), (-67, '$ -150.000')),
+    at((-0, 'MONTO FACTURADO A PAGAR (PERÍODO ANTERIOR)'), (-68, '$ 90.000')),
+    at((-0, 'MONTO PAGADO PERÍODO ANTERIOR'), (-67, '$ -240.000')),
+    at((-1, 'SALDO ADEUDADO FINAL PERÍODO ANTERIOR'), (-67, '$ -150.000')),
+    ' 2.PERÍODO ACTUAL',
+    at((-31, '1. TOTAL OPERACIONES'), (-143, '$ 386.990')),
+    at((-31, 'MOVIMIENTOS TARJETA XXXX-0000'), (-143, '$ 386.990')),
+    at((-0, 'SANTIAGO'), (-20, '28/09/2026MUEBLERIA NORTE 24'), (-144, '$201.990')),
+    at((-20, '01/10/2026MONTO CANCELADO'), (-105, '$ -50.000')),
+    at((-0, 'LAS CONDES'), (-20, '02/10/2026MERPAGO*TIENDAUNO'), (-145, '$45.000')),
+    at((-24, 'COMPROBANTE DE PAGO'), (-103, 'COMPROBANTE DE PAGO')),
+    at((-1, 'PAGAR HASTA'), (-34, 'MONTO TOTAL FACTURADO A PAGAR'), (-79, 'PAGAR HASTA'), (-114, 'MONTO TOTAL FACTURADO A PAGAR')),
+    at((-1, '10/11/2026'), (-34, '$ 186.990'), (-79, '10/11/2026'), (-114, '$ 186.990')),
+    '=== page 2',
+    ' 2.PERÍODO ACTUAL',
+    at((-0, 'Santiago'), (-19, '05/10/2026Com Mantencion Tarjeta'), (-146, '$5.000')),
+    at((-0, 'LAS CONDES'), (-19, '06/10/2026 MUSICA EN LINEA'), (-64, 'COMPRAS P.A.T.'), (-146, '$35.000')),
+    at((-0, 'LAS CONDES'), (-19, '07/10/2026 PAYU  *COMIDA 12 DEL SUR'), (-145, '$100.000')),
+    at((-30, '2. PRODUCTOS O SERVICIOS VOLUNTARIAMENTE CONTRATADOS'), (-143, '$ 0')),
+    at((-30, '3. CARGOS, COMISIONES, IMPUESTOS Y ABONOS'), (-143, '$ 0')),
+    at((-30, '4. INFORMACION COMPRAS EN CUOTAS EN EL PERIODO'), (-143, '$ 0')),
+    ' III.     INFORMACIÓN DE PAGO',
+    at((-1, 'MONTO TOTAL FACTURADO A PAGAR'), (-67, '$ 186.990'), (-88, 'EVOLUCION MONTOS FACTURADOS Y PAGADOS')),
+])
+
 CHILE_CARD = '\n'.join([
     at((-60, 'ESTADO DE CUENTA NACIONAL DE TARJETA DE CRÉDITO')),
     at((-1, 'N° DE TARJETA DE CRÉDITO'), (-50, 'XXXX XXX1  2345  0000')),

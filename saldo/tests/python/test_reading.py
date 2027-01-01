@@ -37,6 +37,17 @@ class SantanderCard(unittest.TestCase):
                                    (D(3), 'purchase', -40000, 'MUEBLERIA NORTE'), (D(4), 'purchase', -33110, 'SUCURSAL 12 CENTRO'), (D(5), 'refund', 10000, 'NOTA DE CREDITO')])
         self.assertEqual(a['movements'][3]['whole'], 120000)
 
+    def test_the_design_from_october_2026(self):
+        a = read(layouts.SANTANDER_CARD_NEW)
+        self.assertEqual((a['ending'], a['start'], a['end'], a['due'], a['closing']), ('0000', D(25, 9), D(26, 10), D(10, 11), 186990))
+        self.assertEqual(rows(a), [(D(28, 9), 'purchase', -201990, 'MUEBLERIA NORTE 24'), (D(1, 10), 'card_payment', 50000, 'MONTO CANCELADO'), (D(2, 10), 'purchase', -45000, 'TIENDAUNO'),
+                                   (D(5, 10), 'fee', -5000, 'Com Mantencion Tarjeta'), (D(6, 10), 'purchase', -35000, 'MUSICA EN LINEA'), (D(7, 10), 'purchase', -100000, 'COMIDA 12 DEL SUR')])
+        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_CARD_NEW.splitlines(), 'Santander'), 'x', TODAY)))
+        # Any charge left out is noticed, whichever page it is on.
+        for line in ('28/09/2026', '02/10/2026', '06/10/2026'):
+            text = '\n'.join(l for l in layouts.SANTANDER_CARD_NEW.splitlines() if line not in l)
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Santander'), 'x', TODAY)), line)
+
     def test_another_bank_with_the_same_official_order_is_not_taken_for_it(self):
         self.assertIsNone(read(layouts.CHILE_CARD, 'Banco de Chile'))
         self.assertIsNone(read(layouts.CHILE_CARD, ''))
@@ -96,7 +107,7 @@ class Templates(unittest.TestCase):
 
     def test_only_these_two_are_supported(self):
         got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander', 'BICE'))]
-        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD'])
+        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD', 'SANTANDER_CARD_NEW'])
         for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('BICE_ACCOUNT', 'BICE'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
 

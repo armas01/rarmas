@@ -78,11 +78,11 @@ def table(lines, end, value=pesos):
 
 def shop(text):
     """The shop, without the name of the company that took the payment for it."""
-    return re.sub(r'^(?:merpago|mercadopago|mp|sumup|payu|dlo|flow|getnet|transbank|tuu)\s?\*\s*', '', text, flags=re.I).strip() or text
+    return re.sub(r'^(?:merpago|mercadopago|mp|sumup|payu|dlo|flow|getnet|transbank|tuu)\s*\*\s*', '', text, flags=re.I).strip() or text
 
 
-def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=(), currency='CLP'):
+def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=(), currency='CLP', carried=None, charged=None):
     """One account of a statement. `rows`: [(day, amount, description, kind, whole purchase)]."""
     return {'type': type, 'product': product, 'ending': ending, 'other_endings': list(also), 'currency': currency, 'start': start, 'end': end, 'due': due, 'opening': opening, 'closing': closing,
-            'limit': limit, 'used': used, 'put_in': None, 'taken_out': None, 'dollar_rate': None,
+            'limit': limit, 'used': used, 'put_in': None, 'taken_out': None, 'carried': carried, 'charged': charged, 'dollar_rate': None,
             'movements': [{'date': day, 'name': shop(text), 'amount': amount, 'whole': abs(whole), 'kind': kind, 'category': ''} for day, amount, text, kind, whole in rows]}

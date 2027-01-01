@@ -18,7 +18,7 @@ def _movement(m, currency):
     return Movement(day=m['date'], kind=KINDS.get(m['kind'], m['kind']), amount=m['amount'], shop=tidy(m['name']), category=m['category'], total=max(abs(m['amount']), m['whole']), currency=m.get('currency', currency))
 
 
-def _gap(s, opening, closing):
+def _gap(s, opening, closing, carried=None, charged=None):
     """What is left unexplained, in the sign of a movement. None when the document does not print enough to tell."""
     if s.type == 'investment' or closing is None:
         return None
@@ -29,6 +29,8 @@ def _gap(s, opening, closing):
     # Issuers count the previous bill, its payment, both or neither. Any of them that matches is proof.
     unpaid = sum(r.amount for r in rows if r.kind != 'payment')
     gaps = [-closing - moved, -closing - unpaid] + ([opening - closing - moved, opening - closing - unpaid] if opening is not None else [])
+    gaps += [carried - closing - moved, carried - closing - unpaid] if carried is not None else []
+    gaps += [-charged - moved, -charged - unpaid] if charged is not None else []
     return 0 if any(abs(g) <= ROUNDING for g in gaps) else gaps[2] if opening is not None else gaps[1]
 
 
@@ -43,7 +45,7 @@ def statements(doc, ref, received):
         else:
             s.opening, s.closing = a['opening'], a['closing']
             s.added = a['put_in'] - a['taken_out'] if a['put_in'] is not None else None
-        s.fx, s.gap = a['dollar_rate'], _gap(s, a['opening'], a['closing'])
+        s.fx, s.gap = a['dollar_rate'], _gap(s, a['opening'], a['closing'], a.get('carried'), a.get('charged'))
         seen = {}
         for r in s.rows:
             same = (r.day, r.amount, clean(r.shop)[:24])

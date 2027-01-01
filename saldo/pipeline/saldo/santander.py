@@ -54,14 +54,15 @@ def _charges(lines, end):
             inside = True
         if re.search(r'informacion de pago|comprobante de pago', low):
             inside = False
-        # The place, the date, the shop and the amounts. With instalments the last one is what this month charges.
-        m = re.match(r'^(.{0,45}?)(?<!\d)(\d\d)/(\d\d)/(\d{4}|\d\d)\s+(\S.*)$', line)
+        # The place, the date, the shop and the amounts, each with its $. On some pages nothing separates the date from the shop.
+        m = re.match(r'^(.{0,45}?)(?<!\d)(\d\d)/(\d\d)/(\d{4})\s*([^\s$][^$]*)(\$.*)$', line)
         if not inside or not m or re.search(r'periodo|desde|hasta', clean(m[1])):
             continue
-        day, cells = to_day(m[4], m[3], m[2]), re.split(r'\s{2,}', re.sub(r'^\d{6,}\s+', '', m[5]), maxsplit=1)
-        values = money(re.sub(r'\b\d\d/\d\d\b', ' ', cells[1])) if len(cells) > 1 else []
+        day, name = to_day(m[4], m[3], m[2]), ' '.join(re.split(r'\s{3,}', m[5].strip())[0].split())
+        # With instalments the last amount is what this month charges, and the first the whole purchase.
+        values = money(re.sub(r'\b\d\d/\d\d\b', ' ', m[6]))
         if day is not None and values:
-            rows.append((min(day, end), -values[-1], cells[0], _kind(cells[0], -values[-1]), values[0]))
+            rows.append((min(day, end), -values[-1], name, _kind(name, -values[-1]), values[0]))
     return rows
 
 
@@ -76,6 +77,10 @@ def card(lines):
         return None
     before = _first(lines, r'monto facturado .{0,8}a pagar.{0,3} ?.?periodo anterior.?', money)
     due = _first(lines, r'pagar hasta', find_days)
+    # What the statement itself adds up: what was carried over, and the total of each numbered section of charges.
+    carried = _first(lines, r'saldo \w+ final periodo anterior', money)
+    sections = [_first(lines, rf'^\s*{n}\s*\.\s*{name}', money) for n, name in ((1, 'total operaciones'), (2, 'productos o servicios'), (3, 'cargos, comisiones'))]
     product = numbered[2].strip()
     return account('card', numbered[1], *period[:2], before[0] if before else None, pesos(billed[1]), _charges(lines, period[1]),
-                   product=product.title().replace('Worldmember', 'WorldMember') if product.isupper() else product, due=due[0] if due else None, limit=limits[0], used=limits[1])
+                   product=product.title().replace('Worldmember', 'WorldMember') if product.isupper() else product, due=due[0] if due else None, limit=limits[0], used=limits[1],
+                   carried=carried[0] if carried else None, charged=sum(s[-1] for s in sections if s) if sections[0] else None)
