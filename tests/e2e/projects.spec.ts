@@ -175,7 +175,7 @@ for (const count of [0, 1, 2]) {
           found.set(li.offsetTop, [...(found.get(li.offsetTop) ?? []), li.offsetWidth]);
         return { width: ul.clientWidth, widths: [...found.values()] };
       });
-      const gap = 24;
+      const gap = 32;
       for (const widths of rows.widths) {
         const filled = widths.reduce((a, b) => a + b, gap * (widths.length - 1));
         expect(Math.abs(filled - rows.width), JSON.stringify(rows)).toBeLessThan(3);

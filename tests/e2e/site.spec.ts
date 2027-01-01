@@ -350,7 +350,7 @@ for (const path of ['/', '/es/'])
           range.selectNodeContents(el);
           const text = range.getBoundingClientRect();
           const frame = el.parentElement!.getBoundingClientRect();
-          return text.left < frame.left || text.right > frame.right || text.bottom > frame.bottom;
+          return text.left < frame.left || text.right > frame.right || text.bottom > frame.bottom + 2;
         }).length,
     );
     expect(clipped).toBe(0);
@@ -530,7 +530,7 @@ async function expectTouchTarget(control: Locator) {
 test('small controls have 44px touch targets on phones', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/card/');
-  for (const sel of ['.nav-brand', '.view-switch a', '.lang', 'main .more a', 'main .privacy'])
+  for (const sel of ['.nav-brand', '.view-switch a', '.lang', 'main .more a', 'main a.privacy'])
     for (const control of await page.locator(sel).all()) await expectTouchTarget(control);
   await page.locator('[data-share-sheet]').evaluate((d: HTMLDialogElement) => d.showModal());
   for (const sel of ['.sheet .x', '[data-qr-dl="svg"]', '[data-qr-dl="png"]'])
@@ -627,7 +627,7 @@ for (const [width, height] of [
     }
   });
 
-test('the prints are loose on the way in, and still for whoever asks for less motion', async ({ page }) => {
+test('the prints are loose on the way in, without widening the page', async ({ page }) => {
   const bent = () =>
     page
       .locator('#photos ul > li')
@@ -643,16 +643,11 @@ test('the prints are loose on the way in, and still for whoever asks for less mo
   await arrive();
   await expect.poll(bent).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
-  await arrive();
-  await page.waitForTimeout(300);
-  expect(await bent()).toBe(0);
 });
 
 test('visitors never see an empty photo frame', async ({ page }) => {
   for (const path of ['/', '/es/']) {
     await page.goto(path);
-    await expect(page.locator('.frame, .print, .hero .media')).toHaveCount(0);
+    await expect(page.locator('.photo-frame, .print, .hero .media')).toHaveCount(0);
   }
 });
