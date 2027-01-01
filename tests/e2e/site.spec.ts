@@ -265,10 +265,12 @@ test('structured data describes the person', async ({ page }) => {
   expect(data.sameAs).toContain('https://www.instagram.com/rodo_armass/');
 });
 
-test('CV is downloadable', async ({ page }) => {
-  const res = await page.request.get('/cv/Rodo-Armas-CV.pdf');
-  expect(res.ok()).toBe(true);
-  expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-');
+test('the CV cannot be downloaded', async ({ page }) => {
+  expect((await page.request.get('/cv/Rodo-Armas-CV.pdf')).status()).toBe(404);
+  for (const path of ['/', '/es/', '/card/', '/es/card/']) {
+    await page.goto(path);
+    await expect(page.locator('a[href*=".pdf"]')).toHaveCount(0);
+  }
 });
 
 test.describe('Spanish', () => {
@@ -498,12 +500,9 @@ test('the dialogs show a focus ring too', async ({ page }) => {
 // ---------------------------------------------------------------- final fixes
 
 for (const prefix of ['', '/es'])
-  test(`CV and privacy links on ${prefix}/card/ stay on this host`, async ({ page }) => {
+  test(`the privacy link on ${prefix}/card/ stays on this host`, async ({ page }) => {
     await page.goto(`${prefix}/card/`);
-    await expect(page.locator('main .more a[href="/cv/Rodo-Armas-CV.pdf"]')).toBeVisible();
     await expect(page.locator(`main a[href="${prefix}/privacy/"]`)).toBeVisible();
-    await page.goto(`${prefix}/`);
-    await expect(page.locator('a[href="/cv/Rodo-Armas-CV.pdf"]')).toHaveCount(2);
   });
 
 /** Whether a finger 21px from the middle, in any direction, still lands on the control. */

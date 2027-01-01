@@ -453,7 +453,7 @@
       },
       {
         "title": "Qué agrega la cookie si aceptas",
-        "body": "Se guarda un código al azar en tu navegador, en una cookie llamada \"visitor\". Con él, el sitio registra tus visitas, las secciones que lees, los enlaces que usas (mi CV, correo, redes y proyectos), el sitio desde el que llegaste, el evento del enlace, tu idioma y si estás en un teléfono o un computador. Si escribes tu nombre, se guarda junto con eso. Lo uso para ver qué sirve de esta página y saber a quién conocí."
+        "body": "Se guarda un código al azar en tu navegador, en una cookie llamada \"visitor\". Con él, el sitio registra tus visitas, las secciones que lees, los enlaces que usas (correo, redes y proyectos), el sitio desde el que llegaste, el evento del enlace, tu idioma y si estás en un teléfono o un computador. Si escribes tu nombre, se guarda junto con eso. Lo uso para ver qué sirve de esta página y saber a quién conocí."
       },
       {
         "title": "Qué no se guarda nunca",
