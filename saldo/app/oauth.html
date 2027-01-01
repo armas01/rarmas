@@ -1,29 +1,60 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta name="referrer" content="no-referrer" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
+    name="robots"
+    content="noindex,nofollow"
+  /><meta name="referrer" content="no-referrer" />
   <meta
     http-equiv="Content-Security-Policy"
     content="default-src 'none';script-src 'self' https://accounts.google.com/gsi/client;frame-src https://accounts.google.com;connect-src https://accounts.google.com;font-src 'self';style-src 'self' https://accounts.google.com/gsi/style;base-uri 'none'"
   />
-  <title>Google · Saldo</title
-  ><link rel="stylesheet" href="style.css" />
-  <body>
-    <div class="wrap content">
+  <title>Connect Google · Saldo</title>
+  <link rel="stylesheet" href="style.css" />
+  <body class="google">
+    <main>
+      <div class="brand"><i>≋</i> Saldo</div>
       <article>
-        <h1>Gmail and Drive</h1>
-        <p>
-          Tick every box Google shows. Saldo reads emails from your banks, and in Drive it opens only
-          <strong>Personal/payslips</strong> and <strong>Personal/statements</strong>, where it also files
-          your statements. Google’s permission covers reading your whole Drive, because it has none for a
-          single folder.
-        </p>
-        <p>
-          Saldo cannot change or delete an email, or a file it did not make. This window closes by itself.
-        </p>
-        <button class="primary" id="authorize" disabled>Continue with Google</button>
-        <p id="info">Preparing Google sign-in…</p>
+        <h1>Connect Google</h1>
+        <p>This is all Saldo does with it.</p>
+        <ul>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            <div>
+              <strong>Finds statements in Gmail</strong>
+              <p id="senders">Only from the institutions it knows.</p>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            <div>
+              <strong>Uses two folders in Drive</strong>
+              <p>Reads Personal/payslips and Personal/statements, and files your statements in the second.</p>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            <div>
+              <strong>Changes nothing of yours</strong>
+              <p>It cannot edit or delete an email, or a file it did not make.</p>
+            </div>
+          </li>
+        </ul>
+        <p class="tip" id="tip">On Google’s next screen, <strong>tick every box</strong>.</p>
+        <button type="button" class="primary" id="authorize" disabled>Continue with Google</button>
+        <p id="info" role="status">Preparing Google…</p>
       </article>
-    </div>
+      <small>
+        Google’s Drive permission covers reading all of it, because there is none for a single folder.
+      </small>
+    </main>
     <script src="oauth.js"></script>
   </body>
 </html>

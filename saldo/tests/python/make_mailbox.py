@@ -3,6 +3,7 @@ import base64
 import json
 from pathlib import Path
 import layouts as L
+from docs import as_template
 from mails import RUT, RUT_DOTS, day, mail
 from pdfs import make_pdf
 
@@ -30,11 +31,13 @@ notices = [
     ('info@mercadopago.cl', 'Pago aprobado en TIENDA UNO', 'Pagaste $ 45.990 con tu tarjeta de crédito', D(2)),
     ('reply@info.bice.cl', 'Hicimos la transferencia', 'Monto $5.000 desde tu cuenta corriente', D(17)),
 ]
-# A bank nobody has seen before, and a bill that is not a statement.
+# A layout nobody has seen before, a bill from a sender that is not an institution, and a market report from one that is.
 AURORA = '\n'.join(['BANCO AURORA DEL SUR', 'ESTADO DE CUENTA   CUENTA VISTA DIGITAL', 'Titular: Ana Soto Prueba      N cuenta 00-123-98765', 'Periodo: 01/11/2026 - 30/11/2026', 'Saldo inicial      250.000',
                     'Fecha   Detalle                         Cargo        Abono       Saldo', '03/11   COMPRA JUMBO BILBAO             45.300                   204.700', '07/11   TRANSFERENCIA DE PEDRO ROJAS                 80.000      284.700',
                     '15/11   PAGO TARJETA CREDITO            100.000                  184.700', '30/11   INTERESES GANADOS                            312         185.012', 'Saldo final        185.012'])
 BILL = '\n'.join(['EMPRESA DE AGUAS INVENTADA', 'Boleta electronica por suministro de agua potable y alcantarillado', 'Consumo del periodo en metros cubicos 14', 'Direccion del servicio Calle Inventada 123 Santiago', 'Gracias por preferirnos. Recuerde cuidar el agua en verano, cada gota es importante para todos los vecinos del sector'] * 2)
+
+REPORT = '\n'.join(['YEARBOOK 2027 ACCIONES CHILENAS', 'Depositos, patrimonio y balance de la banca'] + ['Empresa inventada    12.345    67,8'] * 20)
 
 
 def make():
@@ -43,8 +46,9 @@ def make():
     messages, files, told = [], {}, {}
 
     def put(id, layout, doc, key=None, algorithm='RC4-128'):
-        files[id] = base64.urlsafe_b64encode(make_pdf(layout, key, algorithm, title=f'zq{id}qz')).decode()
-        told[f'zq{id}qz'] = doc
+        files[id] = base64.urlsafe_b64encode(make_pdf(f'{layout}\nzq{id}qz', key, algorithm, title=f'zq{id}qz')).decode()
+        if doc and doc['accounts']:
+            told[f'zq{id}qz'] = as_template(doc)
 
     def changed(name, *pairs):
         text = json.dumps(answers[name], ensure_ascii=False)
@@ -56,9 +60,9 @@ def make():
         id = f'5a{i:06x}'
         name = names.get(layout)
         messages.append(mail(sender, subject, body, when=when, id=id, files=['estado.pdf']))
-        doc = answers[name] if name else changed('CHILE_CARD', ('0000', '9090'), ('2026-12-23', '2026-11-23'), ('2026-11-24', '2026-10-24'), ('2026-11-25', '2026-10-25'))
+        doc = answers[name] if name else changed('CHILE_CARD', ('"ending": "0000"', '"ending": "9090"'), ('2026-12-23', '2026-11-23'), ('2026-11-24', '2026-10-24'), ('2026-11-25', '2026-10-25'))
         put(id, layout, doc, key, 'AES-128' if 'chile' in sender else 'RC4-128')
-    messages.append(mail('avisos@bancoaurora.example', 'Tu estado de cuenta de noviembre', 'Ábrelo con tu número de identidad.', when=D(4), id='b0000001', files=['aurora.pdf']))
+    messages.append(mail('avisos@tenpo.cl', 'Tu estado de cuenta de noviembre', 'Ábrelo con tu número de identidad.', when=D(4), id='b0000001', files=['aurora.pdf']))
     line = lambda date, text, amount, kind, category='Unclear': {'date': date, 'text': text, 'name': text, 'amount': amount, 'whole': abs(amount), 'kind': kind, 'category': category}
     put('b0000001', AURORA, {**answers['SANTANDER_ACCOUNT'], 'institution': 'Banco Aurora', 'color': '#7a1fa2', 'accounts': [{
         **{k: '' for k in answers['SANTANDER_ACCOUNT']['accounts'][0]}, 'type': 'sight', 'product': 'Cuenta Vista Digital', 'ending': '8765', 'other_endings': [], 'currency': 'CLP', 'start': '2026-11-01', 'end': '2026-11-30',
@@ -66,10 +70,12 @@ def make():
                                                                 line('2026-11-15', 'Pago tarjeta', -100000, 'card_payment'), line('2026-11-30', 'Intereses', 312, 'interest', 'Fees')]}]}, BODY)
     messages.append(mail('boletas@aguas.example', 'Tu estado de cuenta del agua', 'Adjuntamos tu boleta.', when=D(6), id='b0000002', files=['boleta.pdf']))
     put('b0000002', BILL, {'kind': 'other', 'institution': 'Aguas', 'color': '', 'accounts': [], 'payslip': answers['PAYSLIP']['payslip'] | {'month': '', 'net': ''}})
+    messages.append(mail('estudios@info.bice.cl', 'Yearbook 2027 Acciones chilenas', 'Nuestra vision del mercado.', when=D(21), id='b0000003', files=['yearbook.pdf']))
+    put('b0000003', REPORT, None)
     for i, (sender, subject, body, when) in enumerate(notices):
         messages.append(mail(sender, subject, body, when=when, id=f'a1{i:06x}'))
     messages.append(mail('mensajeria@santander.cl', 'Cartola', 'Tu cartola', when=D(20), id='f0000001', auth='mx.google.com; dmarc=fail header.from=santander.cl', files=['cartola.pdf']))
     # By hand or from Drive: a payslip whose net pay is one of the deposits, and a card statement that came by no email.
     put('payslip', L.PAYSLIP.replace('1.800.000', '1.250.000'), changed('PAYSLIP', ('1800000', '1250000')))
-    put('byhand', L.SANTANDER_CARD.replace('0000', '7070'), changed('SANTANDER_CARD', ('0000', '7070'), ('"Santander"', '"Banco Lejano"'), ('WorldMember Visa', 'Visa Signature')))
+    put('byhand', L.SANTANDER_CARD.replace('0000', '7070'), changed('SANTANDER_CARD', ('"ending": "0000"', '"ending": "7070"'), ('"Santander"', '"Banco Lejano"'), ('WorldMember Visa', 'Visa Signature')))
     return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told}, ensure_ascii=False)

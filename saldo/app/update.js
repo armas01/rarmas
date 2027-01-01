@@ -1,9 +1,10 @@
-// The pop-up: one path, nine steps, and a tray with one slip for each statement.
+// The pop-up: one path, eight steps, and a tray with one slip for each statement.
 import { h, shortDay } from './dom.js';
 import { createDrive } from './drive.js';
 import { createEngine } from './engine.js';
 import { gmail } from './gmail.js';
-import { createRun, STEPS } from './run.js';
+import { NAMES, SUPPORTED } from './institutions.js';
+import { createRun, isOpen, STEPS } from './run.js';
 import { createTray } from './tray.js';
 
 const ID_STEP = STEPS.indexOf('Open them');
@@ -41,7 +42,7 @@ function askGoogle(signal) {
 }
 
 /**
- * Opens the pop-up and starts at once. `app` gives: previous, today, secrets(), addSecret(text), leftOut(), stored(ref), reader(signal), pictures(accounts, signal),
+ * Opens the pop-up and starts at once. `app` gives: previous, today, secrets(), addSecret(text), leftOut(), stored(ref),
  * save(book, files), waiting, firstTime, backup(), touch(), done().
  */
 export function openUpdate(app) {
@@ -92,8 +93,6 @@ export function openUpdate(app) {
     engine,
     stored: app.stored,
     save: app.save,
-    reader: app.reader(stop.signal),
-    pictures: app.pictures,
     waiting: app.waiting,
     askId: async () =>
       !app.secrets().length &&
@@ -131,7 +130,21 @@ export function openUpdate(app) {
   const lead = h(
     'p',
     { class: 'quiet' },
-    'Your statements open on this device. Claude reads them through your own private service.',
+    'Your statements are opened and read on this device. Nothing in them is sent anywhere else.',
+  );
+  const scope = h(
+    'details',
+    { class: 'scope' },
+    h('summary', {}, 'What Saldo reads'),
+    ...SUPPORTED.map(([name, reads]) =>
+      h('p', {}, h('strong', {}, name), `: ${reads.join(' and ').toLowerCase()}.`),
+    ),
+    h(
+      'p',
+      {},
+      `Not supported yet: statements from ${NAMES.filter((n) => !SUPPORTED.some(([s]) => s === n)).join(', ')}. They are found and kept, and count once Saldo can read them.`,
+    ),
+    h('p', {}, 'Emails from anyone else are never opened.'),
   );
   const live = h('p', { class: 'sr', role: 'status' });
   const notes = h('div', { class: 'notes' });
@@ -141,6 +154,7 @@ export function openUpdate(app) {
     { class: 'update', 'aria-labelledby': 'updateTitle' },
     title,
     lead,
+    scope,
     tray.el,
     steps,
     notes,
@@ -257,9 +271,9 @@ export function openUpdate(app) {
     if (name === 'File in Drive') return [counts.filed, counts.filing];
     const all = run.papers();
     if (name === 'Open them') return [all.filter((p) => p.state).length, all.length];
-    if (name === 'Read with Claude') {
-      const open = all.filter((p) => p.state === 'opened' || p.state === 'read');
-      return [open.filter((p) => p.state === 'read').length, open.length];
+    if (name === 'Read them') {
+      const open = all.filter(isOpen);
+      return [open.filter((p) => p.state !== 'opened').length, open.length];
     }
     return [0, 0];
   }

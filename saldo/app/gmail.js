@@ -98,7 +98,7 @@ export async function gmail(
   { token, signal, onWait, fetch = globalThis.fetch, wait = sleep, pace = shared },
 ) {
   for (let attempt = 0; ; attempt++) {
-    await pace.take(cost(path), { signal });
+    await pace.take(cost(path), { signal, onWait: (ms) => ms > 1500 && onWait?.(ms, true) });
     let res;
     try {
       const limit = AbortSignal.timeout(30_000);

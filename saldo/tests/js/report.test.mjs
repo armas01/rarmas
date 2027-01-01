@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { said } from './said.mjs';
-import { CATEGORIES, categoryOf } from '../../app/categories.js';
+import { categoryOf } from '../../app/categories.js';
 import { coverage, payCandidates, report } from '../../app/report.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -338,7 +338,7 @@ test('money others sent you is listed, never counted as pay', () => {
   assert.deepEqual([r.received.map((x) => [x.shop, x.amount]), r.total.pay], [[['Ana', 30000]], 900000]);
 });
 
-test('a category comes from Claude, and your word wins', () => {
+test('a category comes from the name or the statement, and your word wins', () => {
   const p = { shop: 'X', kind: 'purchase', keys: ['k'], category: 'Groceries' };
   assert.equal(categoryOf(p), 'Groceries');
   assert.equal(categoryOf({ ...p, category: 'Something else' }), 'Unclear');
@@ -363,17 +363,4 @@ test('paying a card whose statements are not here counts as what you spent with 
   // Once its statements are here, their purchases count and the payment does not.
   assert.equal(make([pay], {}, { accounts: [{ key: 'a:card:7', bank: 'a', type: 'card' }] }).total.spend, 0);
   assert.equal(make([{ ...pay, own: true }]).total.spend, 0);
-});
-
-test('Claude is given the same categories the page knows', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const source = await readFile(
-    new URL('../../../supabase/functions/read-statements/read.ts', import.meta.url),
-    'utf8',
-  );
-  const list = /CATEGORIES = \[([^\]]*)\]/.exec(source)[1];
-  assert.deepEqual(
-    [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]),
-    CATEGORIES,
-  );
 });

@@ -1,5 +1,5 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["supabase/functions", "dist", "public/saldo"]
+  "exclude": ["dist", "public/saldo"]
 }

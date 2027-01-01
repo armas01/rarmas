@@ -1,4 +1,4 @@
-// One update: always these steps, in this order, whoever sent the statements. It knows nothing about the screen.
+// One update: always these steps, in this order, whoever sent the statements. It knows nothing about the screen, nor how any statement is read.
 import { EMAILS_A_MINUTE } from './gmail.js';
 
 export const STEPS = [
@@ -6,22 +6,21 @@ export const STEPS = [
   'Find statements',
   'Look in Drive',
   'Open them',
-  'Read with Claude',
+  'Read them',
   'Work out accounts',
   'Save encrypted',
-  'Find card pictures',
   'File in Drive',
 ];
-const [CONNECT, FIND, DRIVE, OPEN, READ, ACCOUNTS, SAVE, PICTURES, FILE] = STEPS.keys();
+const [CONNECT, FIND, DRIVE, OPEN, READ, ACCOUNTS, SAVE, FILE] = STEPS.keys();
 const AT_ONCE = 4;
-const READERS = 8; // statements Claude reads at the same time
+/** It opened, whatever became of it. */
+export const isOpen = (f) => ['opened', 'read', 'unsupported', 'mismatch'].includes(f.state);
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const bytesOf = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 /**
  * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
- * reader(original, plain, missed) -> what Claude read · pictures(accounts) -> how many were found
  * drive: list, download, file · canDrive() · hash(bytes) · known(ref): already kept on this device
  * toFile(book) -> [{ref, statement}] not in Drive yet · filed(refs)
  * save(book, files) · askId() -> whether there is now a number to open them with · waiting: PDFs still to read from before, as {ref, from, day}
@@ -38,8 +37,6 @@ export function createRun({
   engine,
   stored,
   save,
-  reader,
-  pictures = async () => 0,
   askId = async () => false,
   waiting = [],
   changed = () => {},
@@ -65,7 +62,7 @@ export function createRun({
     papers: () =>
       [...files.values()].map(({ ref, from, name, state, how, kind }) => ({
         ref,
-        name: name || from,
+        name: from || name,
         state,
         how,
         kind,
@@ -119,10 +116,12 @@ export function createRun({
     const minutes = Math.round(emails / EMAILS_A_MINUTE);
     return minutes < 1 ? ', less than a minute left' : `, about ${minutes} min left`;
   }
-  const paused = (i) => () => {
+  /** `ours`: Saldo slowing down by itself. While emails are read, the time left already says it. */
+  const paused = (i) => (ms, ours) => {
+    if (ours && i === FIND) return;
     if (!steps[i].text.includes('pause'))
       show(i, {
-        text: `${steps[i].text ? `${steps[i].text}. ` : ''}Gmail asked for a pause, continuing soon`,
+        text: `${steps[i].text ? `${steps[i].text}. ` : ''}${ours ? `Gmail’s limit for this minute, a pause of about ${Math.ceil(ms / 1000)} s` : 'Gmail asked for a pause, continuing soon'}`,
       });
   };
 
@@ -171,7 +170,7 @@ export function createRun({
         }
         seen.add(id);
         run.counts.scanned = seen.size;
-        show(FIND, { text: `${seen.size} of ${ids.length} read${left(ids.length - seen.size)}` });
+        show(FIND, { text: `${seen.size} of ${ids.length} emails checked${left(ids.length - seen.size)}` });
       },
     );
     for (const { ref, from = '', day = 0 } of waiting) {
@@ -183,7 +182,7 @@ export function createRun({
     const gone = missing ? `, ${missing} no longer in Gmail` : '';
     show(FIND, {
       state: missing ? 'notes' : 'done',
-      text: `${count(files.size, 'new PDF')} in ${count(ids.length, 'email')}${rejected}${gone}`,
+      text: `${files.size ? count(files.size, 'new PDF') : 'Nothing new'} from your institutions${rejected}${gone}`,
     });
   }
 
@@ -237,13 +236,17 @@ export function createRun({
 
   async function openOne(file, password) {
     const answer = await engine.file(file.ref, file.bytes, password);
-    Object.assign(file, { state: answer.state, how: answer.how, plain: answer.plain });
+    Object.assign(file, { state: answer.state, how: answer.how });
     return answer.state;
   }
 
   async function open() {
-    const text = () =>
-      `${[...files.values()].filter((f) => f.state === 'opened').length} of ${files.size} opened`;
+    const text = () => {
+      const all = [...files.values()];
+      const others = all.filter((f) => f.state === 'other').length;
+      const opened = all.filter((f) => isOpen(f)).length;
+      return `${opened} of ${files.size - others} opened${others ? `, ${others} not a statement` : ''}`;
+    };
     if (files.size) show(OPEN, { text: text() });
     for (const file of [...files.values()]) {
       if (file.state) continue;
@@ -269,8 +272,8 @@ export function createRun({
         if (await askId()) state = await openOne(file);
       }
       alive();
-      // Read before, or nothing to do with money.
-      if (state === 'known' || state === 'other') files.delete(file.ref);
+      if (state === 'known') files.delete(file.ref);
+      else if (state === 'other') file.bytes = null;
       else if (state === 'locked') note(file, 'Needs its password.', true);
       else if (state === 'unreadable') note(file, 'This PDF is damaged or too big.');
       show(OPEN, { text: text() });
@@ -281,53 +284,25 @@ export function createRun({
     });
   }
 
-  /** Claude reads one, and looks again when it does not add up. The better of the two readings stays. */
-  async function readOne(file) {
-    let doc;
-    try {
-      doc = await reader(file.bytes, file.plain);
-      alive();
-      let told = await engine.told(file.ref, doc);
-      if (told.missed) {
-        const again = await reader(file.bytes, file.plain, told.missed);
-        alive();
-        const second = await engine.told(file.ref, again);
-        // Still off: the first reading stands, with what is not itemised as a line of its own.
-        told = second.missed ? await engine.told(file.ref, doc) : second;
-      }
-      file.plain = null;
-      file.state = told.kind === 'other' ? 'other' : 'read';
-      Object.assign(file, {
-        name: told.name,
-        kind: told.kind,
-        missed: told.missed,
-        day: told.day ?? file.day,
-      });
-      if (told.kind === 'other') files.delete(file.ref);
-    } catch (error) {
-      if (!error.one) throw error;
-      file.state = 'unreadable';
-      note(file, error.message);
-    }
-  }
+  /** Each one with the template of its format. Without one it is kept, for when Saldo learns to read it. */
   async function read() {
-    const all = [...files.values()].filter((f) => f.plain);
-    const total = all.length;
+    const all = [...files.values()].filter((f) => f.state === 'opened');
     let n = 0;
-    if (total) show(READ, { text: `0 of ${total} read` });
-    await each(
-      all,
-      async (file) => {
-        await readOne(file);
-        show(READ, { text: `${++n} of ${total} read` });
-      },
-      READERS,
-    );
-    const off = [...files.values()].filter((f) => f.missed).length;
+    for (const file of all) {
+      const { state, name, kind = file.kind, day = file.day, dollars } = await engine.read(file.ref);
+      alive();
+      Object.assign(file, { state, kind, day, name: name || file.name });
+      if (state === 'other') file.bytes = null;
+      else if (state === 'mismatch') note(file, 'It does not add up, so its figures were left out.');
+      else if (dollars) note(file, 'Read in pesos. Its pages in dollars are not supported yet.');
+      show(READ, { text: `${++n} of ${all.length} looked at` });
+    }
+    const has = (state) => [...files.values()].filter((f) => f.state === state).length;
+    const later = has('unsupported');
     show(READ, {
       state: run.notes.length ? 'notes' : 'done',
-      text: total
-        ? `${total} read${off ? `, ${off} with an amount their bank does not itemise` : ', all add up'}`
+      text: all.length
+        ? `${has('read')} read and adding up${later ? `, ${later} not supported yet` : ''}`
         : 'Nothing new',
     });
   }
@@ -342,22 +317,11 @@ export function createRun({
   }
 
   async function store() {
-    await save(run.book, [...files.values()]);
+    await save(
+      run.book,
+      [...files.values()].filter((f) => f.state !== 'other'),
+    );
     show(SAVE, { state: 'done', text: 'Saved on this device' });
-  }
-
-  /** Nothing depends on the pictures, so a failure here never stops the update. */
-  async function picture() {
-    try {
-      const found = await pictures(run.book.accounts, stop.signal);
-      show(PICTURES, {
-        state: 'done',
-        text: found ? `${count(found, 'picture')} found` : 'Nothing to look for',
-      });
-    } catch (error) {
-      if (run.cancelled) throw error;
-      show(PICTURES, { state: 'notes', text: 'None found this time. Your cards are drawn instead.' });
-    }
   }
 
   /** Puts in Drive what the banks emailed. The accounts are already saved by now. */
@@ -397,7 +361,7 @@ export function createRun({
     });
   }
 
-  const work = [null, find, look, open, read, accounts, store, picture, keep];
+  const work = [null, find, look, open, read, accounts, store, keep];
 
   /** Starts, or continues where it stopped. The first call must come from a click: Google opens a window. */
   async function go() {
@@ -463,11 +427,11 @@ export function createRun({
       note(file, '');
       const all = [...files.values()];
       show(OPEN, {
-        text: `${all.filter((f) => f.state === 'opened' || f.state === 'read').length} of ${all.length} opened`,
+        text: `${all.filter((f) => isOpen(f)).length} of ${all.filter((f) => f.state !== 'other').length} opened`,
         ...(run.complete && { state: run.notes.length ? 'notes' : 'done' }),
       });
       // Halfway there are statements still to read: saving now would leave them out for good.
-      if (run.complete) for (const step of [read, accounts, store, picture, keep]) await step();
+      if (run.complete) for (const step of [read, accounts, store, keep]) await step();
       return true;
     } finally {
       run.running = false;

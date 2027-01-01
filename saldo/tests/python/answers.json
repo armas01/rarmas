@@ -1,858 +1,856 @@
 {
- "SANTANDER_CARD": {
-  "kind": "statement",
-  "institution": "Santander",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "card",
-    "product": "WorldMember Visa",
-    "ending": "0000",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-21",
-    "end": "2026-12-20",
-    "due": "2027-01-05",
-    "opening": "90000",
-    "closing": "110000",
-    "limit": "1000000",
-    "used": "200000",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-22",
-      "text": "Com Mantencion Tarjeta",
-      "name": "Com Mantencion Tarjeta",
-      "amount": -900,
-      "whole": 900,
-      "kind": "fee",
-      "category": "Fees"
-     },
-     {
-      "date": "2026-12-01",
-      "text": "MONTO CANCELADO",
-      "name": "MONTO CANCELADO",
-      "amount": 90000,
-      "whole": 90000,
-      "kind": "card_payment",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-02",
-      "text": "MERPAGO*TIENDAUNO",
-      "name": "MERPAGO*TIENDAUNO",
-      "amount": -45990,
-      "whole": 45990,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-03",
-      "text": "MUEBLERIA NORTE",
-      "name": "MUEBLERIA NORTE",
-      "amount": -40000,
-      "whole": 120000,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-04",
-      "text": "SUCURSAL 12 CENTRO",
-      "name": "SUCURSAL 12 CENTRO",
-      "amount": -33110,
-      "whole": 33110,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-05",
-      "text": "NOTA DE CREDITO",
-      "name": "NOTA DE CREDITO",
-      "amount": 10000,
-      "whole": 10000,
-      "kind": "refund",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "SANTANDER_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Santander",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "checking",
-    "product": "",
-    "ending": "3344",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-12-01",
-    "end": "2026-12-09",
-    "due": "",
-    "opening": "10000",
-    "closing": "60000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-12-02",
-      "text": "TRANSFERENCIA DE JUAN ROJAS",
-      "name": "TRANSFERENCIA DE JUAN ROJAS",
-      "amount": 1250000,
-      "whole": 1250000,
-      "kind": "transfer",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-05",
-      "text": "Transf a cuenta otro banco",
-      "name": "Transf a cuenta otro banco",
-      "amount": -1200000,
-      "whole": 1200000,
-      "kind": "transfer",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "SANTANDER_FOREIGN": {
-  "kind": "statement",
-  "institution": "Santander",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "checking",
-    "product": "",
-    "ending": "8877",
-    "other_endings": [],
-    "currency": "USD",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "1250.75",
-    "closing": "1250.75",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": []
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "CHILE_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Banco de Chile",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "checking",
-    "product": "",
-    "ending": "3344",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-10-30",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "10500",
-    "closing": "20000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-05",
-      "text": "PRIMA SEGURO PROTECCION",
-      "name": "PRIMA SEGURO PROTECCION",
-      "amount": -500,
-      "whole": 500,
-      "kind": "fee",
-      "category": "Fees"
-     },
-     {
-      "date": "2026-11-25",
-      "text": "CARGO POR PAGO TC",
-      "name": "CARGO POR PAGO TC",
-      "amount": -30000,
-      "whole": 30000,
-      "kind": "card_payment",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-25",
-      "text": "TRASPASO DE:ANA SOTO PRUEBA",
-      "name": "TRASPASO DE:ANA SOTO PRUEBA",
-      "amount": 40000,
-      "whole": 40000,
-      "kind": "transfer",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "CHILE_LINE": {
-  "kind": "statement",
-  "institution": "Banco de Chile",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "line",
-    "product": "",
-    "ending": "5566",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-10-30",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "0",
-    "closing": "0",
-    "limit": "500000",
-    "used": "20000",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": []
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "CHILE_CARD": {
-  "kind": "statement",
-  "institution": "Banco de Chile",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "card",
-    "product": "",
-    "ending": "0000",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-24",
-    "end": "2026-12-23",
-    "due": "2027-01-08",
-    "opening": "11900",
-    "closing": "0",
-    "limit": "2000000",
-    "used": "0",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-25",
-      "text": "MONTO CANCELADO",
-      "name": "MONTO CANCELADO",
-      "amount": 11900,
-      "whole": 11900,
-      "kind": "card_payment",
-      "category": "Unclear"
-     }
-    ]
-   },
-   {
-    "type": "card",
-    "product": "",
-    "ending": "0000",
-    "other_endings": [],
-    "currency": "USD",
-    "start": "2026-11-24",
-    "end": "2026-12-23",
-    "due": "",
-    "opening": "0.00",
-    "closing": "1242.50",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-30",
-      "text": "PAGO DOLARES",
-      "name": "PAGO DOLARES",
-      "amount": 20,
-      "whole": 20,
-      "kind": "card_payment",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-01",
-      "text": "TIENDA EXTERIOR",
-      "name": "TIENDA EXTERIOR",
-      "amount": -12.5,
-      "whole": 12.5,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-12-02",
-      "text": "HOTEL LEJANO",
-      "name": "HOTEL LEJANO",
-      "amount": -1250,
-      "whole": 1250,
-      "kind": "purchase",
-      "category": "Travel"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "BICE_ACCOUNT": {
-  "kind": "statement",
-  "institution": "BICE",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "checking",
-    "product": "",
-    "ending": "",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "100000",
-    "closing": "35000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-02",
-      "text": "Cargos Seguro por Linea Cred. Cta. Credito Linea Cred. Pact",
-      "name": "Cargos Seguro por Linea Cred. Cta. Credito Linea Cred. Pact",
-      "amount": -1500,
-      "whole": 1500,
-      "kind": "fee",
-      "category": "Fees"
-     },
-     {
-      "date": "2026-11-05",
-      "text": "Abono por transferencia de JUAN ROJAS DIAZ Rut desde Santand",
-      "name": "Abono por transferencia de JUAN ROJAS DIAZ Rut desde Santand",
-      "amount": 200000,
-      "whole": 200000,
-      "kind": "transfer",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-05",
-      "text": "Comercio",
-      "name": "Comercio",
-      "amount": -98000,
-      "whole": 98000,
-      "kind": "transfer",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-27",
-      "text": "Cargo por abono/pago de tarjeta de crédito terminada en 0000",
-      "name": "Cargo por abono/pago de tarjeta de crédito terminada en 0000",
-      "amount": -150500,
-      "whole": 150500,
-      "kind": "card_payment",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-28",
-      "text": "Toma de Fondos Mutuos Reg. Nro. por Internet el a las 10:00",
-      "name": "Toma de Fondos Mutuos Reg. Nro. por Internet el a las 10:00",
-      "amount": -10000,
-      "whole": 10000,
-      "kind": "invest",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-28",
-      "text": "Fintual",
-      "name": "Fintual",
-      "amount": -5000,
-      "whole": 5000,
-      "kind": "invest",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "TENPO_CARD": {
-  "kind": "statement",
-  "institution": "Tenpo",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "card",
-    "product": "",
-    "ending": "2222",
-    "other_endings": [
-     "1111"
+  "SANTANDER_CARD": {
+    "kind": "statement",
+    "institution": "Santander",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "card",
+        "product": "WorldMember Visa",
+        "ending": "0000",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-21",
+        "end": "2026-12-20",
+        "due": "2027-01-05",
+        "opening": "90000",
+        "closing": "110000",
+        "limit": "1000000",
+        "used": "200000",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-22",
+            "text": "Com Mantencion Tarjeta",
+            "name": "Com Mantencion Tarjeta",
+            "amount": -900,
+            "whole": 900,
+            "kind": "fee",
+            "category": "Fees"
+          },
+          {
+            "date": "2026-12-01",
+            "text": "MONTO CANCELADO",
+            "name": "MONTO CANCELADO",
+            "amount": 90000,
+            "whole": 90000,
+            "kind": "card_payment",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-02",
+            "text": "MERPAGO*TIENDAUNO",
+            "name": "MERPAGO*TIENDAUNO",
+            "amount": -45990,
+            "whole": 45990,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-03",
+            "text": "MUEBLERIA NORTE",
+            "name": "MUEBLERIA NORTE",
+            "amount": -40000,
+            "whole": 120000,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-04",
+            "text": "SUCURSAL 12 CENTRO",
+            "name": "SUCURSAL 12 CENTRO",
+            "amount": -33110,
+            "whole": 33110,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-05",
+            "text": "NOTA DE CREDITO",
+            "name": "NOTA DE CREDITO",
+            "amount": 10000,
+            "whole": 10000,
+            "kind": "refund",
+            "category": "Unclear"
+          }
+        ]
+      }
     ],
-    "currency": "CLP",
-    "start": "2026-11-21",
-    "end": "2026-12-20",
-    "due": "2027-01-05",
-    "opening": "0",
-    "closing": "112500",
-    "limit": "1500000",
-    "used": "112500",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-12-18",
-      "text": "COPEC CENTRO SANTIAGO",
-      "name": "COPEC CENTRO SANTIAGO",
-      "amount": -112500,
-      "whole": 112500,
-      "kind": "purchase",
-      "category": "Fuel"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "SANTANDER_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Santander",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "checking",
+        "product": "",
+        "ending": "3344",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-12-01",
+        "end": "2026-12-09",
+        "due": "",
+        "opening": "10000",
+        "closing": "60000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-12-02",
+            "text": "TRANSFERENCIA DE JUAN ROJAS",
+            "name": "TRANSFERENCIA DE JUAN ROJAS",
+            "amount": 1250000,
+            "whole": 1250000,
+            "kind": "transfer",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-05",
+            "text": "Transf a cuenta otro banco",
+            "name": "Transf a cuenta otro banco",
+            "amount": -1200000,
+            "whole": 1200000,
+            "kind": "transfer",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "SANTANDER_FOREIGN": {
+    "kind": "statement",
+    "institution": "Santander",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "checking",
+        "product": "",
+        "ending": "8877",
+        "other_endings": [],
+        "currency": "USD",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "1250.75",
+        "closing": "1250.75",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": []
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "CHILE_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Banco de Chile",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "checking",
+        "product": "",
+        "ending": "3344",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-10-30",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "10500",
+        "closing": "20000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-05",
+            "text": "PRIMA SEGURO PROTECCION",
+            "name": "PRIMA SEGURO PROTECCION",
+            "amount": -500,
+            "whole": 500,
+            "kind": "fee",
+            "category": "Fees"
+          },
+          {
+            "date": "2026-11-25",
+            "text": "CARGO POR PAGO TC",
+            "name": "CARGO POR PAGO TC",
+            "amount": -30000,
+            "whole": 30000,
+            "kind": "card_payment",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-25",
+            "text": "TRASPASO DE:ANA SOTO PRUEBA",
+            "name": "TRASPASO DE:ANA SOTO PRUEBA",
+            "amount": 40000,
+            "whole": 40000,
+            "kind": "transfer",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "CHILE_LINE": {
+    "kind": "statement",
+    "institution": "Banco de Chile",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "line",
+        "product": "",
+        "ending": "5566",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-10-30",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "0",
+        "closing": "0",
+        "limit": "500000",
+        "used": "20000",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": []
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "CHILE_CARD": {
+    "kind": "statement",
+    "institution": "Banco de Chile",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "card",
+        "product": "",
+        "ending": "0000",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-24",
+        "end": "2026-12-23",
+        "due": "2027-01-08",
+        "opening": "11900",
+        "closing": "0",
+        "limit": "2000000",
+        "used": "0",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-25",
+            "text": "MONTO CANCELADO",
+            "name": "MONTO CANCELADO",
+            "amount": 11900,
+            "whole": 11900,
+            "kind": "card_payment",
+            "category": "Unclear"
+          }
+        ]
+      },
+      {
+        "type": "card",
+        "product": "",
+        "ending": "0000",
+        "other_endings": [],
+        "currency": "USD",
+        "start": "2026-11-24",
+        "end": "2026-12-23",
+        "due": "",
+        "opening": "0.00",
+        "closing": "1242.50",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-30",
+            "text": "PAGO DOLARES",
+            "name": "PAGO DOLARES",
+            "amount": 20,
+            "whole": 20,
+            "kind": "card_payment",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-01",
+            "text": "TIENDA EXTERIOR",
+            "name": "TIENDA EXTERIOR",
+            "amount": -12.5,
+            "whole": 12.5,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-12-02",
+            "text": "HOTEL LEJANO",
+            "name": "HOTEL LEJANO",
+            "amount": -1250,
+            "whole": 1250,
+            "kind": "purchase",
+            "category": "Travel"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "BICE_ACCOUNT": {
+    "kind": "statement",
+    "institution": "BICE",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "checking",
+        "product": "",
+        "ending": "",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "100000",
+        "closing": "35000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-02",
+            "text": "Cargos Seguro por Linea Cred. Cta. Credito Linea Cred. Pact",
+            "name": "Cargos Seguro por Linea Cred. Cta. Credito Linea Cred. Pact",
+            "amount": -1500,
+            "whole": 1500,
+            "kind": "fee",
+            "category": "Fees"
+          },
+          {
+            "date": "2026-11-05",
+            "text": "Abono por transferencia de JUAN ROJAS DIAZ Rut desde Santand",
+            "name": "Abono por transferencia de JUAN ROJAS DIAZ Rut desde Santand",
+            "amount": 200000,
+            "whole": 200000,
+            "kind": "transfer",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-05",
+            "text": "Comercio",
+            "name": "Comercio",
+            "amount": -98000,
+            "whole": 98000,
+            "kind": "transfer",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-27",
+            "text": "Cargo por abono/pago de tarjeta de crédito terminada en 0000",
+            "name": "Cargo por abono/pago de tarjeta de crédito terminada en 0000",
+            "amount": -150500,
+            "whole": 150500,
+            "kind": "card_payment",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-28",
+            "text": "Toma de Fondos Mutuos Reg. Nro. por Internet el a las 10:00",
+            "name": "Toma de Fondos Mutuos Reg. Nro. por Internet el a las 10:00",
+            "amount": -10000,
+            "whole": 10000,
+            "kind": "invest",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-28",
+            "text": "Fintual",
+            "name": "Fintual",
+            "amount": -5000,
+            "whole": 5000,
+            "kind": "invest",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "TENPO_CARD": {
+    "kind": "statement",
+    "institution": "Tenpo",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "card",
+        "product": "",
+        "ending": "2222",
+        "other_endings": ["1111"],
+        "currency": "CLP",
+        "start": "2026-11-21",
+        "end": "2026-12-20",
+        "due": "2027-01-05",
+        "opening": "0",
+        "closing": "112500",
+        "limit": "1500000",
+        "used": "112500",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-12-18",
+            "text": "COPEC CENTRO SANTIAGO",
+            "name": "COPEC CENTRO SANTIAGO",
+            "amount": -112500,
+            "whole": 112500,
+            "kind": "purchase",
+            "category": "Fuel"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "CMR_CARD": {
+    "kind": "statement",
+    "institution": "Banco Falabella",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "card",
+        "product": "CMR Mastercard Premium",
+        "ending": "0000",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-09-25",
+        "end": "2026-10-24",
+        "due": "2026-11-10",
+        "opening": "100000",
+        "closing": "15000",
+        "limit": "3000000",
+        "used": "15000",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-10-02",
+            "text": "FERRETERIA SUR",
+            "name": "FERRETERIA SUR",
+            "amount": -15000,
+            "whole": 15000,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-10-05",
+            "text": "Pago Tarjeta Cmr",
+            "name": "Pago Tarjeta Cmr",
+            "amount": 100000,
+            "whole": 100000,
+            "kind": "card_payment",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "COPEC_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Copec Pay",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "prepaid",
+        "product": "",
+        "ending": "7788",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "1000",
+        "closing": "6000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-03",
+            "text": "Carga",
+            "name": "Carga",
+            "amount": 20000,
+            "whole": 20000,
+            "kind": "credit",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-04",
+            "text": "Combustible",
+            "name": "Combustible",
+            "amount": -15000,
+            "whole": 15000,
+            "kind": "purchase",
+            "category": "Fuel"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "PREX_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Prex",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "prepaid",
+        "product": "",
+        "ending": "9876",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "90",
+        "closing": "4000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-05",
+            "text": "Carga de saldo",
+            "name": "Carga de saldo",
+            "amount": 5000,
+            "whole": 5000,
+            "kind": "credit",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-08",
+            "text": "TIENDA DOS",
+            "name": "TIENDA DOS",
+            "amount": -1090,
+            "whole": 1090,
+            "kind": "purchase",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "TENPO_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Tenpo",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "prepaid",
+        "product": "",
+        "ending": "4321",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "600",
+        "closing": "7100",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-05",
+            "text": "Transferencia recibida",
+            "name": "Transferencia recibida",
+            "amount": 9000,
+            "whole": 9000,
+            "kind": "transfer",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-09",
+            "text": "KIOSCO TRES",
+            "name": "KIOSCO TRES",
+            "amount": -2500,
+            "whole": 2500,
+            "kind": "purchase",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "BICE_FUNDS": {
+    "kind": "statement",
+    "institution": "BICE Inversiones",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "investment",
+        "product": "",
+        "ending": "",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "4400000",
+        "closing": "5390000",
+        "limit": "",
+        "used": "",
+        "put_in": "1000000",
+        "taken_out": "0",
+        "dollar_rate": "1234.5",
+        "movements": []
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "FALABELLA_ACCOUNT": {
+    "kind": "statement",
+    "institution": "Banco Falabella",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "checking",
+        "product": "",
+        "ending": "8901",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-11-01",
+        "end": "2026-11-30",
+        "due": "",
+        "opening": "9500",
+        "closing": "12000",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-11-03",
+            "text": "COMPRA. KIOSCO CUATRO",
+            "name": "COMPRA. KIOSCO CUATRO",
+            "amount": -2500,
+            "whole": 2500,
+            "kind": "purchase",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-20",
+            "text": "TRANSFERENCIA DE LUIS PRUEBA",
+            "name": "TRANSFERENCIA DE LUIS PRUEBA",
+            "amount": 5000,
+            "whole": 5000,
+            "kind": "transfer",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "FINTUAL_VALUE": {
+    "kind": "statement",
+    "institution": "Fintual",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "investment",
+        "product": "",
+        "ending": "",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2026-12-30",
+        "end": "2026-12-30",
+        "due": "",
+        "opening": "",
+        "closing": "1260600",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": []
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "FINTUAL_MOVES": {
+    "kind": "statement",
+    "institution": "Fintual",
+    "color": "#0b4f8a",
+    "accounts": [
+      {
+        "type": "investment",
+        "product": "",
+        "ending": "",
+        "other_endings": [],
+        "currency": "CLP",
+        "start": "2024-08-11",
+        "end": "2026-12-31",
+        "due": "",
+        "opening": "",
+        "closing": "",
+        "limit": "",
+        "used": "",
+        "put_in": "",
+        "taken_out": "",
+        "dollar_rate": "",
+        "movements": [
+          {
+            "date": "2026-12-28",
+            "text": "",
+            "name": "",
+            "amount": 100000,
+            "whole": 100000,
+            "kind": "invest",
+            "category": "Unclear"
+          },
+          {
+            "date": "2026-11-15",
+            "text": "",
+            "name": "",
+            "amount": -50000,
+            "whole": 50000,
+            "kind": "divest",
+            "category": "Unclear"
+          },
+          {
+            "date": "2024-08-11",
+            "text": "",
+            "name": "",
+            "amount": 860000,
+            "whole": 860000,
+            "kind": "invest",
+            "category": "Unclear"
+          }
+        ]
+      }
+    ],
+    "payslip": {
+      "month": "",
+      "net": "",
+      "saved_before_pay": "",
+      "reimbursed_in_pay": ""
+    }
+  },
+  "PAYSLIP": {
+    "kind": "payslip",
+    "institution": "Empresa Inventada",
+    "color": "#333333",
+    "accounts": [],
+    "payslip": {
+      "month": "2026-11",
+      "net": "1800000",
+      "saved_before_pay": "250000",
+      "reimbursed_in_pay": "240000"
+    }
   }
- },
- "CMR_CARD": {
-  "kind": "statement",
-  "institution": "Banco Falabella",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "card",
-    "product": "CMR Mastercard Premium",
-    "ending": "0000",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-09-25",
-    "end": "2026-10-24",
-    "due": "2026-11-10",
-    "opening": "100000",
-    "closing": "15000",
-    "limit": "3000000",
-    "used": "15000",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-10-02",
-      "text": "FERRETERIA SUR",
-      "name": "FERRETERIA SUR",
-      "amount": -15000,
-      "whole": 15000,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-10-05",
-      "text": "Pago Tarjeta Cmr",
-      "name": "Pago Tarjeta Cmr",
-      "amount": 100000,
-      "whole": 100000,
-      "kind": "card_payment",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "COPEC_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Copec Pay",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "prepaid",
-    "product": "",
-    "ending": "7788",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "1000",
-    "closing": "6000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-03",
-      "text": "Carga",
-      "name": "Carga",
-      "amount": 20000,
-      "whole": 20000,
-      "kind": "credit",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-04",
-      "text": "Combustible",
-      "name": "Combustible",
-      "amount": -15000,
-      "whole": 15000,
-      "kind": "purchase",
-      "category": "Fuel"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "PREX_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Prex",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "prepaid",
-    "product": "",
-    "ending": "9876",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "90",
-    "closing": "4000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-05",
-      "text": "Carga de saldo",
-      "name": "Carga de saldo",
-      "amount": 5000,
-      "whole": 5000,
-      "kind": "credit",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-08",
-      "text": "TIENDA DOS",
-      "name": "TIENDA DOS",
-      "amount": -1090,
-      "whole": 1090,
-      "kind": "purchase",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "TENPO_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Tenpo",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "prepaid",
-    "product": "",
-    "ending": "4321",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "600",
-    "closing": "7100",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-05",
-      "text": "Transferencia recibida",
-      "name": "Transferencia recibida",
-      "amount": 9000,
-      "whole": 9000,
-      "kind": "transfer",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-09",
-      "text": "KIOSCO TRES",
-      "name": "KIOSCO TRES",
-      "amount": -2500,
-      "whole": 2500,
-      "kind": "purchase",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "BICE_FUNDS": {
-  "kind": "statement",
-  "institution": "BICE Inversiones",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "investment",
-    "product": "",
-    "ending": "",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "4400000",
-    "closing": "5390000",
-    "limit": "",
-    "used": "",
-    "put_in": "1000000",
-    "taken_out": "0",
-    "dollar_rate": "1234.5",
-    "movements": []
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "FALABELLA_ACCOUNT": {
-  "kind": "statement",
-  "institution": "Banco Falabella",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "checking",
-    "product": "",
-    "ending": "8901",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-11-01",
-    "end": "2026-11-30",
-    "due": "",
-    "opening": "9500",
-    "closing": "12000",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-11-03",
-      "text": "COMPRA. KIOSCO CUATRO",
-      "name": "COMPRA. KIOSCO CUATRO",
-      "amount": -2500,
-      "whole": 2500,
-      "kind": "purchase",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-20",
-      "text": "TRANSFERENCIA DE LUIS PRUEBA",
-      "name": "TRANSFERENCIA DE LUIS PRUEBA",
-      "amount": 5000,
-      "whole": 5000,
-      "kind": "transfer",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "FINTUAL_VALUE": {
-  "kind": "statement",
-  "institution": "Fintual",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "investment",
-    "product": "",
-    "ending": "",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2026-12-30",
-    "end": "2026-12-30",
-    "due": "",
-    "opening": "",
-    "closing": "1260600",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": []
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "FINTUAL_MOVES": {
-  "kind": "statement",
-  "institution": "Fintual",
-  "color": "#0b4f8a",
-  "accounts": [
-   {
-    "type": "investment",
-    "product": "",
-    "ending": "",
-    "other_endings": [],
-    "currency": "CLP",
-    "start": "2024-08-11",
-    "end": "2026-12-31",
-    "due": "",
-    "opening": "",
-    "closing": "",
-    "limit": "",
-    "used": "",
-    "put_in": "",
-    "taken_out": "",
-    "dollar_rate": "",
-    "movements": [
-     {
-      "date": "2026-12-28",
-      "text": "",
-      "name": "",
-      "amount": 100000,
-      "whole": 100000,
-      "kind": "invest",
-      "category": "Unclear"
-     },
-     {
-      "date": "2026-11-15",
-      "text": "",
-      "name": "",
-      "amount": -50000,
-      "whole": 50000,
-      "kind": "divest",
-      "category": "Unclear"
-     },
-     {
-      "date": "2024-08-11",
-      "text": "",
-      "name": "",
-      "amount": 860000,
-      "whole": 860000,
-      "kind": "invest",
-      "category": "Unclear"
-     }
-    ]
-   }
-  ],
-  "payslip": {
-   "month": "",
-   "net": "",
-   "saved_before_pay": "",
-   "reimbursed_in_pay": ""
-  }
- },
- "PAYSLIP": {
-  "kind": "payslip",
-  "institution": "Empresa Inventada",
-  "color": "#333333",
-  "accounts": [],
-  "payslip": {
-   "month": "2026-11",
-   "net": "1800000",
-   "saved_before_pay": "250000",
-   "reimbursed_in_pay": "240000"
-  }
- }
 }

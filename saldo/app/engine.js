@@ -1,5 +1,7 @@
 // The page's side of the Python worker.
 /* global __ENGINE__ */
+import { INSTITUTIONS } from './institutions.js';
+
 const { worker: WORKER, base: BASE, sources: SOURCES, wheels: WHEELS } = __ENGINE__;
 
 export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
@@ -52,6 +54,7 @@ export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
         today,
         secrets: JSON.stringify(secrets()),
         leftOut: JSON.stringify(leftOut()),
+        institutions: JSON.stringify(INSTITUTIONS),
       });
     } catch (error) {
       end(error.message);
@@ -63,12 +66,13 @@ export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
     know: ({ ref, from = '', day }) => call('know', { ref, from, day }),
     query: () => call('query'),
     message: (raw) => call('message', { raw }),
-    /** { state, how, plain }: `plain` is the PDF without its lock. */
+    /** { state, how }: whether it opened, and with what. */
     async file(ref, bytes, password) {
       await call('secrets', { secrets: JSON.stringify(secrets()) });
       return call('file', { ref, bytes, password });
     },
-    told: (ref, doc) => call('told', { ref, doc }),
+    /** { state }: read, unsupported, mismatch (it does not add up) or other (not a statement). */
+    read: (ref) => call('read', { ref }),
     finish: () => call('finish'),
     stop: () => end('cancelled'),
   };

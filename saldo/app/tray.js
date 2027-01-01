@@ -1,50 +1,48 @@
-// The tray: one paper slip for each PDF found, by who sent it. It fills as they open and Claude reads them.
+// The tray: one paper slip for each PDF found, by who sent it. A slip stays in its place and fills: half when it opens, whole once it is read.
 import { h } from './dom.js';
+import { isOpen } from './run.js';
 
 /** What a slip looks like. Each look has its own shape, so colour is never the only difference. */
 export const lookOf = (p) =>
-  p.state === 'read'
-    ? 'open'
-    : p.state === 'opened'
-      ? 'half'
-      : p.state === 'locked'
-        ? 'locked'
-        : p.state
-          ? 'odd'
-          : 'new';
+  ({ read: 'open', opened: 'half', unsupported: 'later', locked: 'locked', other: 'left' })[p.state] ??
+  (p.state ? 'odd' : 'new');
 
 export function tally(papers) {
   const n = (test) => papers.filter(test).length;
-  const payslips = n((p) => p.kind === 'payslip');
-  const opened = (p) => p.state === 'opened' || p.state === 'read';
+  const payslips = n((p) => p.kind === 'payslip' && p.state !== 'other');
   return {
-    found: papers.length - payslips,
+    found: papers.length - payslips - n((p) => p.state === 'other'),
     payslips,
+    sure: papers.every((p) => p.state),
     lines: [
-      ['new', n((p) => !p.state), 'still to open'],
+      ['new', n((p) => !p.state), 'to open'],
+      ['half', n(isOpen), 'opened'],
+      ['open', n((p) => p.state === 'read'), 'read'],
+      ['later', n((p) => p.state === 'unsupported'), 'not supported yet'],
       ['locked', n((p) => lookOf(p) === 'locked'), 'still locked'],
-      ['odd', n((p) => lookOf(p) === 'odd'), 'could not be read'],
-      ['half', n((p) => opened(p) && p.how === 'yours'), 'opened with your ID or a saved password'],
-      ['half', n((p) => opened(p) && p.how === 'password'), 'opened with a password you typed'],
-      ['half', n((p) => opened(p) && p.how === 'nothing'), 'without a password'],
-      ['open', n((p) => p.state === 'read'), 'read by Claude'],
+      ['odd', n((p) => lookOf(p) === 'odd'), 'could not be used'],
+      ['left', n((p) => p.state === 'other'), 'not a statement, left out'],
     ].filter(([, count]) => count),
   };
 }
 
+const MANY = 16; // from here on slips are drawn as plain bars, so that they fit
+const IN_VIEW = 5; // the same as in style.css
 const groupOf = (p) => (p.kind === 'payslip' ? 'Payslips' : p.name || 'From Drive');
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function createTray() {
   const head = h('p', { class: 'found' });
   const lines = h('ul', { class: 'tally' });
-  const rows = h('div', { class: 'slips', 'aria-hidden': 'true' });
+  const rows = h('ul', { class: 'slips', tabindex: '0', 'aria-label': 'By institution' });
+  const more = h('p', { class: 'more', hidden: true });
   const el = h(
     'section',
     { class: 'tray', 'aria-label': 'Statements found', hidden: true },
     head,
-    rows,
     lines,
+    rows,
+    more,
   );
   const slips = new Map();
   const groups = new Map();
@@ -53,11 +51,11 @@ export function createTray() {
   function group(name) {
     if (!groups.has(name)) {
       const g = {
-        row: h('div', { class: 'bank' }),
-        slips: h('span', { class: 'pile' }),
+        row: h('li', { class: 'bank' }),
+        slips: h('span', { class: 'pile', 'aria-hidden': 'true' }),
         n: h('span', { class: 'n' }),
       };
-      g.row.append(h('span', { class: 'name' }, name), g.slips, g.n);
+      g.row.append(h('span', { class: 'name', title: name }, name), g.slips, g.n);
       groups.set(name, g);
       rows.append(g.row);
     }
@@ -69,11 +67,12 @@ export function createTray() {
     if (now === before) return;
     before = now;
     el.hidden = !counts.emails && !papers.length;
-    const { found, payslips, lines: list } = tally(papers);
+    const { found, payslips, sure, lines: list } = tally(papers);
+    const from = new Set(papers.filter((p) => p.state !== 'other' && p.kind !== 'payslip').map(groupOf)).size;
     head.replaceChildren(
       ...[
-        h('strong', {}, many(found, 'statement')),
-        ` in ${many(counts.scanned, 'email')} read`,
+        h('strong', {}, sure && found ? many(found, 'statement') : `${many(found, 'PDF')} found`),
+        from > 0 && ` from ${many(from, 'institution')}`,
         payslips > 0 && `, and ${many(payslips, 'payslip')}`,
       ].filter(Boolean),
     );
@@ -93,8 +92,20 @@ export function createTray() {
     for (const g of groups.values()) {
       const all = g.slips.childElementCount;
       g.row.hidden = !all;
-      g.n.textContent = `${g.slips.querySelectorAll('[data-look=open]').length}/${all}`;
+      g.slips.classList.toggle('many', all > MANY);
+      g.slips.style.setProperty('--n', all);
+      const has = (look) => g.slips.querySelectorAll(`[data-look=${look}]`).length;
+      const wanted = all - has('left');
+      const text = !wanted
+        ? 'None'
+        : has('later') && !has('open')
+          ? 'Not yet'
+          : `${has('open')} of ${wanted}`;
+      if (g.n.textContent !== text) g.n.textContent = text;
     }
+    const below = [...groups.values()].filter((g) => !g.row.hidden).length - IN_VIEW;
+    more.hidden = below <= 0;
+    more.textContent = `Scroll for ${below} more`;
     lines.replaceChildren(
       ...list.map(([look, n, text]) =>
         h('li', {}, h('i', { class: 'slip', 'data-look': look, 'aria-hidden': 'true' }), `${n} ${text}`),

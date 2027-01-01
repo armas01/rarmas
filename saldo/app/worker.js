@@ -4,7 +4,7 @@ let py;
 let run;
 
 const work = {
-  async start({ base, wheels, sources, previous, today, secrets, leftOut }) {
+  async start({ base, wheels, sources, previous, today, secrets, leftOut, institutions }) {
     if (!py) {
       const { loadPyodide } = await import(`${base}pyodide.mjs`);
       py = await loadPyodide({ indexURL: base });
@@ -18,22 +18,14 @@ const work = {
       py.runPython('import sys; sys.path.insert(0, "/saldo")');
     }
     run?.destroy();
-    run = py.pyimport('saldo.run').Run(previous, today, secrets, leftOut);
+    run = py.pyimport('saldo.run').Run(previous, today, secrets, leftOut, institutions);
   },
   secrets: ({ secrets }) => void (run.secrets = py.pyimport('json').loads(secrets)),
   know: ({ ref, from, day }) => void run.know(ref, from, day),
   query: () => run.query(),
   message: ({ raw }) => JSON.parse(run.message(JSON.stringify(raw))),
-  file({ ref, bytes, password }) {
-    const answer = JSON.parse(run.file(ref, bytes, password ?? null));
-    const plain = run.plain;
-    if (plain) {
-      answer.plain = plain.toJs();
-      plain.destroy();
-    }
-    return answer;
-  },
-  told: ({ ref, doc }) => JSON.parse(run.told(ref, JSON.stringify(doc))),
+  file: ({ ref, bytes, password }) => JSON.parse(run.file(ref, bytes, password ?? null)),
+  read: ({ ref }) => JSON.parse(run.read(ref)),
   finish: () => JSON.parse(run.finish()),
 };
 

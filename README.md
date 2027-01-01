@@ -81,28 +81,26 @@ The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION`
 
 ## Saldo
 
-Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not committed. Python runs in the page. One private function, `read-statements`, lets Claude read the PDFs.
+Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not committed. Python runs in the page, and nothing in a statement leaves it.
 
 | Folder                  | What it is                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
 | `saldo/pipeline/saldo/` | Python: emails and PDFs in, accounts and movements out. No network, no storage                          |
-| `saldo/app/`            | The page: `run.js` (the nine steps), `update.js` (the pop-up), `accounts.js`, `ledger.js`, `cloud.js`   |
+| `saldo/app/`            | The page: `run.js` (the eight steps), `update.js` (the pop-up), `accounts.js`, `ledger.js`, `cloud.js`  |
 | `saldo/vendor/`         | The two Python libraries, checked against `SHA256SUMS` on every build                                   |
 | `saldo/tests/`          | Python tests run in the same Python the page uses, so none has to be installed. All people are invented |
 
-**Only statements count, and no institution is special.** Gmail is asked for emails with a PDF and a word about money. Each genuine one is opened in the page with the ID number and passwords in the vault (`passwords.py` tries their usual shapes). A PDF without words of a statement goes no further. Claude reads the rest, whatever bank they come from, so a new one needs no code. `reading.py` checks that each account adds up. If one does not, Claude looks again knowing by how much; what the statement still does not itemise becomes a line of its own.
+**Only statements count, each read by its own template.** `institutions.js` lists the senders whose emails are opened and what can be read from each. Gmail is asked for nobody else. Each genuine PDF is opened in the page with the ID number and passwords in the vault (`passwords.py` tries their usual shapes). `templates.py` lists the formats Saldo knows: today Santander's credit card and checking account, both in pesos (`santander.py`). `reading.py` checks that what was read adds up; if not, its figures are left out and the pop-up says so. A statement without a template shows as "not supported yet" and is kept.
 
-**The one tool.** `supabase/functions/read-statements/` runs in the project behind the private sign-in, with the secret `ANTHROPIC_API_KEY`. It answers only to the owner. It keeps nothing and logs no content. Each answer is kept encrypted on the device, so no document is paid for twice. It also finds the picture of a card online, and checks it by eye before using it. After changing it, deploy it again.
-
-When more can be read, raise `VERSION` in `run.py` and `app.js`: the next update then starts over, from the answers already kept. To have Claude read everything again, change `read-2` in `reader.js`. After changing layouts run `node saldo/tests/make-mailbox.mjs`.
+**Adding a template.** Write a function from lines to an account, add it to `templates.py` and to `reads` in `institutions.js`, and an invented example to `tests/python/layouts.py`. The next update reads what was kept, without Gmail. When something already read should be read again, raise `VERSION` in `run.py` and `app.js`. After changing layouts run `node saldo/tests/make-mailbox.mjs`. Real figures never enter the repository.
 
 Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.
 
-**What you spent and saved.** `saldo/app/report.js` works out pay, own spend, savings and coverage from the pipeline's book and your decisions (`state.money`). It is plain JavaScript, so a correction shows at once. Its first test is the worked example of the finance guide. Claude says the category of each purchase; your word wins (`categories.js`). Paying a card whose statements Saldo does not have counts as what you spent with it.
+**What you spent and saved.** `saldo/app/report.js` works out pay, own spend, savings and coverage from the pipeline's book and your decisions (`state.money`). It is plain JavaScript, so a correction shows at once. Its first test is the worked example of the finance guide. The category of a purchase comes from the words in its name; your word wins (`categories.js`). Paying a card whose statements Saldo does not have counts as what you spent with it.
 
-**One update for Google.** `run.js` goes through nine steps: Gmail, Drive (`drive.js`), reading, saving, filing. Drive needs the Google Drive API turned on in the Google Cloud project and two permissions: `drive.readonly`, and `drive.file`, which lets Saldo add files but not change or delete any it did not make. It opens only `Personal/payslips` and `Personal/statements`. Without Drive the update goes on with Gmail. `tray.js` shows each statement found, while it happens.
+**One update for Google.** `run.js` goes through eight steps: Gmail, Drive (`drive.js`), reading, saving, filing. Drive needs the Google Drive API turned on in the Google Cloud project and two permissions: `drive.readonly`, and `drive.file`, which lets Saldo add files but not change or delete any it did not make. It opens only `Personal/payslips` and `Personal/statements`. Without Drive the update goes on with Gmail. `tray.js` shows each statement found, while it happens.
 
-**What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on your payslips (against gym purchases). `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
+**What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on payslips read by an earlier version. `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
 
 **The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.
 

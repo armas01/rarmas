@@ -1,0 +1,72 @@
+"""Santander: the credit card in pesos and the checking account in pesos."""
+import re
+from .table import MONEY, account, kind_of, money, numbers, table
+from .text import clean, find_days, pesos, to_day
+
+
+def _first(lines, label, find):
+    for line in lines:
+        if (p := re.search(label, clean(line))) and (found := find(line[p.end():])):
+            return found
+    return None
+
+
+def checking(lines):
+    where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte peso', clean(l))), None)
+    period = next((d for l in lines[:20] if len(d := find_days(l)) == 2), None)
+    summary = next((numbers(lines[i + 1]) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), [])
+    if where is None or not period or len(summary) < 2:
+        return None
+    number = re.search(r'(?<!\d)\d-\d{3}-\d\d-\d{5}-\d(?!\d)', ' '.join(lines[where:where + 3]))
+    moved = table(lines, period[1])
+    if not number or moved is None:
+        return None
+    rows = []
+    for day, amount, text in moved:
+        # The branch and a document number come first; everything else is the description.
+        document = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
+        text = text[document.end():] if document else re.split(r'\s{3,}', text)[0]
+        rows.append((day, amount, ' '.join(text.split()), kind_of(text, amount), amount))
+    return account('checking', re.sub(r'\D', '', number[0])[-4:], *period, summary[0][2], summary[-1][2], rows)
+
+
+def _kind(text, amount):
+    s = clean(text)
+    if amount > 0:
+        return 'card_payment' if re.search(r'\bpago|cancelado|\babono', s) else 'refund'
+    return 'fee' if re.search(r'mantencion|comision|impuesto|seguro|\bprima\b|\bavance', s) else 'interest' if re.search(r'\binteres', s) else 'purchase'
+
+
+def _charges(lines, end):
+    rows, inside = [], False
+    for line in lines:
+        low = clean(line)
+        if re.search(r'periodo actual|total operaciones', low):
+            inside = True
+        if re.search(r'informacion de pago|comprobante de pago', low):
+            inside = False
+        # The place, the date, the shop and the amounts. With instalments the last one is what this month charges.
+        m = re.match(r'^(.{0,45}?)(?<!\d)(\d\d)/(\d\d)/(\d{4}|\d\d)\s+(\S.*)$', line)
+        if not inside or not m or re.search(r'periodo|desde|hasta', clean(m[1])):
+            continue
+        day, cells = to_day(m[4], m[3], m[2]), re.split(r'\s{2,}', re.sub(r'^\d{6,}\s+', '', m[5]), maxsplit=1)
+        values = money(re.sub(r'\b\d\d/\d\d\b', ' ', cells[1])) if len(cells) > 1 else []
+        if day is not None and values:
+            rows.append((min(day, end), -values[-1], cells[0], _kind(cells[0], -values[-1]), values[0]))
+    return rows
+
+
+def card(lines):
+    if not any(re.search(r'estado de cuenta\b.*tarjeta de credito', clean(l)) for l in lines[:40]):
+        return None
+    numbered = next((m for l in lines if (p := re.search(r'n\S? (?:de )?tarjeta de credito', clean(l))) and (m := re.search(r'(?:[Xx*\d]{4}\s+){3}(\d{4})(?!\d)\s*(.*)', l[p.end():]))), None)
+    limits = _first(lines, r'^\s*cupo total\b(?! avance)', lambda s: v if len(v := money(s)) >= 3 else None)
+    period = _first(lines, r'periodo facturado', lambda s: d if len(d := find_days(s)) >= 2 else None)
+    billed = _first(lines, r'monto total facturado(?: \(?o? ?a pagar\)?)?', lambda s: re.match(r'[^\d$-]*(?:\$\s*)?(' + MONEY + r')(?!\d)', s))
+    if not numbered or not limits or not period or not billed:
+        return None
+    before = _first(lines, r'monto facturado .{0,8}a pagar.{0,3} ?.?periodo anterior.?', money)
+    due = _first(lines, r'pagar hasta', find_days)
+    product = numbered[2].strip()
+    return account('card', numbered[1], *period[:2], before[0] if before else None, pesos(billed[1]), _charges(lines, period[1]),
+                   product=product.title().replace('Worldmember', 'WorldMember') if product.isupper() else product, due=due[0] if due else None, limit=limits[0], used=limits[1])

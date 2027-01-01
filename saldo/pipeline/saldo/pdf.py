@@ -1,11 +1,11 @@
-"""Opens a PDF and takes its lock off."""
+"""Opens a PDF and reads its text."""
 import io
 import logging
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader
 from pypdf.generic import ContentStream, DictionaryObject, NameObject
 
 logging.getLogger('pypdf').setLevel(logging.CRITICAL)
-MAX_BYTES, MAX_PAGES = 12_000_000, 60
+MAX_BYTES, MAX_PAGES = 12_000_000, 25
 MAX_DEPTH, MAX_OPERATIONS = 6, 400_000
 ALMOST_NOTHING = 80
 
@@ -16,6 +16,10 @@ class Locked(Exception):
 
 class Unreadable(Exception):
     pass
+
+
+class TooLong(Exception):
+    """Reports and contracts run to many pages. Statements do not."""
 
 
 def _unfold(page):
@@ -75,24 +79,21 @@ def _open(data, passwords):
 
 
 def unlock(data, passwords):
-    """The same PDF without its lock, the password that opened it, and the text of its first pages."""
+    """The password that opened it, and the text of each page."""
     if len(data) > MAX_BYTES or not data[:1024].lstrip().startswith(b'%PDF'):
         raise Unreadable('not a readable PDF')
     try:
         reader, password = _open(data, passwords)
         if len(reader.pages) > MAX_PAGES:
-            raise Unreadable('too many pages')
-        plain = data
-        if password is not None:
-            buffer = io.BytesIO()
-            PdfWriter(clone_from=reader).write(buffer)
-            plain = buffer.getvalue()
-        try:
-            text = ' '.join(_text(page) for page in reader.pages[:3])
-        except Exception:  # a page that only Claude can read
-            text = ''
-        return plain, password, text
-    except (Locked, Unreadable):
+            raise TooLong(len(reader.pages))
+        texts = []
+        for page in reader.pages:
+            try:
+                texts.append(_text(page))
+            except Exception:  # a page without text that can be read
+                texts.append('')
+        return password, texts
+    except (Locked, Unreadable, TooLong):
         raise
     except Exception as e:  # pypdf raises many kinds on a damaged file; none of them may stop the run
         raise Unreadable(type(e).__name__) from None

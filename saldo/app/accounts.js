@@ -258,7 +258,7 @@ export function accountsPage({
           'h2',
           {},
           outdated
-            ? 'Saldo now reads your statements with Claude'
+            ? 'Saldo now reads each statement with its own template'
             : ledger
               ? 'No accounts found yet'
               : 'See what you really have, in one place',
@@ -268,7 +268,7 @@ export function accountsPage({
           {},
           ledger
             ? 'No statements turned up in your email or Drive. Add a PDF, or try again when one arrives.'
-            : 'Saldo finds the statements you already get by email, from any institution, and Claude reads them.',
+            : 'Saldo finds the statements you already get by email and reads them on this device. Today it reads Santander’s credit card and checking account.',
         ),
         button,
         h('p', { class: 'quiet' }, 'Only statements count. Each one is filed in your Drive as it arrived.'),

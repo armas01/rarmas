@@ -1,6 +1,5 @@
 import { addSheet } from './add.js';
 import { accountsPage, detail, questions } from './accounts.js';
-import { artKey, keepArt, withoutArt } from './art.js';
 import { bankName, learn } from './banks.js';
 import {
   backUp,
@@ -15,7 +14,6 @@ import {
   readBackup,
   sendLink,
   statementBytes,
-  unlockFile,
 } from './cloud.js';
 import { h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
@@ -39,7 +37,6 @@ import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
 import { coverageGrid, purchaseSheet, spendingPage } from './spend.js';
-import { createReader, findPicture } from './reader.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
 
@@ -248,7 +245,7 @@ const firstDay = () => {
 };
 const spendView = { tab: 'top', period: '' };
 /** The book was made by this version, from statements alone. An older one waits for the next update. */
-const VERSION = 4;
+const VERSION = 5;
 const current = () => state.ledger?.version === VERSION;
 /** Saves one of your decisions about the money, and shows the figures again. */
 async function decide(message, change, key) {
@@ -571,7 +568,7 @@ function render() {
             'p',
             {},
             state.ledger
-              ? 'Saldo now works from your statements alone, read by Claude. Update once to work everything out again.'
+              ? 'Saldo now reads each statement with a template made for it. Update once to work everything out again.'
               : 'Update your accounts first: this page is worked out from your statements.',
           ),
           h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
@@ -961,53 +958,6 @@ async function addSecret(text) {
   await save();
 }
 const leftOut = () => state.leftOut ?? [];
-/** An encrypted text on this device. */
-const remember = async (name, value) =>
-  deviceFile(name, await lockFile(session.key, new TextEncoder().encode(JSON.stringify(value)))).then(
-    () => {},
-    () => {},
-  );
-const recall = async (name) => {
-  const kept = await deviceFile(name).catch(() => null);
-  if (!kept) return null;
-  return unlockFile(session.key, kept).then(
-    (bytes) => JSON.parse(new TextDecoder().decode(bytes)),
-    () => null,
-  );
-};
-const reader = (signal) => createReader({ hash: hex, recall, remember, signal });
-const LOOK_AGAIN = 60; // days before looking again for a picture that was not found
-/** Looks online for the picture of each card that has none. */
-async function pictures(accounts, signal) {
-  const places = (state.art ??= {});
-  const wanted = new Map(withoutArt(accounts).map((a) => [artKey(a), a]));
-  let found = 0;
-  for (const [key, a] of wanted) {
-    if (places[key] && !places[key].name && today - places[key].day < LOOK_AGAIN) continue;
-    const picture = await findPicture({ issuer: bankName(a.bank), product: a.product }, signal);
-    places[key] = { day: today };
-    if (picture) {
-      const name = `art-${(await hex(key)).slice(0, 24)}`;
-      await remember(name, picture);
-      places[key] = { day: today, name, page: picture.page };
-      showPicture(key, picture);
-      found++;
-    }
-    await save();
-  }
-  return found;
-}
-const showPicture = (key, { image, type }) =>
-  keepArt(
-    key,
-    URL.createObjectURL(new Blob([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], { type })),
-  );
-async function hangPictures() {
-  for (const [key, { name }] of Object.entries(state.art ?? {})) {
-    const picture = name && (await recall(name));
-    if (picture) showPicture(key, picture);
-  }
-}
 async function findDocument(ref) {
   const [id, index] = ref.split(':');
   const before = await hex(id + '#' + index); // how the previous Saldo named the same file
@@ -1062,7 +1012,7 @@ async function saveBook(book, files, byHand = false) {
   const next = applyLedger(store, book);
   const documents = (next.personal.state.documents ??= []);
   for (const f of files) {
-    if (!f.bytes || !f.state) continue;
+    if (!f.bytes || !f.state || f.state === 'other') continue;
     const known = await findDocument(f.ref);
     const entry = known
       ? documents.find((d) => d.name === known.name)
@@ -1114,8 +1064,6 @@ function update() {
       secrets,
       addSecret,
       leftOut,
-      reader,
-      pictures,
       stored: storedBytes,
       hash: hex,
       known: async (ref) => !!(await findDocument(ref)),
@@ -1183,7 +1131,6 @@ function addPdfs() {
   });
   const sheet = addSheet({
     engine,
-    reader: reader(),
     addSecret,
     hash: hex,
     today: dayNumber(),
@@ -1203,7 +1150,7 @@ function addPdfs() {
   sheet.showModal();
 }
 /** The way this version works out the book. MADE in run.py says the same. */
-const MADE = 4;
+const MADE = 5;
 /** An earlier version worked the book out differently. The same facts give the new one. */
 async function bringUpToDate() {
   if (!current() || state.ledger.made === MADE || updating) return;
@@ -1604,8 +1551,12 @@ $('#unlock').onsubmit = async (e) => {
     store.active = 'personal';
     // Chosen before Saldo could remember it: these wallets were to be left out.
     const mine = store.personal.state;
-    if (mine.ledger && mine.ledger.version !== VERSION)
-      mine.leftOut ??= ['Copec Pay', 'Prex', 'Mercado Pago'];
+    if (mine.ledger && mine.ledger.version !== VERSION) mine.leftOut ??= ['Copec Pay', 'Prex'];
+    // Mercado Pago was left out until it joined the institutions Saldo reads.
+    if (!mine.listed) {
+      mine.leftOut = mine.leftOut?.filter((x) => x !== 'Mercado Pago');
+      mine.listed = true;
+    }
     loadProfile();
     if (!saved || restoring) {
       if (!(await save())) throw Error();
@@ -1617,7 +1568,6 @@ $('#unlock').onsubmit = async (e) => {
     render();
     document.body.classList.remove('sealed');
     resetIdle();
-    hangPictures().then(render);
     bringUpToDate();
   } catch {
     session = null;

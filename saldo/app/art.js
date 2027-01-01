@@ -18,13 +18,6 @@ export function officialArt(a) {
   );
   return found ? { file: `art/cards/${found[2]}.webp`, shape: found[3] } : null;
 }
-/** Pictures found online and kept on this device: { 'bank|product': blob address }. */
-const found = new Map();
-export const artKey = (a) => `${a.bank}|${a.product.trim().toLowerCase()}`;
-export const keepArt = (key, url) => found.set(key, url);
-/** Cards with a name and no picture yet. */
-export const withoutArt = (accounts) =>
-  accounts.filter((a) => a.type === 'card' && a.product && !officialArt(a) && !found.has(artKey(a)));
 
 export function logo(bank, size = 32) {
   const b = look(bank);
@@ -36,8 +29,6 @@ export function art(a) {
   const real = officialArt(a);
   if (real)
     return h('span', { class: `card ${real.shape}` }, h('img', { src: real.file, alt: '', loading: 'lazy' }));
-  const mine = a.type === 'card' && found.get(artKey(a));
-  if (mine) return h('span', { class: 'card wide' }, h('img', { src: mine, alt: '' }));
   const b = look(a.bank);
   const card = a.type === 'card';
   return h(
