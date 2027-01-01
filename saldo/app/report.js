@@ -434,6 +434,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
 }
 
 const MEETS = 3; // days that may lie between the end of one statement and the start of the next
+const ONE = 33; // days in the period of one statement
 const LATE = 45; // days after the last statement in which the next one is still on its way
 const ENDED = 75; // and after which the account is taken as no longer in use
 const FORGOTTEN = 200; // the same for one whose statements you bring yourself: silence may only mean you forgot
@@ -451,7 +452,9 @@ function told(mine) {
     const start = s.start ?? s.end - 30;
     const last = spans.at(-1);
     const still = before?.closing != null && s.opening != null && before.closing === s.opening;
-    if (last && (start - last[1] - 1 <= MEETS || still)) last[1] = Math.max(last[1], s.end);
+    // A card that billed nothing sends no statement. The next one says so.
+    const nothing = s.type === 'card' && s.opening === 0 && start - last?.[1] - 1 <= ONE;
+    if (last && (start - last[1] - 1 <= MEETS || still || nothing)) last[1] = Math.max(last[1], s.end);
     else spans.push([start, s.end]);
     before = s;
   }

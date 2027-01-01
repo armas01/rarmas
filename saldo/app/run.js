@@ -141,8 +141,9 @@ export function createRun({
       const all = [];
       for (const { domains, ranges } of plan.searches)
         for (const [from, to] of ranges) {
+          // Not `filename:pdf`: Gmail goes by the name, and some send their PDF without an extension.
           // Gmail leaves out the day after `before`, and counts days where you are.
-          const q = `from:(${domains.join(' OR ')}) after:${slashed(from - 1)} before:${slashed(to + 2)} has:attachment filename:pdf -in:spam -in:trash -in:sent`;
+          const q = `from:(${domains.join(' OR ')}) after:${slashed(from - 1)} before:${slashed(to + 2)} has:attachment -in:spam -in:trash -in:sent`;
           let page = '';
           do {
             const params = new URLSearchParams({ q, maxResults: 100, ...(page && { pageToken: page }) });

@@ -21,7 +21,7 @@ def mail(sender, subject, html, when=None, id='aa11bb22', auth=None, files=()):
         auth = f'mx.google.com; dkim=pass header.i=@{domain}; spf=pass smtp.mailfrom=x@{domain}; dmarc=pass (p=REJECT) header.from={domain}'
     parts = [{'mimeType': 'text/html', 'body': {'data': b64(html), 'size': len(html)}}]
     for i, name in enumerate(files):
-        parts.append({'mimeType': 'application/octet-stream', 'filename': name, 'body': {'attachmentId': f'att{i}', 'size': 90000}})
+        parts.append({'mimeType': 'application/octet-stream' if '.' in name else 'application/pdf', 'filename': name, 'body': {'attachmentId': f'att{i}', 'size': 90000}})
     headers = [{'name': 'From', 'value': f'Bank <{sender}>'}, {'name': 'Subject', 'value': subject}]
     if auth:
         headers.append({'name': 'Authentication-Results', 'value': auth})

@@ -561,3 +561,42 @@ test('a list of deposits that goes back years does not make an account look new'
   assert.deepEqual(cover([s('f', 'investment', '2024-01-01', '2026-10-31')]), ['before']);
   assert.deepEqual(cover([s('p', 'pension', '2025-09-01', '2025-12-31')]), ['before']);
 });
+
+test('a card’s month without a statement is not missing when the next one says it billed nothing', () => {
+  const s = (start, end, opening) => ({
+    bank: 't',
+    type: 'card',
+    last4: '1',
+    start: day(start),
+    end: day(end),
+    opening,
+    closing: null,
+    used: 1,
+    rows: [{}],
+  });
+  const cover = (opening, from = '2026-11-22') =>
+    coverage({
+      ledger: {
+        facts: {
+          statements: [
+            s('2026-08-21', '2026-09-20', 5),
+            s('2026-09-21', '2026-10-21', 0),
+            s(from, '2026-12-21', opening),
+          ],
+        },
+        accounts: [{ key: 't:card:1', bank: 't', type: 'card', last4: '1', product: '' }],
+        movements: [],
+      },
+      today: day('2027-01-01'),
+      from: day('2026-08-01'),
+    });
+  assert.deepEqual(cover(0).gaps, []);
+  assert.ok(cover(0).closed.has('2026-11'));
+  // It billed something, or nothing is known about more than one statement.
+  assert.deepEqual(
+    cover(9000).gaps.map((g) => g.months),
+    [['2026-11']],
+  );
+  assert.equal(cover(null).gaps.length, 1);
+  assert.equal(cover(0, '2026-12-20').gaps.length, 1);
+});

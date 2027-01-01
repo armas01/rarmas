@@ -196,6 +196,9 @@ class Tenpo(unittest.TestCase):
         self.assertEqual((a['opening'], a['closing'], a['limit'], a['used'], a['holder']), (0, 112500, 1500000, 112500, 'ANA SOTO PRUEBA'))
         self.assertEqual(rows(a), [(D(18), 'purchase', -112500, 'COPEC CENTRO SANTIAGO')])
 
+    def test_the_bill_before_is_kept(self):
+        self.assertEqual(statements(find(layouts.TENPO_CARD.splitlines(), 'Tenpo', TODAY), 'x', TODAY)[0].opening, 0)
+
     def test_a_missed_line_is_noticed(self):
         proof = lambda text: adds_up(statements(find(text.splitlines(), 'Tenpo', TODAY), 'x', TODAY))
         for text in (layouts.TENPO_ACCOUNT, layouts.TENPO_ACCOUNT_OLD.replace('\t', ' '), layouts.TENPO_CARD):

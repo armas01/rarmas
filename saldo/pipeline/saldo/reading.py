@@ -43,6 +43,7 @@ def statements(doc, ref, received):
                       rows=[_movement(m, a['currency']) for m in a['movements'] if m['amount']], also=a['other_endings'], received=received, holder=a.get('holder', ''), ref=f'{ref}#{i}' if i else ref)
         if s.type in OWED:
             s.limit, s.used, s.billed, s.due = a['limit'], a['used'], a['closing'], a['due']
+            s.opening = a['opening']  # what the one before billed
         else:
             s.opening, s.closing = a['opening'], a['closing']
             s.added = a['put_in'] - a['taken_out'] if a['put_in'] is not None else None

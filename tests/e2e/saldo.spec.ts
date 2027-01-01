@@ -90,8 +90,11 @@ async function fakeGmail(
     const status = answer(path);
     if (status) return route.fulfill({ status, json: {}, headers: cors });
     const [, id, attachment] = path.split('/');
+    // As Gmail does: it goes by the name of the file, and not by what it is.
+    const named = /filename:pdf/.test(new URL(route.request().url()).searchParams.get('q') ?? '');
+    const found = messages.filter((m) => !named || /"filename":"[^"]*\.pdf"/.test(JSON.stringify(m)));
     const json = !id
-      ? { messages: messages.map((m) => ({ id: m.id })) }
+      ? { messages: found.map((m) => ({ id: m.id })) }
       : attachment
         ? { data: box.files[id] }
         : messages.find((m) => m.id === id);

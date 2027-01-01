@@ -59,7 +59,8 @@ def make():
     for i, (sender, subject, body, when, layout, key) in enumerate(statements):
         id = f'5a{i:06x}'
         name = names.get(layout)
-        messages.append(mail(sender, subject, body, when=when, id=id, files=['estado.pdf']))
+        # Tenpo's card comes in a file without an extension.
+        messages.append(mail(sender, subject, body, when=when, id=id, files=['Estado de cuenta' if layout is L.TENPO_CARD else 'estado.pdf']))
         doc = answers[name] if name else changed('CHILE_CARD', ('"ending": "0000"', '"ending": "9090"'), ('2026-12-23', '2026-11-23'), ('2026-11-24', '2026-10-24'), ('2026-11-25', '2026-10-25'))
         put(id, layout, doc, key, 'AES-128' if 'chile' in sender else 'RC4-128')
     messages.append(mail('avisos@tenpo.cl', 'Tu estado de cuenta de noviembre', 'Ábrelo con tu número de identidad.', when=D(4), id='b0000001', files=['aurora.pdf']))
