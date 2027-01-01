@@ -2618,7 +2618,13 @@ body.dark {
   border-radius: 4px 4px 0 0;
   background: var(--pale);
 }
-.trend [aria-current] i {
+.trend i.minus {
+  background: color-mix(in srgb, var(--amber) 45%, var(--surface));
+}
+.trend [aria-current] i.minus {
+  background: var(--amber);
+}
+.trend [aria-current] i:not(.minus) {
   background: var(--green);
 }
 .trend span {

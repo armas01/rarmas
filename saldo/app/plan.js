@@ -49,6 +49,7 @@ export function planOf({ book, uses, today }) {
     for (const a of mine) {
       const own = book.facts.statements.filter((s) => isOf(s, a, book.moved));
       have += own.length;
+      if (use.asked) continue; // it comes when you ask for it, so no month of it can be missing
       const lacks =
         a.type === 'investment'
           ? () => {

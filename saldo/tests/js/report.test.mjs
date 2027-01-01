@@ -501,3 +501,31 @@ test('every figure can be opened: its movements add up to it', () => {
     [r.total.fees, r.total.refunds, r.total.invested, r.total.pay],
   );
 });
+
+test('an investment valued only when you ask is asked for again once its value is old', () => {
+  const cover = (today) =>
+    coverage({
+      ledger: {
+        facts: { statements: [] },
+        accounts: [
+          {
+            key: 'f:investment:',
+            bank: 'f',
+            type: 'investment',
+            last4: '',
+            product: 'Fund',
+            as_of: day('2026-12-30'),
+          },
+        ],
+        movements: [],
+      },
+      today: day(today),
+      from: day('2026-08-01'),
+      onDemand: (a) => a.bank === 'f',
+    });
+  assert.deepEqual(cover('2027-01-20').bring, []);
+  assert.deepEqual(
+    cover('2027-02-10').bring.map((b) => [b.name, b.ask]),
+    [['Fund', true]],
+  );
+});

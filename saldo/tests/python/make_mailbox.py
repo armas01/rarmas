@@ -75,7 +75,12 @@ def make():
     for i, (sender, subject, body, when) in enumerate(notices):
         messages.append(mail(sender, subject, body, when=when, id=f'a1{i:06x}'))
     messages.append(mail('mensajeria@santander.cl', 'Cartola', 'Tu cartola', when=D(20), id='f0000001', auth='mx.google.com; dmarc=fail header.from=santander.cl', files=['cartola.pdf']))
+    # Fintual's two certificates, which only some tests send.
+    for name, layout in (('fintual1', L.FINTUAL_VALUE), ('fintual2', L.FINTUAL_MOVES)):
+        put(name, layout, None)
+    extra = [mail('hola@fintual.com', subject, 'Te envío el certificado que pediste.', when=day(2027, 1, 1), id=name, files=['certificado.pdf'])
+             for name, subject in (('fintual1', 'Certificado de Inversión'), ('fintual2', 'Certificado de Transacciones'))]
     # By hand or from Drive: a payslip whose net pay is one of the deposits, and a card statement that came by no email.
     put('payslip', L.PAYSLIP.replace('1.800.000', '1.250.000'), changed('PAYSLIP', ('1800000', '1250000')))
     put('byhand', L.SANTANDER_CARD.replace('0000', '7070'), changed('SANTANDER_CARD', ('"ending": "0000"', '"ending": "7070"'), ('"Santander"', '"Banco Lejano"'), ('WorldMember Visa', 'Visa Signature')))
-    return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told}, ensure_ascii=False)
+    return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told, 'extra': extra}, ensure_ascii=False)

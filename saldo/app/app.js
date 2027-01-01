@@ -39,6 +39,7 @@ import { coverage, monthOf, payCandidates, report } from './report.js';
 import { createDeep } from './deep.js';
 import { USABLE } from './institutions.js';
 import { planOf } from './plan.js';
+import { savingsBy } from './savings.js';
 import { coverageGrid, purchaseSheet } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
@@ -293,16 +294,53 @@ function openPurchase(r, sent) {
 /** What you said you use, of what Saldo can read. Everything, until you say otherwise. */
 const uses = () => USABLE.map((u) => u.id).filter((id) => !(state.notUsed ?? []).includes(id));
 const unused = (a) => (state.notUsed ?? []).includes(`${a.bank.split('-')[0]}:${a.type}`);
+/** Valued only when you ask for its certificates. */
+const onDemand = (a) => USABLE.some((u) => u.asked && a.bank === u.key && a.type === u.type);
 async function setUse(id, on) {
   state.notUsed = on ? (state.notUsed ?? []).filter((x) => x !== id) : [...(state.notUsed ?? []), id];
   await finish(on ? 'The next update looks for it' : 'No longer looked for');
   $(`[data-use="${id}"]`)?.focus();
 }
+/** The savings of a month, or of every closed month together. */
+function savingsOver(closed) {
+  const of = savingsBy({ ledger: state.ledger });
+  return (month) => {
+    if (month !== 'all') return of(month);
+    const each = [...closed].map(of);
+    const add = (pick) => each.reduce((n, s) => n + pick(s), 0);
+    const join = (list, field) =>
+      (each[0]?.[list] ?? []).map(({ key }, i) => ({ key, [field]: add((s) => s[list][i][field]) }));
+    return {
+      ...Object.fromEntries(
+        ['net', 'added', 'cash', 'cards', 'earned', 'interest'].map((k) => [k, add((s) => s[k])]),
+      ),
+      accounts: join('accounts', 'change'),
+      debts: join('debts', 'change'),
+      investments: (each[0]?.investments ?? []).map(({ key }, i) => {
+        const mine = each.map((s) => s.investments[i]);
+        const known = mine.filter((x) => x.earned !== null);
+        return {
+          key,
+          added: add((s) => s.investments[i].added),
+          earned: known.length ? known.reduce((n, x) => n + x.earned, 0) : null,
+          fromBank: mine.some((x) => x.fromBank),
+          items: mine.flatMap((x) => x.items).sort((a, b) => b.day - a.day),
+        };
+      }),
+    };
+  };
+}
 /** Everything the pages are drawn from, worked out once for each drawing. Only closed months are in `report`. */
 function figures() {
-  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay(), unused };
+  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay(), unused, onDemand };
   const cover = coverage(all);
-  return { ...all, cover, every: report(all), report: report({ ...all, only: cover.closed }) };
+  return {
+    ...all,
+    cover,
+    every: report(all),
+    report: report({ ...all, only: cover.closed }),
+    savings: savingsOver(cover.closed),
+  };
 }
 const asked = () =>
   questions({
@@ -328,6 +366,11 @@ const deep = createDeep(() => {
   const months_ = new Map();
   return {
     report: all.report,
+    ledger: state.ledger,
+    savings: all.savings,
+    onDemand,
+    nameOf: (a) => accountName(a) + (a.last4 ? ` ${a.last4}` : ''),
+    openAccount,
     of: (month) => months_.get(month) ?? months_.set(month, shownPeriod(all, month)).get(month),
     edit: (r, from, sent) => openPurchase(r, sent === true),
     restore: (r) =>
@@ -1453,7 +1496,7 @@ function drawAccounts() {
     update,
     add: addPdfs,
     coverage: current()
-      ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay(), unused }))
+      ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay(), unused, onDemand }))
       : null,
     busy: !!updating,
     uses: uses(),

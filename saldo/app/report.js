@@ -28,7 +28,7 @@ export function nextMonth(month) {
   const [y, m] = month.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
-const isCard = (account) => /:(card|line|loan):/.test(account);
+export const isCard = (account) => /:(card|line|loan):/.test(account);
 const decided = (m, answers) => m.keys.map((k) => answers?.[k]).find((v) => v !== undefined);
 
 /** A payer's name without the words banks add around it. */
@@ -69,7 +69,7 @@ export function payCandidates(movements) {
 }
 
 /** The peso value of an amount in cents of a dollar, with the closing rate nearest to that day. */
-function converter(statements) {
+export function converter(statements) {
   const rates = statements.filter((s) => s.fx).map((s) => [s.end, s.fx]);
   return (cents, day) => {
     if (!rates.length) return null;
@@ -79,7 +79,7 @@ function converter(statements) {
 }
 
 /** A purchase in instalments shows up once a month with its original date. It counts once, whole. */
-function wholePurchases(movements) {
+export function wholePurchases(movements) {
   const groups = new Map();
   const out = [];
   for (const m of movements) {
@@ -458,9 +458,9 @@ function told(mine) {
 }
 
 /**
- * What the statements cover. For each account and month: found, part, empty (no movements), missing, misread (found, but its figures could not be used), later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it. `unused(account)`: you said you no longer use it, so nothing more is expected.
+ * What the statements cover. For each account and month: found, part, empty (no movements), missing, misread (found, but its figures could not be used), later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it. `unused(account)`: you said you no longer use it, so nothing more is expected. `onDemand(account)`: its value comes only when you ask for it.
  */
-export function coverage({ ledger, money = {}, today, from, unused = () => false }) {
+export function coverage({ ledger, money = {}, today, from, unused = () => false, onDemand = () => false }) {
   const months = [];
   for (let m = monthOf(from); m <= monthOf(today); m = nextMonth(m)) months.push(m);
   const moved = ledger.moved ?? {};
@@ -543,6 +543,16 @@ export function coverage({ ledger, money = {}, today, from, unused = () => false
         bring.push({ ...who, bank: a.bank, since: last });
       return { ...who, cells };
     });
+  for (const a of ledger.accounts)
+    if (a.type === 'investment' && onDemand(a) && !unused(a) && a.as_of && today >= a.as_of + NEXT)
+      bring.push({
+        key: a.key,
+        name: a.product || bankName(a.bank),
+        last4: '',
+        bank: a.bank,
+        since: a.as_of,
+        ask: true,
+      });
   const closed = new Set(
     months.filter(
       (m) => m < monthOf(today) && ((seen.has(m) && !needs[m].length) || money.closed?.[m] !== undefined),

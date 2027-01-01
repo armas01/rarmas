@@ -6,6 +6,7 @@ import saldo
 from docs import as_template
 from mails import RUT, day, mail
 from pdfs import drawn_inside, make_pdf
+from saldo.ledger import build
 from saldo.passwords import candidates
 from saldo.pdf import Locked, Unreadable, unlock
 from saldo.reading import adds_up, slug, statements
@@ -167,8 +168,29 @@ class Templates(unittest.TestCase):
     def test_only_these_are_supported(self):
         got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander'))]
         self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD', 'SANTANDER_CARD_NEW'])
-        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
+        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
+
+
+class Fintual(unittest.TestCase):
+    def test_what_it_is_worth(self):
+        a = read(layouts.FINTUAL_VALUE, 'Fintual')
+        self.assertEqual((a['type'], a['closing'], a['opening'], a['start'], a['end'], a['movements']), ('investment', 1260600, None, D(30), D(30), []))
+
+    def test_every_deposit_and_withdrawal_but_not_moves_between_goals(self):
+        a = read(layouts.FINTUAL_MOVES, 'Fintual')
+        self.assertEqual((a['closing'], a['start'], a['end']), (None, D(11, 8, 2024), D(31)))
+        self.assertEqual([(m['date'], m['kind'], m['amount']) for m in a['movements']], [(D(28), 'invest', 100000), (D(15, 11), 'divest', -50000), (D(11, 8, 2024), 'invest', 860000)])
+
+    def test_together_they_give_what_was_earned(self):
+        both = [statements(find(text.splitlines(), 'Fintual', D(31)), ref, D(31))[0] for ref, text in (('v:0', layouts.FINTUAL_VALUE), ('m:0', layouts.FINTUAL_MOVES))]
+        self.assertTrue(adds_up(both))
+        [a] = build(both)['accounts']
+        self.assertEqual((a['key'], a['balance'], a['put_in'], a['gain'], a['since']), ('fintual:investment:', 1260600, 910000, 350600, D(11, 8, 2024)))
+
+    def test_one_that_does_not_add_up_is_noticed(self):
+        for text in (layouts.FINTUAL_VALUE.replace('$50.000', '$40.000'), layouts.FINTUAL_MOVES.replace('100,0000', '90,0000'), layouts.FINTUAL_MOVES.replace('Retiro', 'Otra cosa')):
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Fintual', TODAY), 'x', TODAY)), text[:30])
 
 
 class Debt(unittest.TestCase):
@@ -263,7 +285,7 @@ class TheRun(unittest.TestCase):
 
     def test_institutions_are_named_only_where_they_belong(self):
         for path in Path(saldo.__file__).parent.glob('*.py'):
-            if path.name not in ('templates.py', 'santander.py', 'bice.py'):
+            if path.name not in ('templates.py', 'santander.py', 'bice.py', 'fintual.py', 'table.py'):
                 self.assertNotRegex(path.read_text(encoding='utf-8').lower(), 'santander|bice|tenpo|falabella', path.name)
 
     def test_nobody_else_gets_in(self):

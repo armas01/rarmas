@@ -83,3 +83,8 @@ test('what you do not use is never looked for', () => {
   assert.deepEqual(plan(monthly('santander', 'checking', '1', M(8)), []).searches, []);
   assert.ok(USABLE.every((u) => /^[a-z]+:[a-z]+$/.test(u.id)));
 });
+
+test('Fintual sends its certificates when you ask, so no month of them is missing', () => {
+  const p = plan(monthly('fintual', 'investment', '', M(6)), ['fintual:investment']);
+  assert.deepEqual([p.missing, said(p)], [[], [['Fintual', ['2026-12-01 2027-01-03']]]]);
+});

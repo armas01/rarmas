@@ -3,10 +3,12 @@ import { bankName } from './banks.js';
 import { CATEGORIES, shopKey } from './categories.js';
 import { againstUsual, monthBars, pace, splitOfPay, usualPace, worthBars } from './charts.js';
 import {
+  SAVED,
   addsUpView,
   backView,
   blindNote,
   dayView,
+  earnedKnown,
   drill,
   haveView,
   itemsView,
@@ -15,6 +17,7 @@ import {
   partView,
   periodName,
   purchasesView,
+  savedView,
   searchView,
   shopView,
   spentView,
@@ -33,7 +36,7 @@ const TITLES = {
   arrived: 'Money you were owed arrived',
   back: 'Find what was paid back',
   unclear: 'Name unclear shops',
-  bring: 'Bring a statement no one emails you',
+  bring: 'Get a statement no one sends you',
   missing: 'Add missing statements',
 };
 const titleOf = (t) => (t.month ? `${TITLES[t.kind]} in ${monthName(t.month)}` : TITLES[t.kind]);
@@ -139,11 +142,7 @@ export function todoPage(app) {
       ),
     ],
     bring: () => [
-      h(
-        'p',
-        {},
-        'These do not come by email, and the next one should be out. Download it from the bank’s site and add the PDF, or leave it in Drive, inside Personal/statements.',
-      ),
+      h('p', {}, 'These do not come by themselves, and a new one should be out.'),
       h(
         'ul',
         { class: 'papers' },
@@ -155,7 +154,13 @@ export function todoPage(app) {
               'span',
               {},
               h('strong', {}, `${bankName(b.bank)}: ${b.name}${b.last4 ? ` ${b.last4}` : ''}`),
-              h('span', { class: 'quiet' }, `The last one you brought closed on ${shortDay(b.since, true)}`),
+              h(
+                'span',
+                { class: 'quiet' },
+                b.ask
+                  ? `Ask for its two certificates in the app, Certificado de Inversión and Certificado de Transacciones. They arrive by email and the next update reads them. The last value is from ${shortDay(b.since, true)}.`
+                  : `Download it from the bank’s site and add the PDF, or leave it in Drive, inside Personal/statements. The last one you brought closed on ${shortDay(b.since, true)}.`,
+              ),
             ),
           ),
         ),
@@ -343,6 +348,41 @@ function openMonths(app) {
     ),
     list.length > 1 &&
       h('button', { type: 'button', onclick: () => app.close(list) }, `Close all ${list.length} as they are`),
+  );
+}
+
+/** What the month added to your savings and what they earned. Each line opens what is behind it. */
+function savingsCard({ now, deep }, month) {
+  const s = now.savings(month);
+  const since = now.ledger.accounts.filter((a) => a.type === 'investment' && a.gain !== null);
+  return h(
+    'article',
+    {},
+    h('h2', {}, 'Your savings'),
+    h('p', { class: 'worth' }, money(Math.abs(s.net))),
+    h(
+      'p',
+      { class: 'quiet' },
+      `${s.net < 0 ? 'taken from them' : 'added'} in ${month === 'all' ? 'all closed months' : monthName(month)}`,
+    ),
+    SAVED.map(([part, label]) => drill(label, s[part], () => deep.open(savedView(month, part)))),
+    h('h3', { class: 'minor' }, 'What it earned'),
+    drill(
+      month === 'all' ? 'In these months' : 'This month',
+      earnedKnown(s) ? s.earned : 'Not known yet',
+      () => deep.open(savedView(month, 'earned')),
+      earnedKnown(s) &&
+        s.investments.some((i) => i.earned === null) &&
+        'Without those whose statement is not here yet',
+    ),
+    since.map((a) =>
+      drill(
+        a.product || bankName(a.bank),
+        a.gain,
+        () => deep.open(savedView(month, 'earned')),
+        `Since ${shortDay(a.since, true)}, on ${money(a.put_in)} put in`,
+      ),
+    ),
   );
 }
 
@@ -592,6 +632,7 @@ export function monthPage(app) {
               ),
             ),
         ],
+        row && savingsCard(app, month),
         h(
           'article',
           {},

@@ -8,6 +8,7 @@ import { asOwner, mockSupabase, seedSession } from './helpers/owner';
 const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
   rut: string;
   messages: { id: string }[];
+  extra: { id: string }[];
   told: Record<string, unknown>;
   files: Record<string, string>;
 };
@@ -618,14 +619,15 @@ test('today it reads Santander and BICE, and says the rest is not supported yet'
   await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
   const supported = page.locator('#supported');
   await expect(supported.locator('.canRead li')).toHaveText([
+    /Fintual\s*Investments/,
     /BICE\s*Checking account/,
     /BICE\s*Credit card/,
     /BICE\s*Investments/,
     /Santander\s*Credit card/,
     /Santander\s*Checking accounts in pesos and dollars/,
   ]);
-  await expect(supported.locator('.toCome li')).toHaveCount(6);
-  await expect(supported.locator('.canRead img')).toHaveCount(5); // the cards themselves, and the banks' logos
+  await expect(supported.locator('.toCome li')).toHaveCount(5);
+  await expect(supported.locator('.canRead img')).toHaveCount(6); // the cards themselves, and the banks' logos
   await page.click('#addPdf');
   await page.setInputFiles('#pdfs', pdf('5a000008'));
   await expect(page.locator('.added')).toContainText('It is kept, for when Saldo learns to read it');
@@ -1050,8 +1052,9 @@ test('Gmail is asked only for the accounts you tick, and only around the dates t
   const gmail = await fakeGmail(context);
   await open(page, '2027-01-05', true);
   const use = (name: RegExp) => page.locator('#supported').getByRole('checkbox', { name });
-  await expect(use(/./)).toHaveCount(5);
-  for (const name of [/BICE Checking/, /BICE Credit/, /BICE Investments/]) await use(name).uncheck();
+  await expect(use(/./)).toHaveCount(6);
+  for (const name of [/Fintual/, /BICE Checking/, /BICE Credit/, /BICE Investments/])
+    await use(name).uncheck();
   await fullRun(page);
   expect(queries).toHaveLength(1);
   expect(queries[0]).toContain('from:(santander.cl) after:2025/12/31 before:2027/01/08');
@@ -1108,4 +1111,55 @@ test('on a new device the statements come back from Drive, not from the email', 
   await fresh.getByRole('button', { name: 'See my accounts' }).click();
   await expect(fresh.locator('.tile')).toHaveCount(5);
   await other.close();
+});
+
+test('Fintual’s certificates and the accounts tell what was saved and what it earned', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context, undefined, [...box.messages, ...box.extra]);
+  await open(page, '2027-01-05', true);
+  await fullRun(page);
+  await expect(step(page, 'Read them')).toContainText('7 read and adding up');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  // 1.260.600 today, of which 910.000 were put in.
+  await expect(tile(page, 'fintual:investment:')).toContainText('$1.260.600');
+  await expect(tile(page, 'fintual:investment:')).toContainText('+$350.600');
+  await page.click('nav a[href="#home"]');
+  const card = page.locator('article', { has: page.getByRole('heading', { name: 'Your savings' }) });
+  // November: BICE's statement tells the month. 1.000.000 went in there, and 50.000 came out of Fintual.
+  await expect(page.getByRole('heading', { name: 'November 2026' })).toBeVisible();
+  await expect(card.getByRole('button', { name: /^Put into investments/ })).toContainText('$950.000');
+  await expect(card.getByRole('button', { name: /^This month/ })).toContainText('−$10.000');
+  await expect(card.getByRole('button', { name: /^Fintual/ })).toContainText('$350.600');
+  await expect(card.getByRole('button', { name: /^Fintual/ })).toContainText(
+    'Since 11 Aug 2024, on $910.000 put in',
+  );
+  await card.getByRole('button', { name: /^Put into investments/ }).click();
+  await expect(deep(page).locator('.figure')).toHaveText('$950.000');
+  await deep(page).getByText('1 movement').click();
+  await expect(deep(page)).toContainText('15 Nov 2026');
+  const clean = async () =>
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html])).toEqual(
+      [],
+    );
+  await page.waitForTimeout(400);
+  await clean();
+  await page.keyboard.press('Escape');
+
+  // December: nobody has told its value yet, so no zero is made up.
+  await page.locator('.columns [data-month="2026-12"]').click();
+  await page.getByRole('button', { name: 'Close it as it is' }).click();
+  await expect(card.getByRole('button', { name: /^Put into investments/ })).toContainText('$100.000');
+  await expect(card.getByRole('button', { name: /^This month/ })).toContainText('Not known yet');
+  await card.getByRole('button', { name: /^This month/ }).click();
+  await expect(deep(page)).toContainText('Month not known');
+  await expect(deep(page).getByRole('button', { name: 'December 2026: not known' })).toBeVisible();
+  await expect(deep(page)).not.toContainText('Earned$0');
+  await expect(deep(page)).toContainText('Ask for both about once a month');
+  await page.waitForTimeout(400);
+  await clean();
+  expect(errors).toEqual([]);
 });

@@ -84,26 +84,31 @@ export function createDeep(context) {
   return app;
 }
 
-/** A row that opens what is behind it. */
+/** A row that opens what is behind it. `value`: an amount, or words when there is none. */
 export const drill = (label, value, open, about) =>
   h(
     'button',
     { type: 'button', class: 'drill', onclick: open },
     h('span', {}, h('strong', {}, label), about && h('span', { class: 'quiet' }, about)),
-    h('b', {}, money(value)),
+    h('b', {}, typeof value === 'string' ? value : money(value)),
   );
 
-/** One small bar for each closed month. Pressing one shows the same thing in that month. */
+/** One small bar for each closed month. `value` gives null for a month nobody knows. Pressing one shows the same thing in that month. */
 function trend(app, month, value, view) {
   const months = [...app.now.report.months].reverse();
   if (months.length < 2) return null;
   const bars = months.map((m) => ({ month: m.month, value: value(m) }));
-  const most = Math.max(1, ...bars.map((b) => b.value));
-  const average = sum(bars, (b) => b.value) / bars.length;
+  const most = Math.max(1, ...bars.map((b) => Math.abs(b.value)));
+  const known = bars.filter((b) => b.value !== null);
+  const average = sum(known, (b) => b.value) / Math.max(1, known.length);
   return h(
     'div',
     { class: 'trend' },
-    h('p', { class: 'quiet' }, `${money(average)} in an average month`),
+    h(
+      'p',
+      { class: 'quiet' },
+      known.length ? `${money(average)} in an average month` : 'No month is known yet',
+    ),
     h(
       'div',
       { role: 'group', 'aria-label': 'By month' },
@@ -112,12 +117,15 @@ function trend(app, month, value, view) {
           'button',
           {
             type: 'button',
-            'aria-label': `${monthName(b.month)}: ${money(b.value)}`,
-            title: `${monthName(b.month, 'short')}: ${money(b.value)}`,
+            'aria-label': `${monthName(b.month)}: ${b.value === null ? 'not known' : money(b.value)}`,
+            title: `${monthName(b.month, 'short')}: ${b.value === null ? 'not known' : money(b.value)}`,
             'aria-current': b.month === month ? 'true' : false,
             onclick: () => app.swap(view(b.month)),
           },
-          h('i', { style: `height:${Math.max(b.value > 0 ? 3 : 0, (b.value / most) * 100)}%` }),
+          h('i', {
+            class: b.value < 0 ? 'minus' : '',
+            style: `height:${b.value ? Math.max(3, (Math.abs(b.value) / most) * 100) : 0}%`,
+          }),
           h('span', {}, monthName(b.month, 'short').slice(0, 1)),
         ),
       ),
@@ -462,3 +470,123 @@ export const haveView = (kind) => (app) => {
       : empty(),
   };
 };
+
+/** The parts that add up to what a month added to your savings. */
+export const SAVED = [
+  ['added', 'Put into investments'],
+  ['cash', 'Left in your accounts'],
+  ['cards', 'Change in what you owe on cards'],
+];
+const SAID = {
+  net: [
+    'Added to your savings',
+    'Measured on your statements: what you invested, plus how much your accounts grew, less how much your card debt grew.',
+  ],
+  added: ['Put into investments', 'Deposits less withdrawals. What they earned is apart.'],
+  cash: [
+    'Left in your accounts',
+    'What came in less what went out of your checking accounts in pesos, by their statements.',
+  ],
+  cards: [
+    'Change in what you owe on cards',
+    'Below zero, you bought more with your cards than you paid them.',
+  ],
+  earned: [
+    'What your savings earned',
+    'The change in value that you did not put in yourself, and the interest your bank paid.',
+  ],
+};
+/** Some investment said what the month gave, or a bank paid interest. Otherwise zero would be a guess. */
+export const earnedKnown = (s) =>
+  s.interest > 0 || !s.investments.length || s.investments.some((i) => i.earned !== null);
+export const savedView =
+  (month, part = 'net') =>
+  (app) => {
+    const s = app.now.savings(month);
+    const [title, about] = SAID[part];
+    const account = (key) => app.now.ledger.accounts.find((a) => a.key === key);
+    const name = (key) => app.now.nameOf(account(key));
+    const open = (key) => (e) => app.now.openAccount(account(key), e.currentTarget);
+    const nothing = (list, of) => list.every((x) => !of(x));
+    const bodies = {
+      net: () => [
+        SAVED.map(([p, label]) => drill(label, s[p], () => app.open(savedView(month, p)))),
+        sumLine(title, s.net, true),
+      ],
+      added: () =>
+        nothing(s.investments, (i) => i.added)
+          ? empty('Nothing went in or out.')
+          : s.investments.map((i) => [
+              drill(
+                name(i.key),
+                i.added,
+                open(i.key),
+                i.fromBank && 'By your bank: its own statement is not here yet',
+              ),
+              i.items.length > 0 &&
+                h(
+                  'details',
+                  {},
+                  h('summary', {}, plural(i.items.length, 'movement')),
+                  i.items.map((x) =>
+                    sumLine(`${shortDay(x.day, true)}${x.shop ? `, ${x.shop}` : ''}`, x.value),
+                  ),
+                ),
+            ]),
+      cash: () => s.accounts.map((a) => drill(name(a.key), a.change, open(a.key))),
+      cards: () =>
+        s.debts.length ? s.debts.map((d) => drill(name(d.key), d.change, open(d.key))) : empty('No cards.'),
+      earned: () => [
+        s.investments.map((i) =>
+          i.earned === null
+            ? h(
+                'div',
+                { class: 'row line' },
+                h('span', {}, name(i.key)),
+                h(
+                  'b',
+                  { class: 'quiet' },
+                  app.now.onDemand(account(i.key)) ? 'Month not known' : 'Not here yet',
+                ),
+              )
+            : drill(name(i.key), i.earned, open(i.key)),
+        ),
+        s.interest > 0 && sumLine('Interest paid by your bank', s.interest),
+        earnedKnown(s) && sumLine('Earned', s.earned, true),
+        app.now.ledger.accounts.some((a) => a.type === 'investment' && a.gain !== null) && [
+          h('h3', { class: 'minor' }, 'In all, up to now'),
+          app.now.ledger.accounts
+            .filter((a) => a.type === 'investment' && a.gain !== null)
+            .map((a) =>
+              drill(
+                name(a.key),
+                a.gain,
+                open(a.key),
+                `Since ${shortDay(a.since, true)}, on ${money(a.put_in)} put in`,
+              ),
+            ),
+        ],
+        s.investments.some((i) => i.earned === null && app.now.onDemand(account(i.key))) &&
+          empty(
+            'Fintual tells its value only when you ask for its certificates. Ask for both about once a month, and each month’s earnings appear here.',
+          ),
+      ],
+    };
+    return {
+      title,
+      figure: part === 'earned' && !earnedKnown(s) ? 'Not known yet' : money(s[part]),
+      note: `${periodName(month)}. ${about}`,
+      body: [
+        trend(
+          app,
+          month,
+          (m) => {
+            const one = app.now.savings(m.month);
+            return part === 'earned' && !earnedKnown(one) ? null : one[part];
+          },
+          (m) => savedView(m, part),
+        ),
+        bodies[part](),
+      ],
+    };
+  };
