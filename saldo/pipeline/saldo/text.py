@@ -70,6 +70,15 @@ def pesos(s):
     return -value if m[1] else value
 
 
+def cents(s):
+    """An amount in a currency with cents, as cents: 1.250,75 is 125075."""
+    m = re.fullmatch(r'\s*(-?)\s*(\d{1,3}(?:\.\d{3})+|\d{1,13}),(\d\d)\s*', s)
+    if not m:
+        return None
+    value = int(m[2].replace('.', '')) * 100 + int(m[3])
+    return -value if m[1] else value
+
+
 def to_day(y, m, d):
     y = int(y)
     try:

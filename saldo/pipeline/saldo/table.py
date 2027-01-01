@@ -12,8 +12,8 @@ def phrases(line):
     return [(m.start(), m.end(), m.group()) for m in re.finditer(r'\S+(?: \S+)*', line)]
 
 
-def numbers(line):
-    return [(a, b, pesos(t)) for a, b, t in phrases(line) if NUMBER.fullmatch(t) and pesos(t) is not None]
+def numbers(line, value=pesos):
+    return [(a, b, value(t)) for a, b, t in phrases(line) if NUMBER.fullmatch(t) and value(t) is not None]
 
 
 def money(text):
@@ -53,7 +53,7 @@ def columns(lines):
     return None
 
 
-def table(lines, end):
+def table(lines, end, value=pesos):
     """The movements of an account: [(day, amount, description)]. None without a header to go by."""
     head = columns(lines)
     if not head:
@@ -66,7 +66,7 @@ def table(lines, end):
         if day is None:
             continue
         found, first = {}, len(line)
-        for a, b, amount in numbers(line):
+        for a, b, amount in numbers(line, value):
             # Figures are not aligned with their heading, but they stay before the next one.
             name = next((k for k in reversed(starts) if (a + b) / 2 >= starts[k]), None)
             if name and a > m.end():
@@ -81,8 +81,8 @@ def shop(text):
     return re.sub(r'^(?:merpago|mercadopago|mp|sumup|payu|dlo|flow|getnet|transbank|tuu)\s?\*\s*', '', text, flags=re.I).strip() or text
 
 
-def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=()):
+def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=(), currency='CLP'):
     """One account of a statement. `rows`: [(day, amount, description, kind, whole purchase)]."""
-    return {'type': type, 'product': product, 'ending': ending, 'other_endings': list(also), 'currency': 'CLP', 'start': start, 'end': end, 'due': due, 'opening': opening, 'closing': closing,
+    return {'type': type, 'product': product, 'ending': ending, 'other_endings': list(also), 'currency': currency, 'start': start, 'end': end, 'due': due, 'opening': opening, 'closing': closing,
             'limit': limit, 'used': used, 'put_in': None, 'taken_out': None, 'dollar_rate': None,
             'movements': [{'date': day, 'name': shop(text), 'amount': amount, 'whole': abs(whole), 'kind': kind, 'category': ''} for day, amount, text, kind, whole in rows]}

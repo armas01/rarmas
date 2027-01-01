@@ -2,7 +2,11 @@
 export const INSTITUTIONS = [
   { name: 'Fintual', domains: ['fintual.com', 'fintual.cl'] },
   { name: 'BICE', domains: ['bice.cl', 'biceinversiones.cl'] },
-  { name: 'Santander', domains: ['santander.cl'], reads: ['Credit card', 'Checking account'] },
+  {
+    name: 'Santander',
+    domains: ['santander.cl'],
+    reads: ['Credit card', 'Checking accounts in pesos and dollars'],
+  },
   { name: 'Falabella', domains: ['cmr.cl', 'bancofalabella.cl', 'bancofalabella.com'] },
   { name: 'Banco de Chile', domains: ['bancochile.cl'] },
   { name: 'Tenpo', domains: ['tenpo.cl'] },

@@ -560,7 +560,7 @@ test('a statement added by hand needs no bank chosen, and fills its month', asyn
   await expect(row.locator('.is-found')).toHaveCount(1);
 });
 
-test('today it reads Santander’s card and account, and says the rest is not supported yet', async ({
+test('today it reads Santander’s card and accounts, and says the rest is not supported yet', async ({
   page,
   context,
 }) => {
@@ -569,19 +569,22 @@ test('today it reads Santander’s card and account, and says the rest is not su
   await open(page, undefined, true);
   await page.click('#update');
   await page.getByText('What Saldo reads').click();
-  await expect(page.locator('.scope')).toContainText('Santander: credit card and checking account.');
+  await expect(page.locator('.scope')).toContainText(
+    'Santander: credit card and checking accounts in pesos and dollars.',
+  );
   await expect(page.locator('.scope')).toContainText('Not supported yet: statements from Fintual, BICE');
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
-  await expect(step(page, 'Read them')).toContainText('2 read and adding up, 11 not supported yet');
+  await expect(step(page, 'Read them')).toContainText('3 read and adding up, 10 not supported yet');
   const row = (name: string) => page.locator('.bank', { has: page.getByText(name, { exact: true }) });
-  await expect(row('Santander')).toContainText('2 of 3');
+  await expect(row('Santander')).toContainText('3 of 3');
   await expect(row('BICE')).toContainText('Not yet');
   await expect(row('BICE').locator('[data-look="left"]')).toHaveCount(1); // the market report
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await expect(page.locator('.tile')).toHaveCount(2);
+  await expect(page.locator('.tile')).toHaveCount(3);
   await expect(tile(page, 'santander:card:0000')).toContainText('$800.000 left');
   await expect(tile(page, 'santander:checking:3344')).toContainText('$60.000');
+  await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
   await page.click('#addPdf');
   await page.setInputFiles('#pdfs', pdf('5a000007'));
   await expect(page.locator('.added')).toContainText('It is kept, for when Saldo learns to read it');
@@ -613,11 +616,11 @@ test('once a template is written, what was kept is read without Gmail', async ({
   await open(page, undefined, true);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await expect(page.locator('.tile')).toHaveCount(2);
+  await expect(page.locator('.tile')).toHaveCount(3);
   await withEveryTemplate(page);
   const before = gmail.asked.filter((p) => p.includes('/attachments/')).length;
   await page.click('#update');
-  await expect(step(page, 'Read them')).toContainText('10 read and adding up');
+  await expect(step(page, 'Read them')).toContainText('9 read and adding up');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'bice:checking:')).toContainText('$35.000');
   expect(gmail.asked.filter((p) => p.includes('/attachments/')).length - before).toBeLessThan(2);
@@ -914,7 +917,7 @@ test('a book from an older Saldo waits for one update, which reads everything ag
   old = false;
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
-  await expect(step(page, 'Read them')).toContainText('2 read and adding up');
+  await expect(step(page, 'Read them')).toContainText('3 read and adding up');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:checking:3344')).toContainText('$60.000');
 });

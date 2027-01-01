@@ -1,7 +1,7 @@
-"""Santander: the credit card in pesos and the checking account in pesos."""
+"""Santander: the credit card in pesos, and the checking accounts in pesos and dollars."""
 import re
-from .table import MONEY, account, kind_of, money, numbers, table
-from .text import clean, find_days, pesos, to_day
+from .table import MONEY, account, kind_of, money, numbers, phrases, table
+from .text import cents, clean, find_days, pesos, to_day
 
 
 def _first(lines, label, find):
@@ -12,17 +12,21 @@ def _first(lines, label, find):
 
 
 def checking(lines):
-    """The design of October 2026 and the one before it, which names the plan where the new one says PESO."""
-    where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte \S', clean(l))), None)
+    """Any checking account, in pesos or dollars. The design of October 2026 and the one before it, which names the plan where the new one says PESO."""
+    dollars, where = False, next((i for i, l in enumerate(lines) if re.search(r'\bcta cte \S', clean(l))), None)
+    if where is None:
+        where = next((i for i, l in enumerate(lines[:12]) for _, _, t in phrases(l) if re.fullmatch(r'cuenta corriente \S{2,4}', clean(t))), None)
+        dollars = True
+    value = cents if dollars else pesos
     period = next((d for l in lines[:20] if len(d := find_days(l)) == 2), None)
     totals = next((lines[i + 1] for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), '')
-    summary = numbers(totals)
-    if where is None or not period or len(summary) < 2 or re.search(r',\d\d\b', totals):
+    summary = numbers(totals, value)
+    if where is None or not period or len(summary) < 2 or bool(re.search(r',\d\d\b', totals)) != dollars:
         return None
     number = re.search(r'(?<!\d)\d-\d{3}-\d\d-\d{5}-\d(?!\d)', ' '.join(lines[where:where + 3]))
     # The fees are in the detail, and once more in a summary below it.
     below = next((i for i, l in enumerate(lines) if 'resumen de comisiones' in clean(l)), len(lines))
-    moved = table(lines[:below], period[1])
+    moved = [] if any('cartola sin movimientos' in clean(l) for l in lines) else table(lines[:below], period[1], value)
     if not number or moved is None:
         return None
     rows = []
@@ -32,7 +36,7 @@ def checking(lines):
         operation = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
         text = text[operation.end():] if operation else re.split(r'\s{3,}', text, maxsplit=1)[-1]
         rows.append((day, amount, ' '.join(text.split()), kind_of(text, amount), amount))
-    return account('checking', re.sub(r'\D', '', number[0])[-4:], *period, summary[0][2], summary[-1][2], rows)
+    return account('checking', re.sub(r'\D', '', number[0])[-4:], *period, summary[0][2], summary[-1][2], rows, currency='USD' if dollars else 'CLP')
 
 
 def _kind(text, amount):

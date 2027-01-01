@@ -268,7 +268,7 @@ export function accountsPage({
           {},
           ledger
             ? 'No statements turned up in your email or Drive. Add a PDF, or try again when one arrives.'
-            : 'Saldo finds the statements you already get by email and reads them on this device. Today it reads Santander’s credit card and checking account.',
+            : 'Saldo finds the statements you already get by email and reads them on this device. Today it reads Santander’s credit card and bank accounts.',
         ),
         button,
         h('p', { class: 'quiet' }, 'Only statements count. Each one is filed in your Drive as it arrived.'),

@@ -61,8 +61,25 @@ class SantanderAccount(unittest.TestCase):
     def test_a_name_with_an_x_does_not_hide_the_number(self):
         self.assertEqual(read(ACCOUNT.replace('ANA SOTO', 'ALEXA XU'))['ending'], '3344')
 
-    def test_the_account_in_dollars_is_another_statement(self):
-        self.assertIsNone(read(layouts.SANTANDER_FOREIGN))
+    def test_the_account_in_dollars_keeps_its_cents(self):
+        a = read(layouts.SANTANDER_FOREIGN)
+        self.assertEqual((a['type'], a['currency'], a['ending'], a['start'], a['end'], a['opening'], a['closing'], rows(a)), ('checking', 'USD', '8877', D(1, 11), D(30, 11), 125075, 125075, []))
+        row = layouts.at((-1, '05/11'), (-12, 'O.Gerencia'), (-24, '0123456789 ABONO EXTERIOR'), (137, '50,25'), (155, '1.301,00'))
+        text = layouts.SANTANDER_FOREIGN.replace('** CARTOLA SIN MOVIMIENTOS **', '').replace('    INFORMACION DE CUENTA CORRIENTE', row + '\n    INFORMACION DE CUENTA CORRIENTE')
+        i = text.rindex('1.250,75')
+        text = text[:i] + '1.301,00' + text[i + 8:]
+        self.assertEqual(rows(read(text)), [(D(5, 11), 'credit', 5025, 'ABONO EXTERIOR')])
+        [s] = statements(find(text.splitlines(), 'Santander'), 'x', TODAY)
+        self.assertTrue(adds_up([s]))
+        self.assertEqual([r.currency for r in s.rows], ['USD'])
+
+    def test_the_older_dollar_page_is_read_only_while_it_has_no_movements(self):
+        old = layouts.SANTANDER_FOREIGN.splitlines()
+        del old[7]
+        old[6] = '  N° CHEQUE    FECHA           MONTO                  SUCURSAL                DESCRIPCION               FECHA            SALDO'
+        self.assertEqual(read('\n'.join(old))['closing'], 125075)
+        # It prints one column of amounts, without saying which way the money went.
+        self.assertIsNone(read('\n'.join(l for l in old if 'SIN MOVIMIENTOS' not in l)))
 
 
 class Templates(unittest.TestCase):
@@ -79,7 +96,7 @@ class Templates(unittest.TestCase):
 
     def test_only_these_two_are_supported(self):
         got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander', 'BICE'))]
-        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_CARD'])
+        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD'])
         for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('BICE_ACCOUNT', 'BICE'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
 
