@@ -197,7 +197,7 @@ test('on desktop one private card left over takes the row, its drawing beside th
   expect(slot.height).toBeLessThanOrEqual(360);
 });
 
-test('every public card has its drawing and the mark of its line', async ({ page }) => {
+test('every public card has its picture and the mark of its line', async ({ page }) => {
   await page.goto('/es/');
   for (const [id, line, mark] of [
     ['agricultura', 'hike', 'Trekking'],
@@ -207,7 +207,13 @@ test('every public card has its drawing and the mark of its line', async ({ page
     ['macropad', 'tennis', 'Tenis'],
   ]) {
     await expect(card(page, id)).toHaveAttribute('data-line', line);
-    await expect(card(page, id).locator('.slot svg')).toHaveCount(1);
+    if (id === 'agricultura') await expect(card(page, id).locator('.slot svg')).toHaveCount(1);
+    else {
+      const shot = card(page, id).locator('.slot img');
+      await expect(shot).toHaveAttribute('alt', /\S/);
+      await shot.scrollIntoViewIfNeeded();
+      await expect.poll(() => shot.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(900);
+    }
     await expect(card(page, id).getByRole('img', { name: mark })).toHaveCount(1);
   }
 });

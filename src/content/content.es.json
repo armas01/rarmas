@@ -72,7 +72,13 @@
         "label": "Proyectos",
         "href": "#projects"
       }
-    ]
+    ],
+    "media": {
+      "src": null,
+      "poster": null,
+      "alt": "Montañas de noche",
+      "note": "Video sin sonido, 10 segundos, horizontal. Tú en la moto, o los Andes al atardecer. También sirve una foto."
+    }
   },
   "card": {
     "name": "Rodo Armas",
@@ -232,25 +238,45 @@
         "date": "2024",
         "title": "Robots y estrellas",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "De acá salen el brazo robótico y las estrellas de esta página: robótica con distinción y un certificado en astronomía fundamental."
+        "body": "De acá salen el brazo robótico y las estrellas de esta página: robótica con distinción y un certificado en astronomía fundamental.",
+        "photo": {
+          "src": null,
+          "alt": "Rodo con un robot en la universidad",
+          "note": "Tú en el laboratorio de robótica, o el campus"
+        }
       },
       {
         "date": "2024 - 2025",
         "title": "Una temporada en Big Sur",
         "org": "Big Sur Lodge, California",
-        "body": "Un trabajo de intercambio en la recepción, bien lejos de la ingeniería."
+        "body": "Un trabajo de intercambio en la recepción, bien lejos de la ingeniería.",
+        "photo": {
+          "src": null,
+          "alt": "Big Sur, California",
+          "note": "Big Sur: la costa, o tú en el lodge"
+        }
       },
       {
         "date": "2025 - 2026",
         "title": "Competencias y hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Pensar contra el tiempo: finalista en el caso de BCG y en el desafío de trading de Itaú, y un prototipo con IA hecho en equipo en 36 horas."
+        "body": "Pensar contra el tiempo: finalista en el caso de BCG y en el desafío de trading de Itaú, y un prototipo con IA hecho en equipo en 36 horas.",
+        "photo": {
+          "src": null,
+          "alt": "El equipo en Platanus Hack",
+          "note": "Tu equipo en Platanus Hack"
+        }
       },
       {
         "date": "2026",
         "title": "Ingeniero civil industrial, diploma en TI",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Parte negocio, parte código, y sigo usando las dos mitades. Summa cum laude, top 1% de mi generación."
+        "body": "Parte negocio, parte código, y sigo usando las dos mitades. Summa cum laude, top 1% de mi generación.",
+        "photo": {
+          "src": null,
+          "alt": "Rodo el día de su graduación",
+          "note": "El día de tu graduación"
+        }
       },
       {
         "date": "2025 - Hoy",
@@ -280,37 +306,43 @@
         "drawing": "sky",
         "caption": "Cielo nocturno",
         "alt": "Dibujo: cielo nocturno",
-        "src": null
+        "src": null,
+        "note": "Vertical. Estrellas sobre un lugar que conozcas"
       },
       {
         "drawing": "road",
         "caption": "La ruta",
         "alt": "Dibujo: la ruta",
-        "src": null
+        "src": null,
+        "note": "Horizontal. Tu moto en un viaje"
       },
       {
         "drawing": "summit",
         "caption": "Cumbre",
         "alt": "Dibujo: cumbre",
-        "src": null
+        "src": null,
+        "note": "Cuadrada. La cumbre, contigo en ella"
       },
       {
         "drawing": "ski",
         "caption": "Ski",
         "alt": "Dibujo: ski",
-        "src": null
+        "src": null,
+        "note": "Horizontal. Tú esquiando, o la vista desde el andarivel"
       },
       {
         "drawing": "tennis",
         "caption": "Tenis",
         "alt": "Dibujo: tenis",
-        "src": null
+        "src": null,
+        "note": "Horizontal. Tú en la cancha"
       },
       {
         "drawing": "workbench",
         "caption": "Impresión 3D",
         "alt": "Dibujo: impresión 3D",
-        "src": null
+        "src": null,
+        "note": "Vertical. Algo que imprimiste, de cerca"
       }
     ],
     "expand": "Ver más grande",
@@ -399,7 +431,8 @@
         "href": null,
         "ownerHref": "/agricultura/",
         "line": "hike",
-        "photo": null
+        "photo": null,
+        "note": "El chat de Telegram o el panel, con datos inventados"
       },
       {
         "id": "saldo",
@@ -409,7 +442,10 @@
         "href": null,
         "ownerHref": "/saldo/",
         "line": "hike",
-        "photo": null
+        "photo": {
+          "src": "/projects/saldo.webp",
+          "alt": "La pantalla del mes en Saldo, con cifras inventadas"
+        }
       },
       {
         "id": "ai-designing",
@@ -419,7 +455,10 @@
         "href": "/es/ai-designing/",
         "ownerHref": null,
         "line": "tennis",
-        "photo": null
+        "photo": {
+          "src": "/projects/ai-designing.webp",
+          "alt": "La biblioteca AI Designing y su buscador"
+        }
       },
       {
         "id": "lucas",
@@ -429,7 +468,10 @@
         "href": "https://github.com/platanus-hack/platanus-hack-25-team-29",
         "ownerHref": null,
         "line": "ski",
-        "photo": null
+        "photo": {
+          "src": "/projects/lucas.webp",
+          "alt": "La primera pantalla de Lucas"
+        }
       },
       {
         "id": "macropad",
@@ -439,7 +481,10 @@
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,
         "line": "tennis",
-        "photo": null
+        "photo": {
+          "src": "/projects/macropad.webp",
+          "alt": "La pantalla donde cada tecla recibe su atajo"
+        }
       }
     ]
   },

@@ -56,6 +56,15 @@ const layers = [0, 1, 2] as const;
     pointer-events: none;
     contain: strict;
   }
+  /* Nearer to a real sky than to a neon sign. */
+  .light {
+    --calm: 0.5;
+    --grey: 32%;
+  }
+  .light[data-light='dawn'] {
+    --calm: 0.8;
+    --grey: 12%;
+  }
   .light,
   .sky {
     position: absolute;

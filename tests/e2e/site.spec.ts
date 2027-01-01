@@ -609,17 +609,51 @@ for (const [width, height] of [
   [960, 800],
   [1360, 850],
 ])
-  test(`the gallery tiles its frames without holes at ${width}px`, async ({ page }) => {
+  test(`the prints gather without covering each other at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
-    const uncovered = await page.locator('#photos ul').evaluate((grid: HTMLElement) => {
-      const gap = parseFloat(getComputedStyle(grid).rowGap);
-      // Layout sizes, which the entrance animation does not move.
-      const covered = Array.from(grid.children as HTMLCollectionOf<HTMLElement>).reduce(
-        (sum, li) => sum + (li.offsetWidth + gap) * (li.offsetHeight + gap),
-        0,
-      );
-      return 1 - covered / ((grid.offsetWidth + gap) * (grid.offsetHeight + gap));
-    });
-    expect(Math.abs(uncovered)).toBeLessThan(0.01);
+    const prints = page.locator('#photos ul > li');
+    await expect(prints).toHaveCount(6);
+    // Seen from below, every print has arrived.
+    await page.locator('#contact').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect
+      .poll(() => prints.evaluateAll((all) => all.every((p) => (p as HTMLElement).style.transform === '')))
+      .toBe(true);
+    const boxes = await prints.evaluateAll((all) => all.map((p) => p.getBoundingClientRect().toJSON()));
+    for (const [i, a] of boxes.entries()) {
+      expect(a.left).toBeGreaterThanOrEqual(0);
+      expect(a.right).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i + 1))
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+    }
   });
+
+test('the prints are loose on the way in, and still for whoever asks for less motion', async ({ page }) => {
+  const bent = () =>
+    page
+      .locator('#photos ul > li')
+      .evaluateAll((all) => all.filter((p) => (p as HTMLElement).style.transform !== '').length);
+  const arrive = () =>
+    page.locator('#photos ul').evaluate((el) => {
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + scrollY - innerHeight * 0.9,
+        behavior: 'instant',
+      });
+    });
+  await page.goto('/');
+  await arrive();
+  await expect.poll(bent).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await arrive();
+  await page.waitForTimeout(300);
+  expect(await bent()).toBe(0);
+});
+
+test('visitors never see an empty photo frame', async ({ page }) => {
+  for (const path of ['/', '/es/']) {
+    await page.goto(path);
+    await expect(page.locator('.frame, .print, .hero .media')).toHaveCount(0);
+  }
+});

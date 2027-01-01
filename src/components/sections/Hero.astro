@@ -1,8 +1,12 @@
 ---
 import Button from '../ui/Button.astro';
+import Frame from '../ui/Frame.astro';
+import { showFrames } from '../../content/frames';
 import { getContent } from '../../content/schema';
 const content = getContent(Astro.currentLocale);
 const { hero } = content;
+const { media } = hero;
+const video = media.src?.endsWith('.mp4');
 // Percentages of the panel. The line joins the three in this order.
 const spots = [
   { x: 13, y: 72 },
@@ -12,6 +16,27 @@ const spots = [
 ---
 
 <section id="top" class="hero" data-scene="night" aria-labelledby="hero-title">
+  {(media.src || showFrames) && (
+    <div class="media">
+      {video ? (
+        // Decorative: the words carry the message. It starts by script, so reduced motion keeps the still.
+        <video
+          src={media.src}
+          poster={media.poster}
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-hidden="true"
+          data-clip
+        />
+      ) : media.src ? (
+        <img src={media.src} alt={media.alt} fetchpriority="high" />
+      ) : (
+        <Frame note={media.note} />
+      )}
+    </div>
+  )}
   <div class="shell inner">
     <div class="copy">
       <h1 id="hero-title" data-motion="reveal-words" data-motion-trigger="load">
@@ -45,8 +70,48 @@ const spots = [
   </div>
 </section>
 
+<script>
+  const clip = document.querySelector<HTMLVideoElement>('[data-clip]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  if (clip && !still.matches)
+    new IntersectionObserver(([e]) =>
+      e.isIntersecting ? void clip.play().catch(() => {}) : clip.pause(),
+    ).observe(clip);
+</script>
+
 <style>
+  /* The photo opens the page and gives way to the drawn mountains at its foot. */
+  .media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    mask-image: linear-gradient(#000 52%, transparent 94%);
+  }
+  .media :is(img, video) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to right, rgb(6 8 16 / 0.66), transparent 62%),
+      linear-gradient(to top, rgb(6 8 16 / 0.72), transparent 58%);
+  }
+  .media :global(.frame) {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: calc(var(--nav-h) + var(--space-2)) clamp(20px, 4vw, 48px);
+  }
+  .media :global(.frame p) {
+    max-width: 46ch;
+    font-size: 0.8125rem;
+  }
   .hero {
+    position: relative;
+    isolation: isolate;
     display: flex;
     min-height: 100svh;
   }
