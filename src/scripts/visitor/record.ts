@@ -17,7 +17,6 @@ export function clickName(link: Element): string | null {
   const href = link.getAttribute('href') ?? '';
   const project = link.closest('[data-project]')?.getAttribute('data-project');
   if (project) return `click:project-${slug(project)}`.slice(0, 36);
-  if (/\.pdf$/.test(href)) return 'click:cv';
   if (/\.vcf$/.test(href)) return 'click:save-contact';
   if (href.startsWith('mailto:')) return 'click:email';
   // Places of this site: from the menu, or from a button in the page.

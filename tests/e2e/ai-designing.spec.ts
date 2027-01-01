@@ -2,7 +2,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import items from '../../src/content/ai-designing.json' with { type: 'json' };
 import cfg from '../../src/data/privado.json' with { type: 'json' };
-import { asOwner, reply } from './helpers/owner';
+import { asOwner, reply, signOut } from './helpers/owner';
 
 const visible = (page: Page) => page.locator('[data-item]:visible');
 
@@ -948,7 +948,7 @@ test.describe('owner checklist', () => {
     await page.getByRole('button', { name: 'Only pending' }).click();
     // Offline there is no reload to hide behind.
     await context.setOffline(true);
-    await page.locator('[data-owner-bar]').getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await expect(panel(page)).toHaveCount(0);
     await expect(page.locator('.ck, .ck-pending, [data-ck-say]')).toHaveCount(0);
     await expect(page.locator('[data-checklist]')).toBeEmpty();

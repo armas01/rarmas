@@ -1,8 +1,8 @@
 # Still to supply
 
-- **Photos:** six for the gallery and, if wanted, one per project (see "Adding content" in the README).
+- **Photos:** the opening, four for the Path, six for the gallery and one for Agricultura (see "Adding content" in the README).
 - **The Uber Eats story:** what can be told publicly beyond the current teaser.
-- **SPF, DKIM and DMARC:** only if you ever send mail from rarmas.cl.
+- **DMARC:** add the record now that contact@rarmas.cl is in use, so nobody can fake it.
 - **Google Search Console:** verify the domain and submit `https://rarmas.cl/sitemap-index.xml`.
 - **Spend caps:** set them on Supabase and Anthropic.
-- **LinkedIn:** the September post is hidden (`src/data/linkedin.json`) because it says Coordinator and the CV says Analyst.
+- **LinkedIn:** the September post stays hidden (`draft` in `src/data/linkedin.json`) because it says Coordinator; the role is Analyst.

@@ -1,13 +1,14 @@
 // Owner mode: the account button and the bar. Loaded on demand.
 import css from '../../styles/owner.css?inline';
 import { forgetDevice } from '../card-shared';
+import { cvButton } from './cv';
 import { getClient, refreshFailed, refreshRefused, signIn, signOut, verifyOwner } from './client';
 import { AUTH_KEY, RETURN_KEY, announce, hasStoredSession, type Verdict } from './session';
 
 const LINKS = [
   ['AI Designing', '/ai-designing/'],
   ['Visitors', '/visitors/'],
-  ['agricultura', '/agricultura/'],
+  ['Agricultura', '/agricultura/'],
 ] as const;
 
 /** Removes the signed-in state from the page. Set only while the page shows it. */
@@ -74,15 +75,7 @@ function signedInLabel(doc: Document): () => void {
   };
 }
 
-/** After signing out offline the page stays: hand the focus the bar had to the account button. */
-function focusAccount(doc: Document): void {
-  const buttons = Array.from(doc.querySelectorAll<HTMLElement>('[data-account]'));
-  // On phones the button is inside the closed menu: its toggle is the nearest thing.
-  const shown = buttons.find((b) => b.getClientRects().length);
-  (shown ?? doc.querySelector<HTMLElement>('.nav-toggle') ?? buttons[0])?.focus();
-}
-
-function mountBar(doc: Document, win: Window): void {
+function mountBar(doc: Document, win: Window, sb: ReturnType<typeof getClient>): void {
   if (doc.querySelector('[data-owner-bar]')) return;
   const style = doc.createElement('style');
   style.textContent = css;
@@ -99,16 +92,8 @@ function mountBar(doc: Document, win: Window): void {
     a.textContent = text;
     bar.append(a);
   }
-  const out = doc.createElement('button');
-  out.type = 'button';
-  out.textContent = 'Sign out';
-  out.addEventListener('click', () => {
-    out.disabled = true;
-    void leave(win).then(() => {
-      if (!win.navigator.onLine) focusAccount(doc);
-    });
-  });
-  bar.append(out);
+  // Signing out is the account button's job, at the top of every page.
+  bar.append(cvButton(doc, win, sb));
   doc.body.append(bar);
 }
 
@@ -118,7 +103,7 @@ export async function startOwnerMode(doc: Document, win: Window): Promise<Verdic
     takeOff = undefined;
     restore();
     doc.documentElement.removeAttribute('data-is-owner');
-    doc.querySelector('[data-owner-bar]')?.remove();
+    doc.querySelectorAll('[data-owner-bar], [data-owner-note]').forEach((e) => e.remove());
     announce('denied');
   };
   watch(win);
@@ -132,7 +117,7 @@ export async function startOwnerMode(doc: Document, win: Window): Promise<Verdic
   }
   if (verdict === 'owner') {
     doc.documentElement.setAttribute('data-is-owner', '');
-    mountBar(doc, win);
+    mountBar(doc, win, sb!);
   } else if (verdict === 'denied' || !hasStoredSession(win)) {
     takeOff = undefined;
     restore();

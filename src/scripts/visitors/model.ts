@@ -48,7 +48,6 @@ const NAMES: Record<string, string> = {
   'google.com': 'Google',
   'github.com': 'GitHub',
   'instagram.com': 'Instagram',
-  cv: 'CV',
   github: 'GitHub',
   'save-contact': 'Save contact',
   'ai-designing': 'AI Designing',
@@ -187,7 +186,6 @@ export function summary(p: Panel, days: number): string {
 
 const REASONS: [string, string][] = [
   ['click:save-contact', 'saved your contact'],
-  ['click:cv', 'opened your CV'],
   ['click:email', 'started an email'],
   ['click:linkedin', 'went to your LinkedIn'],
 ];

@@ -47,3 +47,6 @@ export async function asOwner(page: Page, opts: { verdict?: boolean } = {}): Pro
   await seedSession(page);
   await mockSupabase(page, opts.verdict ?? true);
 }
+
+/** Signs out with the account button, wherever the navbar has tucked itself. */
+export const signOut = (page: Page) => page.locator('[data-account]:visible').first().dispatchEvent('click');

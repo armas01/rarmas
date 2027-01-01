@@ -235,11 +235,6 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
         <a class="hit" href={content.nav.views[0].href}>
           {content.ui.proSite} <span aria-hidden="true">→</span>
         </a>
-        {site.links.cvUrl && (
-          <a class="hit" href={site.links.cvUrl} target="_blank" rel="noreferrer">
-            {card.cv} <span aria-hidden="true">↓</span>
-          </a>
-        )}
       </nav>
       <button type="button" class="hit privacy" data-cookie-preferences hidden>
         {content.ui.visitor.preferences}
@@ -650,7 +645,8 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     border-color: transparent;
   }
   /* "See it as a visitor": the owner bar and the room kept for it go too. */
-  :global(html[data-card-visitor] .owner-bar) {
+  :global(html[data-card-visitor] .owner-bar),
+  :global(html[data-card-visitor] .owner-note) {
     display: none;
   }
   :global(html[data-card-visitor][data-is-owner] body) {

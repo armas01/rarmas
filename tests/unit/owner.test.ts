@@ -209,9 +209,9 @@ describe('startOwnerMode', () => {
     expect(links).toEqual([
       ['AI Designing', '/ai-designing/'],
       ['Visitors', '/visitors/'],
-      ['agricultura', '/agricultura/'],
+      ['Agricultura', '/agricultura/'],
     ]);
-    expect(document.querySelector('[data-owner-bar] button')?.textContent).toBe('Sign out');
+    expect(document.querySelector('[data-owner-bar] button')?.textContent).toBe('CV');
     expect(labels()).toEqual(['Sign out', 'Sign out']);
     expect(document.querySelector('[data-account] span')?.textContent).toBe('Sign out');
   });
@@ -302,12 +302,6 @@ describe('a session auth-js drops in this tab', () => {
     expect([...document.querySelectorAll('[data-account]')].map((b) => b.getAttribute('aria-label'))).toEqual(
       ['Account', 'Account'],
     );
-  });
-  it('puts focus on the account button after signing out offline from the bar', async () => {
-    const { win } = await open();
-    win.navigator.onLine = false;
-    document.querySelector<HTMLButtonElement>('[data-owner-bar] button')!.click();
-    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-account]')));
   });
   it('marks its English words as English and gives the buttons their language back', async () => {
     const [first, second] = document.querySelectorAll('[data-account]');

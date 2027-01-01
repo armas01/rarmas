@@ -39,7 +39,6 @@ describe('visitor token', () => {
 
 describe('what is recorded', () => {
   it('names a link by its purpose, never by its address', () => {
-    expect(clickName(link('<a href="/cv/Rodo-Armas-CV.pdf">'))).toBe('click:cv');
     expect(clickName(link('<a href="/rodo-armas.vcf">'))).toBe('click:save-contact');
     expect(clickName(link('<a href="mailto:x@example.com">'))).toBe('click:email');
     expect(clickName(link('<a href="https://www.linkedin.com/feed/update/1/">'))).toBe('click:linkedin');
@@ -129,7 +128,7 @@ describe('dashboard answers', () => {
     name: 'Ana',
     origin: 'linkedin.com',
     back: true,
-    did: ['view:pro', 'read:strategy', 'click:cv', 'click:save-contact'],
+    did: ['view:pro', 'read:strategy', 'click:email', 'click:save-contact'],
   });
   const other = person('bbbbbbbb', { seen: '2027-01-02T11:58:00Z', did: ['view:pro', 'read:strategy'] });
 
@@ -146,7 +145,7 @@ describe('dashboard answers', () => {
     const who = (f: string) => [ana, other].filter((p) => matches(p, f, NOW));
     expect(who('origin:linkedin.com')).toEqual([ana]);
     expect(who('origin:direct')).toEqual([other]);
-    expect(who('click:cv')).toEqual([ana]);
+    expect(who('click:email')).toEqual([ana]);
     expect(who('day:2027-01-02')).toEqual([ana, other]);
     expect(who('is:back')).toEqual([ana]);
     expect(who('is:live')).toEqual([other]);
@@ -160,7 +159,7 @@ describe('dashboard answers', () => {
   });
   it('suggests only named people who showed interest and are not done', () => {
     expect(followUps([ana, other])).toEqual([
-      { person: ana, why: 'saved your contact, opened your CV and came back' },
+      { person: ana, why: 'saved your contact, started an email and came back' },
     ]);
     expect(followUps([{ ...ana, done: true }])).toEqual([]);
   });

@@ -30,9 +30,9 @@ There is one Google login for the whole site, through the `agricultura` Supabase
 
 Ownership is decided by the database (`soy_dueno()`) on each load, never by what the browser has stored. Other accounts are refused by the database. Visitors who never sign in download no login code.
 
-For the owner a slim bar appears with links to AI Designing, Card stats and agricultura, and a Sign out button. Owner mode also adds an Open link on private project cards and shows the projects that exist only in the database. The Card remembers that the device is yours, so sharing and the QR keep working without signal; statistics need a live session. "See it as a visitor" on the Card hides the tools and the bar for that page view, without signing out.
+For the owner a slim bar appears with links to AI Designing, Visitors and Agricultura, and a button that opens the CV. The account button at the top signs out. Owner mode also adds an Open link on private project cards and shows the projects that exist only in the database. The Card remembers that the device is yours, so sharing and the QR keep working without signal; statistics need a live session. "See it as a visitor" on the Card hides the tools and the bar for that page view, without signing out.
 
-Signing out (from the bar, the account button or the agricultura panel) removes the tools and forgets, on this device, that it is yours, the last shared event and the last checklist project. A session the server refuses does the same. A refresh that fails for lack of signal or because of a rate limit removes nothing.
+Signing out (from the account button or the agricultura panel) removes the tools and forgets, on this device, that it is yours, the last shared event and the last checklist project. A session the server refuses does the same. A refresh that fails for lack of signal or because of a rate limit removes nothing.
 
 The checklist is on AI Designing, above the library: choose a project, mark each entry To do, Done or N/A, and add notes. "Only pending" filters the library to what is left.
 
@@ -44,11 +44,12 @@ Everything is in the same `agricultura` project. `supabase/migrations/` holds wh
 | --------------------------------- | ------------------------------------------------------------------------- |
 | `sitio_proyectos`, `sitio_checks` | Projects and their checklists. Owner only (row-level security)            |
 | `card_events`                     | Anonymous counts. Visitors can insert, never read; at most 120 per minute |
+| `sitio-privado` (storage)         | The owner's own files, such as the CV. Owner only                         |
 | `soy_dueno()`, `card_stats(days)` | Signed-in calls; `card_stats` refuses anyone but the owner                |
 
 `soy_dueno()` and `private.es_dueno()` already existed in that project.
 
-To check the permissions, run `supabase/tests/sitio.sql` in the Supabase SQL editor (or with `psql -f`). It acts as a visitor, a stranger and the owner, ends with `all assertions passed` and rolls everything back. Run it after any change to tables or policies. Automated tests never call the real database, login or analytics.
+To check the permissions, run `supabase/tests/sitio.sql`, `visitantes.sql` and `privado.sql` in the Supabase SQL editor (or with `psql -f`). It acts as a visitor, a stranger and the owner, ends with `all assertions passed` and rolls everything back. Run it after any change to tables or policies. Automated tests never call the real database, login or analytics.
 
 ## Adding content
 
@@ -63,7 +64,7 @@ The frames crop to fill, so keep the subject near the middle. No code change is 
 
 **A project that is not public yet.** While signed in, press Add project in the checklist on AI Designing and give it a name and, if it has one, a link (`https://…`, or a path on this site). It is stored only in the database; do not write its name in this repository. Its card on the Professional page is marked Private; a summary and status show only if set on its row in `sitio_proyectos`.
 
-**CV.** Private for now: no PDF in `public/`, and `links.cvUrl` in `src/data/site.json` is `null`, which hides every CV button. Anything under `public/` can be downloaded by anyone.
+**CV.** Private: it is in the storage bucket `sitio-privado`, which only the owner's login can read, and the CV button in the owner's bar opens it with a link that lasts one minute. The same button replaces it. Never put it in `public/`: anyone can download what is there.
 
 **Link previews.** After changing headlines or the card, run `npm run og`.
 

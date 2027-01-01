@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { asOwner, reply } from './helpers/owner';
+import { asOwner, reply, signOut } from './helpers/owner';
 import cfg from '../../src/data/privado.json' with { type: 'json' };
 
 const TABLE = `${cfg.url}/rest/v1/sitio_proyectos*`;
@@ -154,7 +154,7 @@ test('the download error leaves with the owner', async ({ page, context }) => {
   const note = page.locator('#projects').getByRole('status');
   await expect(note).toHaveText("Couldn't load private projects");
   await context.setOffline(true);
-  await page.locator('[data-owner-bar]').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(note).toBeEmpty();
 });
 
@@ -244,7 +244,7 @@ test('signing out leaves nothing owner-only behind', async ({ page }) => {
   await page.goto('/');
   await expect(extras(page)).toHaveCount(1);
   const reloaded = page.waitForEvent('load');
-  await page.locator('[data-owner-bar]').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await reloaded;
   await expect(card(page, 'agricultura').getByText('Private', { exact: true })).toBeAttached();
   await expect(card(page, 'agricultura').getByRole('link')).toHaveCount(0);

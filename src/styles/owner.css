@@ -51,7 +51,7 @@ html[data-is-owner] .card-page {
     justify-content: safe center;
   }
 }
-/* Narrow phones: tighten so all four fit without scrolling. */
+/* Narrow phones: tighten so all of it fits without scrolling. */
 @media (max-width: 400px) {
   .owner-bar {
     padding-inline: var(--space-1);
@@ -64,5 +64,46 @@ html[data-is-owner] .card-page {
 .owner-bar a:hover,
 .owner-bar button:hover {
   color: var(--text);
+  background: var(--surface-2);
+}
+/* What happened with the CV, just above the bar. */
+.owner-note {
+  position: fixed;
+  inset: auto var(--space-2) calc(var(--owner-bar-h) + var(--space-2));
+  z-index: 90;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  width: fit-content;
+  max-width: 680px;
+  margin-inline: auto;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.owner-note[hidden],
+.owner-note [hidden] {
+  display: none;
+}
+.owner-note p {
+  margin: var(--space-2) 0;
+}
+.owner-note button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.owner-note button:hover {
   background: var(--surface-2);
 }

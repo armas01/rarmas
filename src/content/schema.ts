@@ -64,7 +64,6 @@ export const ContentSchema = z.object({
     messageNoEvent: Text,
     flip: Text,
     flipBack: Text,
-    cv: Text,
     qrHint: Text,
     // The side a visitor finds when turning the card over
     askTitle: Text,
@@ -195,7 +194,6 @@ export const ContentSchema = z.object({
     account: Text,
     privacy: Text,
     printQr: Text,
-    downloadCv: Text,
     accountFailed: Text,
     emailMenu: z.object({
       title: Text,
