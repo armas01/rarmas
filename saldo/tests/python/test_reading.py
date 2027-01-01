@@ -168,8 +168,42 @@ class Templates(unittest.TestCase):
     def test_only_these_are_supported(self):
         got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander'))]
         self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD', 'SANTANDER_CARD_NEW'])
-        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella')):
+        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('CMR_CARD', 'Falabella')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
+
+
+class Tenpo(unittest.TestCase):
+    def test_the_account(self):
+        a = read(layouts.TENPO_ACCOUNT, 'Tenpo')
+        self.assertEqual((a['type'], a['ending'], a['start'], a['end'], a['opening'], a['closing']), ('prepaid', '4321', D(1, 11), D(30, 11), 600, 7100))
+        self.assertEqual(rows(a), [(D(5, 11), 'transfer', 9000, 'Transferencia recibida'), (D(9, 11), 'purchase', -2500, 'KIOSCO TRES')])
+
+    def test_the_account_until_march_2026(self):
+        a = read(layouts.TENPO_ACCOUNT_OLD.replace('\t', ' '), 'Tenpo')
+        self.assertEqual((a['ending'], a['opening'], a['closing']), ('4321', 1000, 21005))
+        self.assertEqual(rows(a), [(D(2, 11), 'transfer', 50000, 'Transferencia de Luis Prueba'), (D(3, 11), 'interest', 5, 'Ganancia diaria al 02/11/2026'),
+                                   (D(4, 11), 'transfer', -10000, 'Transferencia a Ana Soto'), (D(5, 11), 'card_payment', -20000, 'Pago tarjeta de crédito')])
+        self.assertEqual(read('\n'.join(unlock(make_pdf(layouts.TENPO_ACCOUNT_OLD), [])[1]), 'Tenpo'), a)
+
+    def test_a_month_without_movements(self):
+        quiet = '\n'.join(l for l in layouts.TENPO_ACCOUNT.splitlines() if not l.strip().startswith(('05/11', '09/11')))
+        a = read(quiet.replace('$ 2.500', '$ 0').replace('$ 9.000', '$ 0'), 'Tenpo')
+        self.assertEqual((a['opening'], a['closing'], a['movements']), (7100, 7100, []))
+
+    def test_the_card_has_a_digital_and_a_physical_number(self):
+        a = read(layouts.TENPO_CARD, 'Tenpo')
+        self.assertEqual((a['type'], a['ending'], a['other_endings'], a['start'], a['end'], a['due']), ('card', '2222', ['1111'], D(21, 11), D(20), D(5, 1, 2027)))
+        self.assertEqual((a['opening'], a['closing'], a['limit'], a['used'], a['holder']), (0, 112500, 1500000, 112500, 'ANA SOTO PRUEBA'))
+        self.assertEqual(rows(a), [(D(18), 'purchase', -112500, 'COPEC CENTRO SANTIAGO')])
+
+    def test_a_missed_line_is_noticed(self):
+        proof = lambda text: adds_up(statements(find(text.splitlines(), 'Tenpo', TODAY), 'x', TODAY))
+        for text in (layouts.TENPO_ACCOUNT, layouts.TENPO_ACCOUNT_OLD.replace('\t', ' '), layouts.TENPO_CARD):
+            self.assertTrue(proof(text))
+        # One line of money in and one of money out, equally wrong, would cancel out in the balance.
+        both = layouts.TENPO_ACCOUNT.replace('$ 9.000', '$ 8.000', 1).replace('$ 2.500', '$ 1.500', 1)
+        for text in (layouts.TENPO_ACCOUNT.replace('$ 2.500', '$ 1.500', 1), both, '\n'.join(l for l in layouts.TENPO_CARD.splitlines() if '18/12/2026' not in l)):
+            self.assertFalse(proof(text))
 
 
 class Fintual(unittest.TestCase):
@@ -285,7 +319,7 @@ class TheRun(unittest.TestCase):
 
     def test_institutions_are_named_only_where_they_belong(self):
         for path in Path(saldo.__file__).parent.glob('*.py'):
-            if path.name not in ('templates.py', 'santander.py', 'bice.py', 'fintual.py', 'table.py'):
+            if path.name not in ('templates.py', 'santander.py', 'bice.py', 'fintual.py', 'tenpo.py', 'table.py'):
                 self.assertNotRegex(path.read_text(encoding='utf-8').lower(), 'santander|bice|tenpo|falabella', path.name)
 
     def test_nobody_else_gets_in(self):

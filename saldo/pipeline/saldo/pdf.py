@@ -64,7 +64,7 @@ def _text(page):
     text = page.extract_text(extraction_mode='layout') or ''
     if len(''.join(text.split())) < ALMOST_NOTHING and _unfold(page):
         text = page.extract_text(extraction_mode='layout') or text
-    return text
+    return text.replace('\t', ' ')  # some put a tab between words
 
 
 def _open(data, passwords):

@@ -3,7 +3,7 @@
 To add one: write its function in a file of its own, `(lines, day) -> account` or None when the page is not its format, add it
 here and in institutions.js, and add an invented example to tests/python/layouts.py.
 """
-from . import bice, fintual, santander
+from . import bice, fintual, santander, tenpo
 from .text import clean, find_days
 
 # Names a transfer may print beside the person's.
@@ -18,6 +18,8 @@ TEMPLATES = [
     ('BICE', 'BICE Inversiones', bice.investments),
     ('BICE', 'BICE', bice.card),
     ('BICE', 'BICE', bice.checking),
+    ('Tenpo', 'Tenpo', tenpo.card),
+    ('Tenpo', 'Tenpo', tenpo.checking),
 ]
 
 

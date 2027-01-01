@@ -26,9 +26,17 @@ export const INSTITUTIONS = [
       { name: 'Checking accounts in pesos and dollars', type: 'checking', product: '' },
     ],
   },
+  {
+    name: 'Tenpo',
+    key: 'tenpo',
+    domains: ['tenpo.cl'],
+    reads: [
+      { name: 'Credit card', type: 'card', product: '' },
+      { name: 'Account', type: 'prepaid', product: '' },
+    ],
+  },
   { name: 'Falabella', key: 'falabella', domains: ['cmr.cl', 'bancofalabella.cl', 'bancofalabella.com'] },
   { name: 'Banco de Chile', key: 'chile', domains: ['bancochile.cl'] },
-  { name: 'Tenpo', key: 'tenpo', domains: ['tenpo.cl'] },
   { name: 'Mercado Pago', key: 'mercado', domains: ['mercadopago.cl', 'mercadopago.com'] },
   { name: 'AFP UNO', group: 'AFPs', domains: ['unoafp.cl'] },
   { name: 'AFP Habitat', group: 'AFPs', domains: ['afphabitat.cl'] },
