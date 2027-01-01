@@ -76,7 +76,7 @@ html[data-is-owner] .card-page {
   align-items: center;
   gap: 0 var(--space-1);
   width: fit-content;
-  max-width: 560px;
+  max-width: 680px;
   margin-inline: auto;
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   border: 1px solid var(--line);
