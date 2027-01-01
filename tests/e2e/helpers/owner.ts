@@ -9,7 +9,8 @@ export const fakeSession = () => ({
   refresh_token: 'e2e-refresh-token',
   token_type: 'bearer',
   expires_in: 3600,
-  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  // Far enough for the tests that set the clock some days ahead.
+  expires_at: Math.floor(Date.now() / 1000) + 30 * 86400,
   user: { id: '00000000-0000-0000-0000-000000000000', aud: 'authenticated', email: 'owner@example.test' },
 });
 

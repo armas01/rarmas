@@ -1,6 +1,6 @@
 """Everything known, from every run, to one book: accounts, movements, questions and things to review."""
 from collections import Counter
-from .match import RECEIPT_DAYS, SPENDING, Accounts, join_key, join_notices, join_rows, mark_invested, mark_own, shape
+from .match import SPENDING, Accounts, join_key, join_notices, join_rows, mark_invested, mark_own, shape
 
 RENEWAL_DAYS = 7
 SAME_VALUE = 1000  # pesos of rounding between one statement's end and the next one's start
@@ -34,10 +34,20 @@ def _rows(statements, place):
     return rows
 
 
+def _name(products):
+    """The latest name of a card, so that an upgrade shows. One that only says less, such as `Visa`, does not replace a fuller one."""
+    if not products:
+        return ''
+    words = lambda p: set(p.lower().split())
+    last = max(products, key=lambda x: (x[0], len(x[1])))[1]
+    return max((x for x in products if words(last) <= words(x[1])), key=lambda x: (len(words(x[1])) > len(words(last)), x[0], len(x[1])))[1]
+
+
 def _figures(key, statement, movements, limits, products):
+    """As printed on the last statement. What came later waits for the next one: emails tell only part of it."""
     bank, type, last4 = key.split(':')
-    a = {'key': key, 'bank': bank, 'type': type, 'last4': last4, 'product': max(products, key=len, default=''), 'balance': None,
-         'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'basis': 'none', 'as_of': None, 'currency': statement.currency if statement else 'CLP',
+    a = {'key': key, 'bank': bank, 'type': type, 'last4': last4, 'product': _name(products), 'balance': None,
+         'available': None, 'limit': None, 'used': None, 'billed': None, 'paid': 0, 'due': None, 'basis': 'none', 'as_of': None, 'currency': statement.currency if statement else 'CLP',
          'checked': statement.adds_up if statement else None,
          'put_in': None, 'gain': None, 'since': None}
     since = statement.end if statement else None
@@ -46,21 +56,15 @@ def _figures(key, statement, movements, limits, products):
         a['limit'] = max(newer, key=lambda m: (m.day, m.key)).amount
     if not statement:
         return a
-    # A purchase from the last days that the statement does not list has not been posted yet.
-    later = [m for m in movements if m['currency'] == a['currency'] and (
-        m['day'] > since or (m['source'] == 'mail' and m['kind'] == 'purchase' and m['day'] > since - RECEIPT_DAYS))]
-    change = sum(m['amount'] for m in later)
-    a['basis'] = 'estimated' if later else 'statement'
-    a['as_of'] = max([since, *(m['day'] for m in later)])
+    a['basis'], a['as_of'] = 'statement', since
     if type in ('card', 'line'):
         a['limit'] = a['limit'] if a['limit'] is not None else statement.limit
-        a['used'] = statement.used - change
+        a['used'] = statement.used
         a['available'] = a['limit'] - a['used']
-        a['due'] = statement.due
-        if statement.billed is not None:
-            a['billed'] = max(0, statement.billed - sum(m['amount'] for m in later if m['kind'] == 'payment'))
+        a['due'], a['billed'] = statement.due, statement.billed
+        a['paid'] = sum(m['amount'] for m in movements if m['kind'] == 'payment' and m['day'] > since and m['currency'] == a['currency'])
     else:
-        a['balance'] = statement.closing + change
+        a['balance'] = statement.closing
     return a
 
 
@@ -68,7 +72,7 @@ def _worth(a, balance, put_in, gain, since, basis, as_of):
     a.update(balance=balance, put_in=put_in, gain=gain, since=since, basis=basis, as_of=as_of)
 
 
-def _bice_funds(a, statements, movements):
+def _bice_funds(a, statements):
     """Value from the latest statement. Money put in counts from the first statement of an unbroken run."""
     if not statements:
         return
@@ -78,10 +82,8 @@ def _bice_funds(a, statements, movements):
             break
         run.append(s)
     last, first = run[0], run[-1]
-    later = [m for m in movements if m['day'] > last.end and m['currency'] == 'CLP']
-    new = sum(m['amount'] for m in later)
-    put_in = first.opening + sum(s.added for s in run) + new
-    _worth(a, last.closing + new, put_in, last.closing + new - put_in, first.start, 'estimated' if later else 'statement', max([last.end, *(m['day'] for m in later)]))
+    put_in = first.opening + sum(s.added for s in run)
+    _worth(a, last.closing, put_in, last.closing - put_in, first.start, 'statement', last.end)
     a['checked'] = last.adds_up
 
 
@@ -94,16 +96,18 @@ def _typed(text):
     return sorted(out)
 
 
-def _fintual(a, movements, typed):
-    """Fintual emails nothing, so what went in comes from your bank and what it is worth, from you."""
+def _fintual(a, movements, typed, emailed):
+    """What went in comes from your bank. What it is worth, from Fintual's emails or from you, whichever is newer."""
     flows = [(m['day'], -m['amount']) for m in movements]
     put_in = sum(v for _, v in flows)
-    if not typed:
+    known = sorted({**dict(emailed), **dict(typed)}.items())
+    if not known:
         return _worth(a, None, put_in, None, min(d for d, _ in flows), 'none', None)
-    (first_day, first), (day, value) = typed[0], typed[-1]
-    later = [(d, v) for d, v in flows if d > day]
-    gain = value - first - sum(v for d, v in flows if first_day < d <= day) if len(typed) > 1 else None
-    _worth(a, value + sum(v for _, v in later), put_in, gain, first_day, 'estimated' if later else 'typed', max([day, *(d for d, _ in later)]))
+    (first_day, first), (day, value) = known[0], known[-1]
+    # Only what a bank statement shows leaving: until then that money still counts in the bank's balance.
+    later = [(m['day'], -m['amount']) for m in movements if m['day'] > day and m['source'] == 'statement']
+    gain = value - first - sum(v for d, v in flows if first_day < d <= day) if len(known) > 1 else None
+    _worth(a, value + sum(v for _, v in later), put_in, gain, first_day, 'estimated' if later else 'typed' if day in dict(typed) else 'emailed', max([day, *(d for d, _ in later)]))
 
 
 def _questions(accounts, seen, links):
@@ -129,13 +133,15 @@ def build(movements, statements, links=None):
     statements = _latest_copies(statements)
     accounts = Accounts(movements, statements, links)
     review, mails, limits, products, seen, keys = [], [], {}, {}, {}, set()
+    emailed = [(m.day, m.amount) for m in movements if m.kind == 'value']
+    movements = [m for m in movements if m.kind != 'value']
 
     for s in statements:
         key = accounts.of_statement(s)
         keys.add(key)
         seen.setdefault(key, []).append(s.end)
         if s.product:
-            products.setdefault(key, set()).add(s.product)
+            products.setdefault(key, set()).add((s.end, s.product))
     for m in movements:
         key = accounts.of(m)
         if key is None:
@@ -148,7 +154,7 @@ def build(movements, statements, links=None):
             keys.add(key)
             seen.setdefault(key, []).append(m.day)
             if m.product:
-                products.setdefault(key, set()).add(m.product)
+                products.setdefault(key, set()).add((m.day, m.product))
         if m.kind == 'limit':
             limits.setdefault(key, []).append(m)
         else:
@@ -176,11 +182,11 @@ def build(movements, statements, links=None):
     for a in book:
         if a['type'] == 'investment':
             mine = [s for s in statements if s.type == 'investment' and accounts.of_statement(s) == a['key']]
-            _bice_funds(a, mine, [m for m in items if m['account'] == a['key']])
+            _bice_funds(a, mine)
     sent, typed = [m for m in items if m['other'] == 'fintual' and m['currency'] == 'CLP'], _typed(links.get('value:fintual'))
-    if sent or typed:
-        a = _figures('fintual:investment:', None, [], [], ['Fintual'])
-        _fintual(a, sent, typed)
+    if sent or typed or emailed:
+        a = _figures('fintual:investment:', None, [], [], [(0, 'Fintual')])
+        _fintual(a, sent, typed, emailed)
         book.append(a)
     review += [{'why': 'sum', 'key': '', 'account': k} for k, s in sorted(newest.items()) if s.adds_up is False]
     moved = {join_key(*old): accounts.follow(join_key(*new)) for old, new in accounts.renamed.items()}

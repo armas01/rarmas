@@ -107,9 +107,9 @@ async function fakeGmail(
   return { asked, drive, signins: () => signins };
 }
 
-async function open(page: Page) {
+async function open(page: Page, today = '2026-12-28') {
   await asOwner(page);
-  await page.clock.setFixedTime(new Date('2026-12-28T15:00:00Z'));
+  await page.clock.setFixedTime(new Date(`${today}T15:00:00Z`));
   await page.goto('/saldo/#accounts');
   await page.fill('#password', PASS);
   await page.fill('#repeat', PASS);
@@ -208,10 +208,10 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await expect(page.locator('.steps')).toContainText('11 of 12 opened');
   await expect(page.locator('.notes')).toContainText('One statement needs a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await expect(tile(page, 'santander:card:0000')).toContainText('$792.500 left');
-  await expect(tile(page, 'santander:card:0000')).toContainText('Estimated, 23 Dec · Due 5 Jan');
-  await expect(tile(page, 'santander:checking:3344')).toContainText('$40.000');
-  await expect(tile(page, 'bice:checking:4567')).toContainText('$10.000');
+  await expect(tile(page, 'santander:card:0000')).toContainText('$800.000 left');
+  await expect(tile(page, 'santander:card:0000')).toContainText('Statement, 20 Dec · Due 5 Jan');
+  await expect(tile(page, 'santander:checking:3344')).toContainText('$60.000');
+  await expect(tile(page, 'bice:checking:4567')).toContainText('$35.000');
   await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
   await expect(tile(page, 'bice:card:7070')).toContainText('No balance yet');
   await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
@@ -459,17 +459,19 @@ test('a purchase that fits two cards is asked about, and Activity still opens', 
   await expect(page.locator('main')).toContainText('PANADERIA');
   await need(page, WHICH);
   const ask = page.locator('.ask', { hasText: 'PANADERIA' });
-  await expect(ask).toContainText('purchase of $10.000 at PANADERIA, 27 Dec. It is not in any balance yet.');
+  await expect(ask).toContainText('purchase of $10.000 at PANADERIA, 27 Dec. It is not in any account yet.');
   await ask.getByRole('button', { name: /2222/ }).click();
   await expect(ask).toHaveCount(0);
   await page.click('nav a[href="#accounts"]');
-  await expect(tile(page, 'tenpo:card:2222')).toContainText('$1.377.500 left');
+  await tile(page, 'tenpo:card:2222').click();
+  await expect(page.locator('dialog.sheet')).toContainText('PANADERIA');
+  await page.keyboard.press('Escape');
   await need(page, WHICH);
   const limit = page.locator('.ask', { hasText: 'new limit of $2.500.000' });
   await limit.getByRole('button', { name: /2222/ }).click();
   await expect(limit).toHaveCount(0);
   await page.click('nav a[href="#accounts"]');
-  await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.377.500 left');
+  await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.387.500 left');
   expect(errors).toEqual([]);
 });
 
@@ -515,10 +517,10 @@ test('you type what Fintual is worth, and later deposits are added', async ({ pa
   await expect(tile(page, 'fintual:investment:')).toContainText('$1.250.000');
   await expect(tile(page, 'fintual:investment:')).toContainText('Your entry, 28 Dec');
   await page.click('nav a[href="#home"]');
-  // 6.720.000 in accounts and investments, less the 355.000 owed on cards.
-  await expect(page.locator('.worth')).toHaveText('$6.365.000');
+  // 6.755.000 in accounts and investments, less the 347.500 owed on cards.
+  await expect(page.locator('.worth')).toHaveText('$6.407.500');
   await page.click('main a[href="#upcoming"]');
-  await expect(page.locator('.assets')).toContainText('Assets$6.720.000Card debt$355.000');
+  await expect(page.locator('.assets')).toContainText('Assets$6.755.000Card debt$347.500');
 });
 
 const pdf = (name: string) => ({
@@ -527,6 +529,12 @@ const pdf = (name: string) => ({
   buffer: Buffer.from(box.files[name], 'base64url'),
 });
 const month = (page: Page, name: string) => page.locator('.sums tbody tr', { hasText: name });
+/** The invented mailbox holds too few statements to close a month by itself. */
+async function closeMonths(page: Page) {
+  await page.click('nav a[href="#home"]');
+  await page.getByRole('button', { name: /^Close all \d+ as they are$/ }).click();
+  await expect(page.locator('.openmonths')).toHaveCount(0);
+}
 const fits = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
@@ -537,9 +545,11 @@ test('a payslip gives the savings rate, and what you correct changes every figur
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await fakeGmail(context);
-  await open(page);
+  await open(page, '2027-01-05'); // December is over, so it can be closed
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(page.locator('.tile').first()).toBeVisible();
+  await closeMonths(page);
   await need(page, 'Find your pay');
   await expect(page.getByText('Which of these deposits is your pay?')).toBeVisible();
   await page.click('nav a[href="#home"]');
@@ -586,9 +596,10 @@ test('a payslip gives the savings rate, and what you correct changes every figur
 
 test('a shop gets its category once, and money paid back is taken out', async ({ page, context }) => {
   await fakeGmail(context);
-  await open(page);
+  await open(page, '2027-01-05'); // December is over, so it can be closed
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await closeMonths(page);
   await page.click('nav a[href="#spending"]');
   await page.locator('.purchase', { hasText: 'TIENDA EXTERIOR' }).first().click();
   await page.getByLabel('What was it?').selectOption('Shopping');
@@ -628,9 +639,10 @@ for (const [name, width, dark] of [
   ['desktop', 1280, false],
 ] as const)
   test(`the new pages are accessible and fit: ${name}`, async ({ page, context }) => {
+    test.slow(); // every page and tab, each checked
     await page.setViewportSize({ width, height: 812 });
     await fakeGmail(context);
-    await open(page);
+    await open(page, '2027-01-05');
     await fullRun(page);
     await page.getByRole('button', { name: 'See my accounts' }).click();
     if (dark) await page.click('#theme');
@@ -643,6 +655,10 @@ for (const [name, width, dark] of [
     };
     await check();
     await page.click('nav a[href="#home"]');
+    await check();
+    await closeMonths(page);
+    await check();
+    await page.locator('.columns [data-month="2026-11"]').click();
     await check();
     await page.click('nav a[href="#spending"]');
     for (const tab of ['Top spends', 'By month', 'Categories', 'Paid back', 'Sent to people', 'Search']) {
@@ -686,7 +702,7 @@ test('Drive goes both ways: payslips come in, statements are filed once', async 
   expect(drive.changed).toEqual([]);
 
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await page.click('nav a[href="#home"]');
+  await closeMonths(page);
   await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
   // Again: nothing new is read, and nothing is filed twice.
   await page.click('nav a[href="#accounts"]');
@@ -711,9 +727,10 @@ test('the review finds what was reimbursed, by whom, and can be undone', async (
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await fakeGmail(context);
-  await open(page);
+  await open(page, '2027-01-05'); // December is over, so it can be closed
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await closeMonths(page);
   await need(page, 'Find what was paid back');
   const said = page.locator('.said');
   const paidBack = async () => {
@@ -727,37 +744,45 @@ test('the review finds what was reimbursed, by whom, and can be undone', async (
   };
   const first = page.locator('.review .purchase');
   await expect(first.first()).toContainText('HOTEL LEJANO');
-  await expect(first).toHaveCount(10);
+  await expect(first).toHaveCount(5);
 
   await answer('44 reimbursed');
   await expect(page.locator('#answerError')).toHaveText('There is no number 44 in this list.');
   await expect(said).toHaveCount(0);
 
-  await answer('1,2 reimbursed by work; 3: 50k from friends');
-  await expect(said).toContainText('Paid back in all: $3.136.250');
-  await expect(page.locator('.said')).toContainText('1 and 2: paid back in full by work, $3.086.250');
+  await answer('1,2 reimbursed by work; 4: 5k from friends');
+  await expect(said).toContainText('Paid back in all: $1.668.125');
+  await expect(page.locator('.said')).toContainText('1 and 2: paid back in full by work, $1.663.125');
   await expect(page.locator('#answer')).toBeFocused();
 
   await answer('fuel is always reimbursed');
   await expect(page.locator('.said')).toContainText('Rule saved: it covers 1 purchase so far');
-  await expect(said).toContainText('Paid back in all: $3.248.750');
+  await expect(said).toContainText('Paid back in all: $1.780.625');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(first.first()).toContainText('COPEC');
 
-  await page.getByRole('button', { name: /All \d+ were mine$/ }).click();
+  // One month at a time, the latest first.
+  for (const name of ['December', 'November', 'October']) {
+    await expect(
+      page.getByRole('heading', { name: `Were any of these paid back, in ${name} 2026?` }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /All \d+ were mine|It was mine/ }).click();
+  }
   await expect(page.locator('.queue')).not.toContainText('Find what was paid back');
   await paidBack();
-  await expect(total).toHaveText('$3.136.250');
+  await expect(total).toHaveText('$1.668.125');
   await expect(page.locator('article', { hasText: 'Who paid you back' })).toContainText('work, 2 purchases');
   // The same figure everywhere, and still there after another update.
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await page.click('nav a[href="#home"]');
-  await expect(page.locator('.line', { hasText: 'Paid back to you' })).toContainText('−$3.136.250');
+  await expect(page.locator('.line', { hasText: 'Paid back to you' })).toContainText('−$1.668.125');
   await paidBack();
   await page.locator('.period select').selectOption('2026-11');
-  await expect(total).toHaveText('$1.543.125');
+  await expect(total).toHaveText('$0');
+  await page.locator('.period select').selectOption('2026-12');
+  await expect(total).toHaveText('$1.668.125');
   expect(errors).toEqual([]);
 });
 
@@ -790,7 +815,7 @@ test('after an update, To do leads to a closed month', async ({ page, context })
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await fakeGmail(context);
-  await open(page);
+  await open(page, '2027-01-05'); // December is over, so it can be closed
   await fullRun(page);
   await page.getByRole('button', { name: 'Answer what is left' }).click();
   await expect(page.getByRole('heading', { name: 'To do', exact: true })).toBeVisible();
@@ -798,6 +823,21 @@ test('after an update, To do leads to a closed month', async ({ page, context })
   await expect(queue.locator('[aria-current]')).toContainText('Open locked statements');
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(queue.locator('[aria-current]')).toContainText(WHICH);
+
+  // Nothing is worked out from a month whose statements are not all in.
+  await page.click('nav a[href="#home"]');
+  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
+  await expect(page.locator('.month')).toContainText('Still open');
+  await expect(page.locator('.needs')).toContainText(
+    'Visa Signature 7070: you use it, but Saldo has no statement of it',
+  );
+  await expect(queue).toHaveCount(0);
+  await page.click('nav a[href="#todo"]');
+  await expect(queue).not.toContainText('Find what was paid back');
+  await need(page, 'Add missing statements');
+  await expect(page.locator('.now')).toContainText('Visa Signature 7070');
+  await expect(page.locator('main')).not.toContainText('[object');
+  await closeMonths(page);
 
   await need(page, 'Find your pay');
   await page.getByRole('button', { name: /JUAN ROJAS .*1\.250\.000/ }).click();
@@ -811,20 +851,47 @@ test('after an update, To do leads to a closed month', async ({ page, context })
   await need(page, 'Find what was paid back');
   await page.fill('#answer', '3: 50k owed by Ana; rest mine');
   await page.keyboard.press('Enter');
+  for (const name of ['November', 'October']) {
+    await expect(queue).toContainText(`Find what was paid back in ${name} 2026`);
+    await page.getByRole('button', { name: /All \d+ were mine|It was mine/ }).click();
+  }
   await expect(queue).not.toContainText('Find what was paid back');
+  await expect(queue).not.toContainText('A month you closed has changed');
   await page.click('nav a[href="#spending"]');
   await page.getByRole('button', { name: 'Paid back', exact: true }).click();
   await expect(page.locator('article', { hasText: 'Owed to you' })).toContainText('by Ana');
   await expect(page.locator('.headline .big')).toHaveText('$0');
 
   await page.click('nav a[href="#home"]');
-  await expect(page.getByRole('heading', { name: 'November 2026' })).toBeVisible();
-  await expect(page.locator('.closing')).toContainText('To close November 2026 you still need 1 statement.');
+  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
+  await expect(page.locator('.pace .readout')).toContainText('By day 31');
   await page.getByRole('button', { name: 'Later month' }).click();
-  await expect(page.getByRole('heading', { name: 'December 2026, so far' })).toBeVisible();
-  await expect(page.locator('.hero')).toContainText('$1.250.000');
-  await page.getByRole('button', { name: 'Earlier month' }).click();
-  await page.getByRole('button', { name: 'Earlier month' }).click();
+  await expect(page.locator('.month')).toContainText('Under way');
+  await page.locator('.columns [data-month="2026-10"]').click();
   await expect(page.getByRole('heading', { name: 'October 2026' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('after an upgrade the accounts are worked out again without reading email', async ({
+  page,
+  context,
+}) => {
+  const gmail = await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  const before = await page.locator('.tile').allTextContents();
+  const asked = gmail.asked.length;
+  // The next version of the page expects a book made in another way.
+  await context.route(/\/saldo\/app-[^/]*\.js$/, async (route) => {
+    const body = await (await route.fetch()).text();
+    expect(body).toMatch(/\.made!==\w+/);
+    await route.fulfill({ contentType: 'text/javascript', body: body.replace(/\.made!==\w+/, '.made!==3') });
+  });
+  await page.click('#lock');
+  await page.fill('#password', PASS);
+  await page.click('#enter');
+  await expect(page.locator('#toast')).toContainText('Your accounts now use closed statements only');
+  expect(await page.locator('.tile').allTextContents()).toEqual(before);
+  expect(gmail.asked.length).toBe(asked);
 });

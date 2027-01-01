@@ -1,5 +1,5 @@
 // Spending, and the tables This month shares: what report.js worked out, and where you correct it. Nothing here does sums of its own.
-import { bankName } from './banks.js';
+import { bankName, typeName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { dollars, h, money, shortDay } from './dom.js';
 
@@ -70,19 +70,64 @@ export function askPay(candidates, choose) {
   );
 }
 
+/** By how much a statement misses its own balance, when it prints enough to tell. */
+function offBy(s) {
+  if (s.adds_up !== false || s.opening == null || s.closing == null || s.added != null) return '';
+  const gap = s.opening + s.rows.reduce((n, r) => n + r.amount, 0) - s.closing;
+  return gap ? `off by ${s.currency === 'USD' ? dollars(Math.abs(gap)) : money(Math.abs(gap))}` : '';
+}
+/** Statements left out of the figures, by account: one answer can cover all of an account's. */
 export function leftOut(report, accept) {
-  return report.leftOut.map((s) =>
-    h(
-      'div',
-      { class: 'ask' },
+  const by = new Map();
+  for (const s of report.leftOut) {
+    const key = [s.bank, s.type, s.last4, s.adds_up === false].join(':');
+    by.set(key, [...(by.get(key) ?? []), s]);
+  }
+  return [...by.values()].map((all) => {
+    const [{ bank, type, last4, adds_up }] = all;
+    const why =
+      adds_up === false
+        ? 'do not match the balance they print'
+        : 'have a page in dollars that does not add up';
+    return h(
+      'details',
+      { class: 'leftout', open: by.size === 1 },
       h(
-        'p',
+        'summary',
         {},
-        `${bankName(s.bank)}, ${shortDay(s.end, true)}: ${s.adds_up === false ? 'this statement does not add up' : 'its page in dollars does not add up'}, so it is left out of these figures.`,
+        `${bankName(bank)} ${typeName(type).toLowerCase()}${last4 ? ` ${last4}` : ''}: ${plural(all.length, 'statement')}`,
       ),
-      h('div', {}, h('button', { type: 'button', onclick: () => accept(s.ref) }, 'Count it anyway')),
-    ),
-  );
+      h('p', {}, `Their movements ${why}.`),
+      h(
+        'ul',
+        { class: 'papers' },
+        all
+          .sort((a, b) => b.end - a.end)
+          .map((s) =>
+            h(
+              'li',
+              {},
+              h('span', {}, [`Closed ${shortDay(s.end, true)}`, offBy(s)].filter(Boolean).join(', ')),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'aria-label': `Count the one closed ${shortDay(s.end, true)}`,
+                  onclick: () => accept([s.ref]),
+                },
+                'Count it',
+              ),
+            ),
+          ),
+      ),
+      all.length > 1 &&
+        h(
+          'button',
+          { type: 'button', onclick: () => accept(all.map((s) => s.ref)) },
+          `Count all ${all.length}`,
+        ),
+    );
+  });
 }
 const remarks = (report) =>
   [
@@ -101,7 +146,7 @@ export function kept(months) {
   const saved = paid.reduce((n, m) => n + m.saved, 0);
   return { pay, saved, rate: pay ? saved / pay : null };
 }
-export function monthTable(report, thisMonth) {
+export function monthTable(report) {
   const most = Math.max(1, ...report.months.map((m) => m.spend));
   const all = kept(report.months);
   return h(
@@ -112,7 +157,7 @@ export function monthTable(report, thisMonth) {
       ? table(
           ['Month', 'Pay', 'Own spend', 'Saved', 'Rate', 'Invested'],
           report.months.map((m) => [
-            `${monthName(m.month, 'short')}${m.month === thisMonth ? ' so far' : ''}`,
+            monthName(m.month, 'short'),
             m.pay ? money(m.pay) : '–',
             h(
               'span',
@@ -145,30 +190,6 @@ export function monthTable(report, thisMonth) {
     remarks(report),
   );
 }
-export const sumsUp = (report) =>
-  h(
-    'article',
-    {},
-    h('h2', {}, 'How own spend adds up'),
-    [
-      ['Card and debit purchases', report.total.gross],
-      ['Refunds', -report.total.refunds],
-      ['Paid back to you', -report.total.paidBack],
-      ['Sent to other people', report.total.sent],
-      ['Account fees', report.total.fees],
-    ].map(([label, value]) =>
-      h('div', { class: 'row line' }, h('span', {}, label), h('b', {}, money(value))),
-    ),
-    h('div', { class: 'row line total' }, h('span', {}, 'Own spend'), h('b', {}, money(report.total.spend))),
-    report.total.espp + report.total.wellbeing > 0 &&
-      h(
-        'p',
-        { class: 'quiet' },
-        `From your payslips: ${money(report.total.espp)} of ESPP counts as pay and as invested, and ${money(report.total.wellbeing)} of wellbeing is taken out of your pay.`,
-      ),
-    h('a', { class: 'link', href: '#spending' }, 'See every purchase ↗'),
-  );
-
 export const purchase = (r, open, rank) =>
   h(
     'li',
@@ -200,7 +221,7 @@ export const purchase = (r, open, rank) =>
 export const sumLine = (label, value, total) =>
   h('div', { class: `row line${total ? ' total' : ''}` }, h('span', {}, label), h('b', {}, money(value)));
 
-export const periodPicker = (months, period, setPeriod) =>
+export const periodPicker = (months, period, setPeriod, closed) =>
   h(
     'label',
     { class: 'period' },
@@ -208,8 +229,14 @@ export const periodPicker = (months, period, setPeriod) =>
     h(
       'select',
       { onchange: (e) => setPeriod(e.target.value) },
-      h('option', { value: '' }, `All ${plural(months.length, 'month')}`),
-      months.map((m) => h('option', { value: m, selected: m === period }, monthName(m))),
+      h('option', { value: '' }, `All ${plural(closed.size, 'closed month')}`),
+      months.map((m) =>
+        h(
+          'option',
+          { value: m, selected: m === period },
+          `${monthName(m)}${closed.has(m) ? '' : ', still open'}`,
+        ),
+      ),
     ),
   );
 
@@ -225,12 +252,12 @@ const TABS = [
 export function spendingPage({
   report,
   months,
+  closed,
   period,
   setPeriod,
   tab,
   setTab,
   open,
-  accept,
   restore,
   paidBack,
   search,
@@ -320,8 +347,35 @@ export function spendingPage({
   return h(
     'div',
     { class: 'wrap content spend' },
-    h('div', { class: 'row topline' }, h('h1', {}, 'Spending'), periodPicker(months, period, setPeriod)),
-    leftOut(report, accept),
+    h(
+      'div',
+      { class: 'row topline' },
+      h('h1', {}, 'Spending'),
+      periodPicker(months, period, setPeriod, closed),
+    ),
+    period
+      ? !closed.has(period) &&
+          h(
+            'p',
+            { class: 'flag wide' },
+            `${monthName(period)} is still open: some of its statements are not in, so these figures are partial.`,
+          )
+      : !closed.size &&
+          h(
+            'p',
+            { class: 'flag wide' },
+            'No month is closed yet. Choose one above to see what has been read of it.',
+          ),
+    report.leftOut.length > 0 &&
+      h(
+        'p',
+        {},
+        h(
+          'a',
+          { class: 'link', href: '#todo' },
+          `${plural(report.leftOut.length, 'statement')} left out because ${report.leftOut.length === 1 ? 'it does' : 'they do'} not add up. Review in To do`,
+        ),
+      ),
     h(
       'div',
       { class: 'tabs', role: 'group', 'aria-label': 'View' },

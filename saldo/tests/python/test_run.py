@@ -45,7 +45,7 @@ class TheRun(unittest.TestCase):
     def test_a_later_run_builds_on_the_last(self):
         _, first = go(Run('{}', TODAY, RUT), [statement_mail()], {'c1': CARD_PDF})
         _, then = go(Run(json.dumps(first), TODAY + 2, RUT), [mail(*RECEIPT, when=TODAY + 1, id='r2')])
-        self.assertEqual((then['accounts'][0]['available'], then['accounts'][0]['basis']), (800000 - 45990, 'estimated'))
+        self.assertEqual((then['accounts'][0]['available'], then['accounts'][0]['basis']), (800000, 'statement'))
 
     def test_a_rut_given_halfway_counts_for_the_emails_already_read(self):
         own = mail('mensajeria@santander.cl', 'Comprobante Transferencia de fondos', 'Monto transferido $ 28.000 Datos de origen Tipo de cuenta Cuenta Corriente Nº de cuenta 0-000-11-22334-4 '
@@ -68,6 +68,16 @@ class TheRun(unittest.TestCase):
     def test_answers_are_remembered(self):
         _, first = go(Run('{}', TODAY, RUT), [], links='{"a:card:1": "different"}')
         self.assertEqual(json.loads(Run(json.dumps(first), TODAY, RUT).finish('{}'))['links'], {'a:card:1': 'different'})
+
+
+class Fintual(unittest.TestCase):
+    def test_every_email_it_sends_is_looked_at_and_an_unknown_one_is_said(self):
+        run = Run('{}', TODAY, RUT)
+        self.assertRegex(run.query(), r'\{[^}]*subject:cartola[^}]*from:fintual\.cl from:fintual\.com\}')
+        say = lambda *m: json.loads(run.message(json.dumps(mail(*m, when=TODAY))))['is']
+        self.assertEqual(say('hola@fintual.com', 'Tu resumen de noviembre', 'Saldo total $ 1.250.000'), 'alert')
+        self.assertEqual(say('hola@fintual.com', 'Tu resumen', 'Algo distinto'), 'new')
+        self.assertEqual(json.loads(run.finish('{}'))['accounts'][0]['balance'], 1250000)
 
 
 class Files(unittest.TestCase):

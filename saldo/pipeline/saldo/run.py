@@ -12,6 +12,7 @@ from .pdf import Locked, Unreadable, read_lines
 from .statements import read_statement
 from .text import clean, to_date
 
+MADE = 2  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
 VERSION = 3  # raise it when reading improves: the next update then starts over
 FIRST_DAYS, OVERLAP = 396, 7  # thirteen months, so that a month can be compared with the same one a year ago
 SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso aporte rescate informacion información facturacion facturación'.split()
@@ -41,7 +42,7 @@ class Run:
             self.movements, self.statements, self.pending, self.payslips = {}, {}, {}, {}
         since = to_date(min(self.last, self.today) - OVERLAP if self.last else self.today - FIRST_DAYS)
         senders = ' '.join(f'from:{d}' for d, bank in DOMAINS.items() if bank not in LEFT_OUT or bank == 'mercado')
-        return (f'after:{since:%Y/%m/%d} -in:spam -in:trash {{{senders}}} {{{" ".join("subject:" + s for s in SUBJECTS)}}} '
+        return (f'after:{since:%Y/%m/%d} -in:spam -in:trash {{{senders}}} {{{" ".join("subject:" + s for s in SUBJECTS)} from:fintual.cl from:fintual.com}} '
                 '-from:comunicaciones.santander.cl -from:comercial.bancochile.cl -from:r.mercadopago.cl')
 
     def read(self, m):
@@ -66,7 +67,8 @@ class Run:
             for f in m.files:
                 self.files[f'{m.id}:{f.index}'] = {'bank': m.bank, 'domain': m.domain, 'subject': m.subject, 'day': m.day, 'rule': which}
             return json.dumps({'is': 'statement', 'bank': m.bank, 'day': m.day, 'files': [{'index': f.index, 'attachment': f.attachment, 'size': f.size} for f in m.files]})
-        return json.dumps({'is': 'alert' if made else 'other', 'bank': m.bank, 'files': []})
+        # A bank whose emails had never been seen: saying so is how the page learns there is something to teach it.
+        return json.dumps({'is': 'alert' if made else 'new' if m.bank == 'fintual' else 'other', 'bank': m.bank, 'files': []})
 
     def know(self, ref, bank, day, by_hand=False):
         """A PDF saved in an earlier update, or added by hand. If it is locked, it is with one of the passwords banks make from the RUT."""
@@ -132,6 +134,6 @@ class Run:
             self.read_with = self.rut
         movements, statements = [self.movements[k] for k in sorted(self.movements)], [self.statements[k] for k in sorted(self.statements)]
         book = build(movements, statements, self.links)
-        return json.dumps({'version': self.version, 'read': self.today if self.searched else self.last, 'links': self.links, 'knew_rut': (bool(self.rut) and (self.knew_rut or self.last is None)) if self.searched else self.knew_rut, **book, 'waiting': sorted(self.pending),
+        return json.dumps({'version': self.version, 'made': MADE, 'read': self.today if self.searched else self.last, 'links': self.links, 'knew_rut': (bool(self.rut) and (self.knew_rut or self.last is None)) if self.searched else self.knew_rut, **book, 'waiting': sorted(self.pending),
                            'facts': {'movements': [pack(m) for m in movements], 'statements': [pack(s) for s in statements], 'pending': self.pending, 'payslips': self.payslips}},
                           ensure_ascii=False, sort_keys=True)

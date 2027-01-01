@@ -31,7 +31,7 @@ import {
   snapshot,
 } from './model.js';
 import { applyAnswer } from './answers.js';
-import { closeMonth, todo } from './flow.js';
+import { changedSince, closeMonth, todo } from './flow.js';
 import { monthPage, todoPage } from './pages.js';
 import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
@@ -44,66 +44,6 @@ if (location.hash === '#pipeline') history.replaceState(null, '', '#accounts');
 const $ = (s) => document.querySelector(s);
 const escapeText = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const categories = ['Groceries', 'Transport', 'Dining', 'Shopping', 'Bank import', 'From your bank'];
-const demoState = {
-  accounts: [
-    { kind: 'bank', name: 'Checking', balance: 1240000 },
-    { kind: 'bank', name: 'Digital wallet', balance: 98400 },
-    {
-      kind: 'card',
-      name: 'Everyday Visa',
-      limit: 1800000,
-      close: 27,
-      due: 18,
-      charges: [{ amount: 324000, due: nextDay(dayNumber(), 18) }],
-    },
-  ],
-  payments: [],
-  bills: 0,
-  other: 850000,
-  income: 1850000,
-  reserve: 150000,
-  days: 12,
-  budget: 900000,
-  start: 5400000,
-  monthly: 150000,
-  rate: 5,
-  years: 10,
-};
-const demoRecurring = [
-  { name: 'Rent', amount: 480000, day: 1 },
-  { name: 'Internet', amount: 24990, day: 5 },
-  { name: 'Gym', amount: 32000, day: 12 },
-  { name: 'Streaming', amount: 7990, day: 22 },
-];
-const demoTransactions = [
-  ['Café Altura', 6200, 0, 2],
-  ['Café Altura', 6200, 0, 2],
-  ['Jumbo', 41200, 1, 0],
-  ['Metro', 10000, 2, 1],
-  ['Mercado Libre', 119000, 3, 3],
-  ['Líder', 28500, 5, 0],
-  ['Uber', 9400, 6, 1],
-  ['Tottus', 73800, 8, 0],
-  ['Casa Costanera', 56000, 11, 3],
-  ['Sushi Bar', 33500, 13, 2],
-  ['Metro', 20000, 16, 1],
-  ['Unimarc', 73500, 20, 0],
-  ['Pizza Central', 29500, 24, 2],
-  ['Jumbo', 60200, 28, 0],
-  ['Market', 56100, 31, 0],
-  ['Metro', 30000, 35, 1],
-  ['Restaurant', 72000, 41, 2],
-  ['Electronics', 97000, 45, 3],
-  ['Groceries', 84500, 52, 0],
-  ['Mall', 93500, 58, 3],
-].map(([name, amount, age, cat], id) => ({
-  name,
-  amount,
-  age,
-  cat,
-  id,
-  account: cat === 1 || cat === 2 ? 1 : 0,
-}));
 const storageKey = 'saldo.v2';
 let saved = null,
   store,
@@ -135,7 +75,7 @@ function block(message) {
   $('#warning').textContent = message;
 }
 function loadProfile() {
-  const selected = store[store.active];
+  const selected = store.personal;
   ({ state, recurring, transactions } = selected);
   today = dayNumber();
   state.payday ??= today + state.days;
@@ -309,7 +249,10 @@ async function decide(message, change, key) {
   await finish(message);
   if (key) document.querySelector(`[data-key="${window.CSS.escape(key)}"]`)?.focus();
 }
-const accept = (ref) => decide('Counted', (m) => ((m.accepted ??= {})[ref] = true));
+const accept = (refs) =>
+  decide('Counted', (m) => {
+    for (const ref of refs) (m.accepted ??= {})[ref] = true;
+  });
 function openPurchase(r, sent) {
   const sheet = purchaseSheet(r, {
     sent,
@@ -343,10 +286,11 @@ function openPurchase(r, sent) {
   document.body.append(sheet);
   sheet.showModal();
 }
-/** Everything the pages are drawn from, worked out once for each drawing. */
+/** Everything the pages are drawn from, worked out once for each drawing. Only closed months are in `report`. */
 function figures() {
   const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay() };
-  return { ...all, report: report(all), cover: coverage(all) };
+  const cover = coverage(all);
+  return { ...all, cover, every: report(all), report: report({ ...all, only: cover.closed }) };
 }
 const asked = () =>
   questions({
@@ -361,16 +305,21 @@ function needed(now = figures()) {
   const extra = asked().length > 0 && !list.some((t) => t.kind === 'which');
   return extra ? [...list, { kind: 'which', count: asked().length }] : list;
 }
-const close = (month) => decide(`${month} closed`, (m) => Object.assign(m, closeMonth(figures(), month)));
+const close = (months) =>
+  decide(months.length > 1 ? `${months.length} months closed` : 'Month closed', (m) => {
+    const now = figures();
+    for (const month of months) Object.assign(m, closeMonth({ ...now, money: m }, month));
+  });
 const place = { step: '', month: '' };
 function drawMonth(now) {
   const thisMonth = monthOf(today);
   const with_ = withLedger(state);
   const snap = snapshot(with_, recurring, transactions);
-  const full = now.report.months.find((m) => m.month < thisMonth);
-  const month = now.report.months.some((m) => m.month === place.month)
+  const { cover } = now;
+  const closed = [...cover.closed].sort();
+  const month = cover.known.includes(place.month)
     ? place.month
-    : (full ?? now.report.months[0])?.month;
+    : (closed.at(-1) ?? cover.known.at(-2) ?? thisMonth);
   return monthPage({
     now,
     month,
@@ -382,13 +331,27 @@ function drawMonth(now) {
       $('.turn button:not(:disabled)')?.focus();
     },
     close,
-    worth: snap.worth,
+    add: addPdfs,
+    one: shownPeriod(now, month),
+    open: (r) => openPurchase(r),
+    spendingOf: (period) => Object.assign(spendView, { tab: 'top', period }),
+    worth: {
+      total: snap.worth,
+      rows: [
+        { name: 'In your accounts', value: snap.cash },
+        { name: 'Invested', value: with_.start },
+        { name: 'Other assets', value: with_.other },
+        { name: 'Owed on cards', value: -snap.used },
+      ].filter((r) => r.value),
+    },
     unknown: with_.unknown,
     soon: {
       cash: snap.cash,
       days: state.days,
       bills: snap.cards
-        .flatMap((c) => c.charges.map((x) => ({ name: c.name, due: x.due, amount: x.amount })))
+        .flatMap((c) =>
+          c.charges.map((x) => ({ name: c.name, due: x.due, amount: x.amount, paid: x.paid ?? 0 })),
+        )
         .filter((c) => c.due < today + state.days)
         .sort((a, b) => a.due - b.due),
     },
@@ -435,13 +398,12 @@ function drawTodo(now) {
   });
 }
 /** The same figures for one month, or for all of them. */
-function shownPeriod(all, whole) {
-  const { period } = spendView;
-  if (!period) return whole;
+function shownPeriod(all, period) {
+  if (!period) return all.report;
   const from = Date.parse(`${period}-01T00:00:00Z`) / 86400000;
   let to = from + 27;
   while (monthOf(to + 1) === period) to++;
-  return report({ ...all, from, today: Math.min(today, to) });
+  return report({ ...all, only: undefined, from, today: Math.min(today, to) });
 }
 function again(change, focus) {
   Object.assign(spendView, change);
@@ -464,7 +426,7 @@ function reviewing(now) {
     state: answering,
     open: (r) => openPurchase(r),
     decide(next, answer) {
-      const gained = report({ ...now, money: next });
+      const gained = report({ ...now, only: now.cover.closed, money: next });
       const byRule =
         gained.back.rows.filter((r) => r.why === 'rule').length -
         whole.back.rows.filter((r) => r.why === 'rule').length;
@@ -541,18 +503,17 @@ function searchView() {
   );
 }
 function drawSpending(all) {
-  const whole = all.report;
   const { period, tab } = spendView;
-  const shown = shownPeriod(all, whole);
+  const shown = shownPeriod(all, period);
   return spendingPage({
     report: shown,
-    months: whole.months.map((m) => m.month),
+    months: all.every.months.map((m) => m.month),
+    closed: all.cover.closed,
     period,
     tab,
     setPeriod: (value) => again({ period: value }, '.period select'),
     setTab: (value) => again({ tab: value }, '.tabs [aria-pressed=true]'),
     open: (r) => openPurchase(r, tab === 'sent'),
-    accept,
     search: searchView,
     paidBack: () =>
       paidBackView({
@@ -570,8 +531,6 @@ function drawSpending(all) {
 const footer =
   '<footer>Encrypted on this device · Chilean pesos · Locks after 10 minutes without use</footer>';
 function render() {
-  $('#profile').textContent = store.active === 'demo' ? 'Demo → Personal' : 'Personal → Demo';
-  $('#profile').title = 'Switch between independent local profiles';
   $('#warning').textContent = locked
     ? $('#warning').textContent
     : state.payday <= today
@@ -582,10 +541,11 @@ function render() {
     spendView.tab = 'back';
     history.replaceState(null, '', '#spending');
   }
-  const now = store.active === 'personal' && state.ledger ? figures() : null;
-  const needs = now ? needed(now).reduce((n, t) => n + t.count, 0) : 0;
+  const now = state.ledger ? figures() : null;
+  news = new Set(now ? changedSince(now).map((c) => c.month) : []);
+  const needs = now ? needed(now).length : 0;
   $('#needs').hidden = !needs;
-  $('#needs').textContent = needs > 99 ? '99+' : needs;
+  $('#needs').textContent = needs;
   const key = ['invest', 'activity', 'accounts', 'spending', 'todo', 'upcoming'].includes(
     location.hash.slice(1),
   )
@@ -607,13 +567,7 @@ function render() {
           'div',
           { class: 'wrap content' },
           h('h1', {}, key === 'spending' ? 'Spending' : 'To do'),
-          h(
-            'p',
-            {},
-            store.active === 'personal'
-              ? 'Update your accounts first: this page is worked out from your statements.'
-              : 'The demo has no statements. Switch to your personal profile to see this page.',
-          ),
+          h('p', {}, 'Update your accounts first: this page is worked out from your statements.'),
           h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
         )
       : key === 'home'
@@ -624,12 +578,8 @@ function render() {
     $('main').replaceChildren(page, end.firstChild);
     return;
   }
-  if (key === 'accounts' && store.active === 'personal') {
-    drawAccounts();
-    return;
-  }
   if (key === 'accounts') {
-    $('main').innerHTML = `<div class="wrap content"><h1>Accounts</h1>${manualAccounts()}</div>` + footer;
+    drawAccounts();
     return;
   }
   $('main').innerHTML =
@@ -685,7 +635,16 @@ function notify(message) {
   clearTimeout(timer);
   timer = setTimeout(() => ($('#toast').textContent = ''), 2800);
 }
+/** Your own answers move a month you closed without that being news. Only later bank data is. */
+let news = new Set();
+function acceptAnswers() {
+  if (!state.ledger || !state.money?.closed) return;
+  const now = figures();
+  for (const { month } of changedSince(now))
+    if (!news.has(month)) Object.assign(state.money, closeMonth({ ...now, money: state.money }, month));
+}
 async function finish(message) {
+  acceptAnswers();
   if (!(await save())) {
     $('#editor').close();
     return;
@@ -700,13 +659,6 @@ document.addEventListener('click', (e) => {
   if (dayNumber() !== today) {
     loadProfile();
     render();
-  }
-  if (action === 'switch') {
-    store.active = store.active === 'demo' ? 'personal' : 'demo';
-    loadProfile();
-    finish('Switched to ' + store.active);
-    location.hash = 'accounts';
-    return;
   }
   if (action.startsWith('include-')) {
     const t = transactions.find((t) => t.id === +action.split('-')[1]);
@@ -968,10 +920,9 @@ function manualAccounts() {
   const archived = state.accounts
     .map((a, i) => (a.archived ? line(name(i), button('restore-' + i, 'Restore')) : ''))
     .join('');
-  const personal = store.active === 'personal';
-  if (personal && !p.banks.length && !p.cards.length && !archived && !state.payments.length)
+  if (!p.banks.length && !p.cards.length && !archived && !state.payments.length)
     return `<div class="tools">${button('bank', '＋ Add an account by hand')}${button('card', '＋ Add a card by hand')}</div>`;
-  return `${personal ? '<h2 class="planTitle">Added by hand</h2>' : ''}
+  return `<h2 class="planTitle">Added by hand</h2>
  <div class="grid ledger"><article><div class="row"><h2>Bank accounts</h2>${button('bank', '＋ Add bank')}</div>
  <h3>${money(p.cash) + ' <em>liquid cash</em>'}</h3>
  ${p.banks.map(bankRow).join('') || '<p>Add a bank account or digital wallet.</p>'}</article>
@@ -1083,7 +1034,7 @@ async function saveBook(book, files, byHand = false) {
   await commit(next);
 }
 function update() {
-  if (updating || !session || locked || store.active !== 'personal') return;
+  if (updating || !session || locked) return;
   const begin = () => {
     updating = openUpdate({
       previous: state.ledger ?? {},
@@ -1199,12 +1150,18 @@ function addPdfs() {
   document.body.append(sheet);
   sheet.showModal();
 }
-/** Works everything out again after an answer. No email is read. Answers wait for each other. */
+/** The way this version works out the book. MADE in run.py says the same. */
+const MADE = 2;
 let answers = Promise.resolve();
+/** An earlier version worked the book out differently. The same facts give the new one. */
+function bringUpToDate() {
+  if (state.ledger && state.ledger.made !== MADE) answer();
+}
+/** Works everything out again after an answer. No email is read. Answers wait for each other. */
 function answer(question, value) {
   if (updating) return;
   answers = answers.then(async () => {
-    const links = { ...state.ledger.links, [question]: value };
+    const links = { ...state.ledger.links, ...(question && { [question]: value }) };
     const engine = createEngine({
       previous: state.ledger,
       today: state.ledger.read ?? dayNumber(),
@@ -1216,13 +1173,15 @@ function answer(question, value) {
       await engine.start();
       await commit(applyLedger(store, await engine.finish()));
       notify(
-        question.startsWith('value:')
-          ? 'Value saved'
-          : question.startsWith('move:')
-            ? 'Added to that account'
-            : value === 'different'
-              ? 'Kept as two cards'
-              : 'Joined into one card',
+        !question
+          ? 'Your accounts now use closed statements only'
+          : question.startsWith('value:')
+            ? 'Value saved'
+            : question.startsWith('move:')
+              ? 'Added to that account'
+              : value === 'different'
+                ? 'Kept as two cards'
+                : 'Joined into one card',
       );
     } catch (e) {
       notify(e.message);
@@ -1578,10 +1537,12 @@ $('#unlock').onsubmit = async (e) => {
         ? JSON.parse(legacy)
         : {
             active: 'personal',
-            demo: { state: demoState, recurring: demoRecurring, transactions: demoTransactions },
             personal: emptyProfile(),
           };
     }
+    // Older vaults also held invented accounts to try Saldo with.
+    delete store.demo;
+    store.active = 'personal';
     loadProfile();
     if (!saved || restoring) {
       if (!(await save())) throw Error();
@@ -1593,6 +1554,7 @@ $('#unlock').onsubmit = async (e) => {
     render();
     document.body.classList.remove('sealed');
     resetIdle();
+    bringUpToDate();
   } catch {
     session = null;
     error.textContent = locked

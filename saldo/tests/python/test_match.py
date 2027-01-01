@@ -88,7 +88,8 @@ class OwnTransfers(unittest.TestCase):
 class WhichAccount(unittest.TestCase):
     def test_an_email_without_the_number_uses_the_only_one_there_is(self):
         book = build([mv('bice:checking:4567', D(12), -100, 'transfer')], [st('bice:checking:', D(1), closing=1000)])
-        self.assertEqual([(a['key'], a['balance']) for a in book['accounts']], [('bice:checking:4567', 900)])
+        self.assertEqual([(a['key'], a['balance']) for a in book['accounts']], [('bice:checking:4567', 1000)])
+        self.assertEqual([m['account'] for m in book['movements']], ['bice:checking:4567'])
 
     def test_with_two_candidates_it_asks_instead_of_guessing(self):
         book = build([mv('tenpo:card:', D(9), -500)], [st('tenpo:card:1111', D(1), limit=1, used=0), st('tenpo:card:2222', D(1), limit=1, used=0)])
@@ -97,7 +98,8 @@ class WhichAccount(unittest.TestCase):
 
     def test_a_notice_without_the_type_finds_the_account(self):
         book = build([mv('santander::3344', D(12), 500, 'credit')], [st(BANK, D(1), closing=1000)])
-        self.assertEqual([(a['key'], a['balance']) for a in book['accounts']], [(BANK, 1500)])
+        self.assertEqual([(a['key'], a['balance']) for a in book['accounts']], [(BANK, 1000)])
+        self.assertEqual([m['account'] for m in book['movements']], [BANK])
 
 
 class RenewedCard(unittest.TestCase):
@@ -177,7 +179,7 @@ class FromTheReview(unittest.TestCase):
                                            'bank': 'tenpo', 'kind': 'purchase', 'amount': -5, 'currency': 'CLP', 'shop': '', 'day': D(9)}])
         self.assertEqual(book['movements'][0]['bank'], 'tenpo')
         book = build([m], cards, {f'move:{m.key}': 'tenpo:card:2222'})
-        self.assertEqual((book['review'], [a['available'] for a in book['accounts']]), ([], [9, 4]))
+        self.assertEqual((book['review'], [x['account'] for x in book['movements']]), ([], ['tenpo:card:2222']))
 
     def test_a_new_limit_that_fits_two_cards_is_asked_about_too(self):
         cards = [st('tenpo:card:1111', D(1), limit=9, used=0), st('tenpo:card:2222', D(1), limit=9, used=0)]

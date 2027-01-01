@@ -154,8 +154,8 @@ function settle(purchases, money, payslips) {
   return { back: out, unmatched };
 }
 
-/** `money` holds your decisions: payers, paidBack, backBy, owed, mine, rules, notSpending, category, shops, accepted. */
-export function report({ ledger, money = {}, today, from = -Infinity }) {
+/** With `only`, the months to count. `money` holds your decisions: payers, paidBack, backBy, owed, mine, rules, notSpending, category, shops, accepted. */
+export function report({ ledger, money = {}, today, from = -Infinity, only }) {
   const statements = ledger.facts?.statements ?? [];
   const payslips = Object.values(ledger.facts?.payslips ?? {});
   const leftOut = statements.filter(
@@ -176,7 +176,8 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
   const dismissed = [];
   const convert = converter(statements);
   const months = new Map();
-  const at = (month) => months.get(month) ?? months.set(month, { month, ...zero(), rows: [] }).get(month);
+  const at = (month) =>
+    months.get(month) ?? months.set(month, { month, ...zero(), rows: [], days: {} }).get(month);
   const sent = [];
   const categories = new Map(
     CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
@@ -215,14 +216,22 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
 
   for (const m of whole) {
     if (m.day < from || m.day > today || isRefused(m)) continue;
-    const month = at(monthOf(m.day));
+    const name = monthOf(m.day);
+    const counted = !only || only.has(name);
+    if (!counted && !comesIn(m)) continue;
+    const month = counted ? at(name) : null;
+    const spent = (value) => {
+      const d = new Date(m.day * 86400000).getUTCDate();
+      month.days[d] = (month.days[d] ?? 0) + value;
+    };
     if (comesIn(m)) {
       const slip = slipFor(m);
       const name = payerKey(m.shop);
       if (slip) paidSlips.add(slip);
-      if (slip || (name && money.payers?.some((p) => name.includes(p))))
-        at(slip?.month ?? month.month).pay += m.amount;
-      else received.push({ key: m.key, day: m.day, shop: m.shop, account: m.account, amount: m.amount });
+      if (slip || (name && money.payers?.some((p) => name.includes(p)))) {
+        const of = slip?.month ?? monthOf(m.day);
+        if (!only || only.has(of)) at(of).pay += m.amount;
+      } else received.push({ key: m.key, day: m.day, shop: m.shop, account: m.account, amount: m.amount });
       continue;
     }
     if (m.kind === 'invest' || m.kind === 'divest') {
@@ -260,6 +269,7 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
       const paid = settled?.amount ?? 0;
       month.gross += value;
       month.paidBack += paid;
+      spent(value - paid);
       month.rows.push({
         key: m.key,
         keys: m.keys,
@@ -282,10 +292,15 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
       c.paidBack += paid;
     } else if (m.kind === 'refund' && m.amount > 0) {
       month.refunds += value;
+      spent(-value);
       categories.get(categoryOf({ ...m, kind: 'purchase' }, money)).refunded += value;
-    } else if (m.kind === 'fee' || m.kind === 'interest') month.fees += m.amount < 0 ? value : 0;
-    else if (m.kind === 'transfer' && m.amount < 0 && !m.other) {
+    } else if (m.kind === 'fee' || m.kind === 'interest') {
+      if (m.amount >= 0) continue;
+      month.fees += value;
+      spent(value);
+    } else if (m.kind === 'transfer' && m.amount < 0 && !m.other) {
       month.sent += value;
+      spent(value);
       sent.push({ key: m.key, keys: m.keys, day: m.day, shop: m.shop, account: m.account, own: value });
     }
   }
@@ -371,8 +386,31 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
   };
 }
 
-/** For each account and month: found, empty (no movements), wrong (does not add up), missing, later (not issued yet) or none. */
-export function coverage({ ledger, today, from }) {
+const MEETS = 3; // days that may lie between the end of one statement and the start of the next
+const LATE = 45; // days after the last statement in which the next one is still on its way
+const firstOf = (month) => dayOf(month);
+const lastOf = (month) => dayOf(nextMonth(month)) - 1;
+
+/** The days an account's statements tell about, as [first, last]. A gap in which the balance did not move held nothing. */
+function told(mine) {
+  const spans = [];
+  let before = null;
+  for (const s of [...mine].sort((a, b) => a.end - b.end)) {
+    const start = s.start ?? s.end - 30;
+    const last = spans.at(-1);
+    const still = before?.closing != null && s.opening != null && before.closing === s.opening;
+    if (last && (start - last[1] - 1 <= MEETS || still)) last[1] = Math.max(last[1], s.end);
+    else spans.push([start, s.end]);
+    before = s;
+  }
+  return spans;
+}
+
+/**
+ * What the statements cover. For each account and month: found, empty (no movements), wrong (does not add up), missing,
+ * later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
+ */
+export function coverage({ ledger, money = {}, today, from }) {
   const months = [];
   for (let m = monthOf(from); m <= monthOf(today); m = nextMonth(m)) months.push(m);
   const moved = ledger.moved ?? {};
@@ -382,14 +420,54 @@ export function coverage({ ledger, today, from }) {
     const k = moved[key] ?? key;
     byAccount.set(k, [...(byAccount.get(k) ?? []), s]);
   }
+  const earliest = Math.min(...[...byAccount.values()].flat().map((s) => s.start ?? s.end - 30));
+  const needs = Object.fromEntries(months.map((m) => [m, []]));
+  const gaps = [];
+  const seen = new Set();
   let missing = 0;
   const rows = ledger.accounts
     .filter((a) => a.bank !== 'fintual')
     .map((a) => {
       const mine = byAccount.get(a.key) ?? [];
-      const first = Math.min(...mine.map((s) => s.end));
+      const days = ledger.movements.filter((m) => m.account === a.key).map((m) => m.day);
+      const who = {
+        key: a.key,
+        name: a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`,
+        last4: a.last4,
+      };
+      const spans = told(mine);
+      const first = spans[0]?.[0] ?? Infinity;
       const last = Math.max(...mine.map((s) => s.end));
+      const final = mine.find((s) => s.end === last);
+      // Emptied, and nothing heard of it since.
+      const over =
+        !!final && !(final.closing ?? final.used) && today > last + LATE && !days.some((d) => d > last);
+      const since = days.reduce((x, d) => Math.min(x, d), Infinity) - 31; // a payment is for the month before
+      const until = days.reduce((x, d) => Math.max(x, d), -Infinity);
+      const lacks = (month) => {
+        const [start, end] = [firstOf(month), lastOf(month)];
+        if (!mine.length) return end >= since && start <= until ? 'unseen' : '';
+        if (end < first) return days.some((d) => d >= start && d <= end) ? 'missing' : '';
+        // Where reading starts, the days before belong to a statement nobody read. An account found later is new.
+        if (first > start + MEETS && first <= earliest + LATE) return 'before';
+        if (spans.some(([x, y]) => x <= Math.max(start, first) && y >= end)) return '';
+        if (over && Math.max(start, last) >= last && spans.at(-1)[0] <= Math.max(start, first)) return '';
+        return end > last && today <= last + LATE ? 'later' : 'missing';
+      };
       const cells = months.map((month) => {
+        const why = lacks(month);
+        if (a.type !== 'investment') {
+          const refused = mine.some(
+            (s) =>
+              (s.adds_up === false || s.abroad === false) &&
+              !money.accepted?.[s.ref] &&
+              s.end >= firstOf(month) &&
+              (s.start ?? s.end - 30) <= lastOf(month),
+          );
+          if (!why && mine.length && lastOf(month) >= first) seen.add(month);
+          if (why) needs[month].push({ ...who, why });
+          else if (refused) needs[month].push({ ...who, why: 'wrong' });
+        }
         const here = mine.filter((s) => monthOf(s.end) === month);
         if (here.length)
           return here.some((s) => s.adds_up === false || s.abroad === false)
@@ -397,18 +475,26 @@ export function coverage({ ledger, today, from }) {
             : here.some((s) => s.rows.length || s.added)
               ? 'found'
               : 'empty';
-        if (!mine.length || month < monthOf(first)) return 'none';
-        // The next one arrives some weeks after the last one closed.
-        if (month > monthOf(last) && today < dayOf(nextMonth(month)) + PAY_DELAY) return 'later';
-        missing++;
-        return 'missing';
+        if (!mine.length || (over && month > monthOf(last)) || (lastOf(month) < first && !why)) return 'none';
+        if (why === 'before') return 'none';
+        if (!why) return 'empty';
+        if (why === 'missing') missing++;
+        return why;
       });
-      return {
-        key: a.key,
-        name: a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`,
-        last4: a.last4,
-        cells,
-      };
+      const lost = months.filter(
+        (m) => m < monthOf(today) && needs[m].some((n) => n.key === a.key && /missing|unseen/.test(n.why)),
+      );
+      if (lost.length) gaps.push({ ...who, months: lost });
+      return { ...who, cells };
     });
-  return { months, rows, missing };
+  const closed = new Set(
+    months.filter(
+      (m) => m < monthOf(today) && ((seen.has(m) && !needs[m].length) || money.closed?.[m] !== undefined),
+    ),
+  );
+  /** From the first month anything is known about. */
+  const known = months.slice(
+    months.findIndex((m) => closed.has(m) || needs[m].some((n) => n.why !== 'before')),
+  );
+  return { months, known, rows, missing, needs, gaps, closed };
 }

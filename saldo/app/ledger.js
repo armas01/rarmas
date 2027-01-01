@@ -106,7 +106,7 @@ export function withLedger(state) {
         const due = a.due ?? a.as_of + MONTH;
         const billed = Math.min(a.billed ?? a.used, Math.max(a.used, 0));
         const charges = [
-          { amount: billed, due },
+          { amount: billed, due, paid: a.paid ?? 0 },
           { amount: a.used - billed, due: due + MONTH },
         ].filter((c) => c.amount > 0);
         accounts.push({ kind: 'card', name, limit: a.limit, charges, line: a.type === 'line', found: a.key });

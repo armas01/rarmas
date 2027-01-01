@@ -86,7 +86,7 @@ Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not c
 | Folder                  | What it is                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
 | `saldo/pipeline/saldo/` | Python: emails and PDFs in, accounts and movements out. No network, no storage                          |
-| `saldo/app/`            | The page: `run.js` (the seven steps), `update.js` (the pop-up), `accounts.js`, `ledger.js`, `cloud.js`  |
+| `saldo/app/`            | The page: `run.js` (the nine steps), `update.js` (the pop-up), `accounts.js`, `ledger.js`, `cloud.js`   |
 | `saldo/vendor/`         | The two Python libraries, checked against `SHA256SUMS` on every build                                   |
 | `saldo/tests/`          | Python tests run in the same Python the page uses, so none has to be installed. All people are invented |
 
@@ -106,7 +106,11 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on your payslips (against gym purchases). `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
 
-**The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most, and when a month can be closed; `pages.js` draws both. Something owed to you (`state.money.owed`) stays your spend until it arrives. A closed month keeps its figures, so a later change is pointed out.
+**The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.
+
+**Closed months only.** `coverage` in `report.js` closes a month once the statements of every account in use reach its last day and add up; an account you use without any statement keeps it open. Only closed months enter the figures. You can close one as it is, and Saldo then says what it lacks. Balances are those printed on the last statement: a movement known only from an email is listed, and counts with the next statement. When the book is worked out differently, raise `MADE` in `run.py` and `app.js`: the page then redoes it without reading email.
+
+**Fintual.** Its emails had not been seen when `fintual_value` in `alerts.py` was written. It takes one clearly named total in pesos or nothing, and the update says when one could not be read.
 
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 

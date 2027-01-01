@@ -1,20 +1,19 @@
 // What was paid back to you, and the ten-at-a-time review that finds the rest.
 import { applyAnswer, hintsFor, readAnswer } from './answers.js';
 import { bankName } from './banks.js';
+import { toReview } from './flow.js';
 import { h, money, shortDay } from './dom.js';
 import { monthName, plural, purchase, sumLine, table } from './spend.js';
 
 const AT_ONCE = 10;
-const SMALL = 0.02; // of everything bought: below this, going on is not worth it
 const WHY = { you: '', rule: 'Your rule', payslip: 'Your payslip' };
 const share = (part, whole) =>
   whole ? `${((part / whole) * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}%` : '–';
 
 /** state: { text, says, error, undo }, kept by the page between drawings. */
 export function review({ report, decisions, state, decide, undo, open }) {
-  const rows = report.open.slice(0, AT_ONCE);
-  const left = report.open.reduce((n, r) => n + r.own, 0);
-  const enough = rows.length > 0 && left < report.total.gross * SMALL;
+  const asked = toReview(report);
+  const rows = asked.rows.slice(0, AT_ONCE);
   const input = h('input', {
     id: 'answer',
     autocomplete: 'off',
@@ -37,7 +36,13 @@ export function review({ report, decisions, state, decide, undo, open }) {
   return h(
     'article',
     { class: 'review' },
-    h('h2', {}, rows.length ? 'Were any of these paid back?' : 'Every purchase is settled'),
+    h(
+      'h2',
+      {},
+      rows.length
+        ? `Were any of these paid back, in ${monthName(asked.month)}?`
+        : 'Every purchase is settled',
+    ),
     state.says &&
       h(
         'p',
@@ -46,17 +51,11 @@ export function review({ report, decisions, state, decide, undo, open }) {
         h('button', { type: 'button', onclick: undo }, 'Undo'),
       ),
     rows.length > 0 && [
-      enough
-        ? h(
-            'p',
-            { class: 'quiet' },
-            `You can stop here: the ${plural(report.open.length, 'purchase')} left add up to only ${money(left)}.`,
-          )
-        : h(
-            'p',
-            { class: 'quiet' },
-            `Your ${rows.length} dearest without an answer, of ${report.open.length}.`,
-          ),
+      h(
+        'p',
+        { class: 'quiet' },
+        `${rows.length < asked.rows.length ? `The ${rows.length} dearest of ${asked.rows.length}` : plural(rows.length, 'purchase')} without an answer. Small ones, under 1% of the month, are taken as yours.`,
+      ),
       h(
         'ol',
         { class: 'purchases' },
@@ -94,7 +93,7 @@ export function review({ report, decisions, state, decide, undo, open }) {
         },
         rows.length === 1
           ? 'It was mine'
-          : `All ${rows.length} were mine${report.open.length > rows.length ? ', show the next' : ''}`,
+          : `All ${rows.length} were mine${asked.rows.length > rows.length ? ', show the next' : ''}`,
       ),
     ],
   );
@@ -126,14 +125,14 @@ export function paidBackView({ report, open, decisions, removeRule }) {
           `Your payslips hold ${money(back.unmatched)} more of wellbeing that fits no gym purchase. Set the gym’s category in Spending and it will match.`,
         ),
     ),
-    report.open.length > 0 &&
+    toReview(report).rows.length > 0 &&
       h(
         'p',
         {},
         h(
           'a',
           { class: 'link', href: '#todo' },
-          `${plural(report.open.length, 'purchase')} without an answer. Go through them in To do`,
+          'Some purchases have no answer yet. Go through them in To do',
         ),
       ),
     owed.rows.length > 0 &&
