@@ -103,8 +103,21 @@ class Bice(unittest.TestCase):
         # January's comes in February, and December's in January.
         self.assertEqual(read(layouts.BICE_ACCOUNT, 'BICE', D(10, 2, 2027))['end'], D(30, 11))
 
+    def test_the_card(self):
+        a = read(layouts.BICE_CARD, 'BICE')
+        self.assertEqual((a['type'], a['product'], a['ending'], a['start'], a['end'], a['due']), ('card', 'Visa Signature', '0000', D(22, 10), D(20, 11), D(5)))
+        self.assertEqual((a['opening'], a['closing'], a['limit'], a['used'], a['holder']), (100500, 152489, 5000000, 250000, 'ANA SOTO PRUEBA'))
+        self.assertEqual(rows(a), [(D(5, 11), 'card_payment', 100500, 'MONTO CANCELADO'), (D(23, 10), 'purchase', -7500, 'COMIDA DEL SUR'), (D(30, 10), 'purchase', -39999, 'TIENDA DEL CERRO'),
+                                   (D(2, 11), 'purchase', -100000, 'D. LIBROS LA PLAZA 1234'), (D(20, 11), 'fee', -4990, 'COMISION ADMINISTRACION MENSUAL')])
+        self.assertEqual(a['movements'][3]['whole'], 300000)
+        # Downloaded from the bank and added by hand, nobody says who sent it.
+        self.assertEqual(read(layouts.BICE_CARD, ''), a)
+        for missed in ('23/10/26', '30/10/26', '20/11/26'):
+            text = '\n'.join(l for l in layouts.BICE_CARD.splitlines() if missed not in l)
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'BICE', TODAY), 'x', TODAY)), missed)
+
     def test_through_a_pdf_whose_columns_moved_a_little(self):
-        for text in (layouts.BICE_ACCOUNT, layouts.BICE_FUNDS, layouts.BICE_FUNDS_OLD):
+        for text in (layouts.BICE_ACCOUNT, layouts.BICE_CARD, layouts.BICE_FUNDS, layouts.BICE_FUNDS_OLD):
             lines = '\n=== page\n'.join(unlock(make_pdf(text), [''])[1]).splitlines()
             self.assertTrue(adds_up(statements(find(lines, 'BICE', D(10)), 'x', TODAY)))
 
@@ -206,7 +219,7 @@ def Run(previous, today, secrets, left_out='[]'):
 
 
 def go(run, raws=(), pdfs=None):
-    run.query()
+    run.begin()
     out = []
     for raw in raws:
         a = json.loads(run.message(json.dumps(raw)))
@@ -230,13 +243,16 @@ class TheRun(unittest.TestCase):
         self.assertEqual((a['from'], a['files'][0]['opened'], a['files'][0]['read']['state']), ('Santander', {'state': 'opened', 'how': 'yours'}, 'read'))
         self.assertEqual(([(x['bank'], x['type']) for x in book['accounts']], len(book['movements']), book['read']), ([('santander', 'checking')], 2, TODAY))
 
+    def test_a_card_statement_is_read_the_day_the_bank_emails_it(self):
+        raw = mail('reply@info.bice.cl', 'Estado de cuenta', 'x', when=D(22, 11), id='v1', files=['visa.pdf'])
+        senders = json.dumps([{'name': 'BICE', 'domains': ['bice.cl']}])
+        out, book = go(TheirRun('{}', TODAY, MINE, '[]', senders), [raw], {'v1': make_pdf(layouts.BICE_CARD, '123456785')})
+        self.assertEqual((out[0]['files'][0]['read']['state'], [a['key'] for a in book['accounts']]), ('read', ['bice:card:0000']))
+
     def test_institutions_are_named_only_where_they_belong(self):
         for path in Path(saldo.__file__).parent.glob('*.py'):
             if path.name not in ('templates.py', 'santander.py', 'bice.py'):
                 self.assertNotRegex(path.read_text(encoding='utf-8').lower(), 'santander|bice|tenpo|falabella', path.name)
-
-    def test_gmail_is_asked_only_for_the_institutions_given(self):
-        self.assertTrue(Run('{}', TODAY, '[]').query().endswith('from:(santander.cl OR other.example)'))
 
     def test_nobody_else_gets_in(self):
         for sender, subject in (('dse@docusign.net', 'Completed: estado de cuenta'), ('ana@example.com', 'Cartola'), ('x@notsantander.cl', 'Cartola'),
@@ -279,13 +295,13 @@ class TheRun(unittest.TestCase):
         _, first = go(Run('{}', TODAY, MINE), [STATEMENT], {'a1': PDF})
         [a], then = go(Run(json.dumps(first), TODAY + 1, MINE), [STATEMENT])
         self.assertEqual((a['files'], then['accounts'], then['movements']), ([], first['accounts'], first['movements']))
-        self.assertIn('after:2026/12/21', Run(json.dumps(first), TODAY + 1, '[]').query())
 
     def test_only_genuine_statements_count(self):
         notice = mail('reply@santander.cl', 'Compra con tarjeta de crédito', 'Compra por $5.000', when=D(9), id='n1')
         forged = mail('a@santander.cl', 'Cartola', 'x', when=D(9), id='n3', files=['c.pdf'], auth='')
         out, book = go(Run('{}', TODAY, '[]'), [notice, forged])
         self.assertEqual(([a['is'] for a in out], book['movements']), (['other', 'forged'], []))
+        self.assertEqual(book['facts']['others'], ['n1:-', 'n3:-'])  # not downloaded again
 
     def test_locked_waits_and_opens_later(self):
         out, book = go(Run('{}', TODAY, '[]'), [STATEMENT], {'a1': PDF})
@@ -300,5 +316,7 @@ class TheRun(unittest.TestCase):
         self.assertEqual((out[0]['is'], book['accounts']), ('other', []))
 
     def test_an_older_version_starts_over(self):
-        run = Run(json.dumps({'version': 4, 'read': TODAY, 'facts': {'statements': [{'odd': 1}], 'payslips': {}}}), TODAY, '[]')
-        self.assertIn('after:2025/11/27', run.query())
+        run = Run(json.dumps({'version': 4, 'read': TODAY, 'facts': {'statements': [{'odd': 1}], 'payslips': {}, 'others': ['x:0']}}), TODAY, '[]')
+        run.begin()
+        book = json.loads(run.finish())
+        self.assertEqual((book['version'], book['facts']['statements'], book['facts']['others']), (6, [], []))

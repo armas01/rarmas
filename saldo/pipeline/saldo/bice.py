@@ -1,6 +1,6 @@
-"""BICE: the checking account, and BICE Inversiones in its two designs."""
+"""BICE: the checking account, the credit card in pesos, and BICE Inversiones in its two designs."""
 import re
-from .table import ROW, account, kind_of, numbers
+from .table import ROW, account, card_kind, kind_of, numbers
 from .text import clean, find_days, near_day, to_date, to_day
 
 OUT, IN = 37, 19  # how far before the balance the columns of money out and in end
@@ -55,6 +55,59 @@ def checking(lines, day):
     d = to_date(last)
     month_end = to_day(d.year + d.month // 12, d.month % 12 + 1, 1) - 1
     return account('checking', '', near_day(*ROW.match(lines[first]).groups()[:2], day), min(month_end, day), opening, closing, rows)
+
+
+FIGURE = r'-?\d{1,3}(?:,\d{3})*'
+# Place, date, reference, shop, amount of the operation, total to pay, instalment and what this month charges.
+CHARGE = re.compile(rf'^(.{{0,16}}?)\s*(\d\d)/(\d\d)/(\d\d)\s+\d{{4,14}}\s+(\S.*?)\s+({FIGURE})\s+({FIGURE})\s+\d\d/\d\d\s+({FIGURE})\s*$')
+
+
+def _commas(text):
+    """This statement writes 1,234,567."""
+    return int(text.replace(',', ''))
+
+
+def _labelled(lines, label):
+    """The figures after a label, on the first line that has both."""
+    for line in lines:
+        if (p := re.search(label, clean(line))) and (found := re.findall(FIGURE, line[p.end():])):
+            return [_commas(x) for x in found]
+    return None
+
+
+def _shop(text, place):
+    """The city is printed first, and again at the end of the shop, sometimes touching it."""
+    at = len(text) - len(place)
+    return text[:at].strip() if place and at > 2 and clean(text[at:]) == clean(place) else text
+
+
+def card(lines, day=None):
+    if not any('estado de cuenta nacional de tarjeta de credito' in clean(l) for l in lines[:10]):
+        return None
+    ending = next((m[1] for l in lines[:12] if (m := re.search(r'[Xx*\d]{6}-[Xx*\d]{6}-(\d{4})\s*$', l))), None)
+    limits = _labelled(lines, r'^\s*cupo total\b(?! avance)')
+    period = next((d for l in lines if 'periodo facturado' in clean(l) and len(d := find_days(l)) >= 2), None)
+    billed = _labelled(lines, r'monto total facturado a pagar')
+    if not ending or not limits or len(limits) < 3 or not period or not billed:
+        return None
+    rows = []
+    for i, line in enumerate(lines):
+        m = CHARGE.match(line)
+        when = m and to_day(m[4], m[3], m[2])
+        if when is None:
+            continue
+        place, below = m[1].strip(), lines[i + 1].strip() if i + 1 < len(lines) else ''
+        if place and re.fullmatch(r'[^\W\d_]+(?: [^\W\d_]+)?', below):  # LAS / CONDES
+            place = f'{place} {below}'
+        text, charged = _shop(' '.join(m[5].split()), place), -_commas(m[8])
+        rows.append((min(when, period[1]), charged, text, card_kind(text, charged), _commas(m[7])))
+    before = _labelled(lines, r'monto facturado a pagar \(periodo anterior\)')
+    sections = [_labelled(lines, rf'^\s*{n}\s*\.\s*{name}') for n, name in ((1, 'total operaciones'), (2, 'productos o servicios'), (3, 'cargos, comisiones'))]
+    due = next((d for l in lines if 'pagar hasta' in clean(l) and (d := find_days(l))), None)
+    holder = next((l[p.end():].strip() for l in lines if (p := re.search(r'nombre del titular', clean(l)))), '')
+    # It never names the card. Visa Signature is the one BICE's emails call by name.
+    return account('card', ending, *period[:2], before[0] if before else None, billed[0], rows, product='Visa Signature', due=due[0] if due else None, limit=limits[0], used=limits[1],
+                   charged=sum(s[-1] for s in sections if s) if sections[0] else None, holder=holder)
 
 
 def _after(line, label):

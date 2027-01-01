@@ -1,6 +1,6 @@
 """Santander: the credit card in pesos, and the checking accounts in pesos and dollars."""
 import re
-from .table import MONEY, account, kind_of, money, numbers, phrases, table
+from .table import MONEY, account, card_kind, kind_of, money, numbers, phrases, table
 from .text import cents, clean, find_days, pesos, to_day
 
 
@@ -45,13 +45,6 @@ def checking(lines, day=None):
                    holder=_holder(lines[where]) or _holder(lines[where + 1]))
 
 
-def _kind(text, amount):
-    s = clean(text)
-    if amount > 0:
-        return 'card_payment' if re.search(r'\bpago|cancelado|\babono', s) else 'refund'
-    return 'fee' if re.search(r'mantencion|comision|impuesto|seguro|\bprima\b|\bavance', s) else 'interest' if re.search(r'\binteres', s) else 'purchase'
-
-
 def _charges(lines, end):
     rows, inside = [], False
     for line in lines:
@@ -68,7 +61,7 @@ def _charges(lines, end):
         # With instalments the last amount is what this month charges, and the first the whole purchase.
         values = money(re.sub(r'\b\d\d/\d\d\b', ' ', m[6]))
         if day is not None and values:
-            rows.append((min(day, end), -values[-1], name, _kind(name, -values[-1]), values[0]))
+            rows.append((min(day, end), -values[-1], name, card_kind(name, -values[-1]), values[0]))
     return rows
 
 

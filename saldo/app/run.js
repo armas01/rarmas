@@ -3,25 +3,28 @@ import { EMAILS_A_MINUTE } from './gmail.js';
 
 export const STEPS = [
   'Connect Google',
-  'Find statements',
   'Look in Drive',
+  'Check what is missing',
+  'Fetch from Gmail',
   'Open them',
   'Read them',
   'Work out accounts',
   'Save encrypted',
   'File in Drive',
 ];
-const [CONNECT, FIND, DRIVE, OPEN, READ, ACCOUNTS, SAVE, FILE] = STEPS.keys();
+const [CONNECT, DRIVE, CHECK, FIND, OPEN, READ, ACCOUNTS, SAVE, FILE] = STEPS.keys();
 const AT_ONCE = 4;
 /** It opened, whatever became of it. */
 export const isOpen = (f) => ['opened', 'read', 'unsupported', 'mismatch'].includes(f.state);
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const slashed = (day) => new Date(day * 86400000).toISOString().slice(0, 10).replaceAll('-', '/');
 const bytesOf = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 /**
  * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
  * drive: list, download, file · canDrive() · hash(bytes) · known(ref): already kept on this device
+ * plan(book) -> { have, missing, searches: [{ name, domains, ranges }] } · knownMail(id): nothing new in that email
  * toFile(book) -> [{ref, statement}], every statement read
  * save(book, files) · askId() -> whether there is now a number to open them with · waiting: PDFs still to read from before, as {ref, from, day}
  */
@@ -38,19 +41,23 @@ export function createRun({
   save,
   askId = async () => false,
   waiting = [],
+  plan: planFor = () => ({ have: 0, missing: [], searches: [] }),
+  knownMail = () => false,
   changed = () => {},
 }) {
   const steps = STEPS.map((name) => ({ name, state: 'waiting', text: '', error: '' }));
   const stop = new AbortController();
   const files = new Map();
   const seen = new Set();
+  const inHand = new Set(); // emails whose PDFs are already here
   let token = '';
   let started = false;
-  let query = '';
+  let plan = null;
   let ids = null;
   let next = 0;
   let forged = 0;
   let missing = 0;
+  let fetched = 0;
   let asked = false;
 
   const run = {
@@ -125,18 +132,27 @@ export function createRun({
   };
 
   async function find() {
-    query ||= await engine.query();
+    if (!plan.searches.length)
+      return show(FIND, {
+        state: 'done',
+        text: 'Nothing to look for. Tick the accounts you use, in Accounts',
+      });
     if (!ids) {
       const all = [];
-      let page = '';
-      do {
-        const params = new URLSearchParams({ q: query, maxResults: 100, ...(page && { pageToken: page }) });
-        const answer = await gmail(`messages?${params}`, token, stop.signal, paused(FIND));
-        alive();
-        all.push(...(answer.messages ?? []).map((m) => m.id));
-        page = answer.nextPageToken;
-      } while (page);
-      ids = [...new Set(all)];
+      for (const { domains, ranges } of plan.searches)
+        for (const [from, to] of ranges) {
+          // Gmail leaves out the day after `before`, and counts days where you are.
+          const q = `from:(${domains.join(' OR ')}) after:${slashed(from - 1)} before:${slashed(to + 2)} has:attachment filename:pdf -in:spam -in:trash -in:sent`;
+          let page = '';
+          do {
+            const params = new URLSearchParams({ q, maxResults: 100, ...(page && { pageToken: page }) });
+            const answer = await gmail(`messages?${params}`, token, stop.signal, paused(FIND));
+            alive();
+            all.push(...(answer.messages ?? []).map((m) => m.id));
+            page = answer.nextPageToken;
+          } while (page);
+        }
+      ids = [...new Set(all)].filter((id) => !knownMail(id) && !inHand.has(id));
       run.counts.emails = ids.length;
     }
     await each(
@@ -154,6 +170,7 @@ export function createRun({
           if (answer.is === 'forged') run.counts.forged = ++forged;
           for (const f of answer.files) {
             const ref = `${id}:${f.index}`;
+            fetched++;
             files.set(ref, {
               ref,
               id,
@@ -172,35 +189,38 @@ export function createRun({
         show(FIND, { text: `${seen.size} of ${ids.length} emails checked${left(ids.length - seen.size)}` });
       },
     );
-    for (const { ref, from = '', day = 0 } of waiting) {
-      await engine.know({ ref, from, day });
-      if (!files.has(ref))
-        files.set(ref, { ref, id: ref.split(':')[0], attachment: '', from, day, state: '' });
-    }
     const rejected = forged ? `, ${forged} rejected as not genuine` : '';
     const gone = missing ? `, ${missing} no longer in Gmail` : '';
     show(FIND, {
       state: missing ? 'notes' : 'done',
-      text: `${files.size ? count(files.size, 'new PDF') : 'Nothing new'} from your institutions${rejected}${gone}`,
+      text: `${fetched ? count(fetched, 'new PDF') : 'Nothing new'} from ${plan.searches.map((x) => x.name).join(' and ')}${rejected}${gone}`,
     });
   }
 
-  /** Payslips, and statements you left in Drive. Without Drive the update goes on with Gmail alone. */
+  /** What is already in Drive: your statements, those Saldo filed, and payslips. The update can go on without it. */
   async function look() {
     if (!drive || !canDrive())
-      return show(DRIVE, { state: 'notes', text: 'Drive was not allowed, so only Gmail is used' });
+      return show(DRIVE, {
+        state: 'notes',
+        text: 'Drive was not allowed, so only Gmail and this device are used',
+      });
     show(DRIVE, { text: 'Looking in Personal' });
     let found;
     try {
       found = await drive.list();
     } catch (error) {
       if (!error.without) throw error;
-      return show(DRIVE, { state: 'notes', text: `${error.message} Only Gmail is used.` });
+      return show(DRIVE, { state: 'notes', text: `${error.message} Only Gmail and this device are used.` });
     }
     alive();
     const fresh = [];
     for (const f of found.files) {
-      if (f.mine) continue;
+      if (f.mine) {
+        // Filed by Saldo and unknown to this device: read from here, and not from the email again.
+        if (!files.has(f.ref) && !(await known(f.ref))) fresh.push(f);
+        run.counts.inDrive++;
+        continue;
+      }
       run.counts[f.payslip ? 'payslips' : 'inDrive']++;
       if (!f.hash || !(files.has(refOf(f.hash)) || (await known(refOf(f.hash))))) fresh.push(f);
     }
@@ -208,7 +228,7 @@ export function createRun({
     for (const f of fresh) {
       const bytes = await drive.download(f.id);
       alive();
-      const ref = refOf(f.hash || (await hash(bytes)));
+      const ref = f.mine ? f.ref : refOf(f.hash || (await hash(bytes)));
       if (!files.has(ref) && !(await known(ref))) {
         await engine.know({ ref, from: f.from, day: f.day });
         files.set(ref, {
@@ -221,7 +241,7 @@ export function createRun({
           bytes,
           title: f.name,
           kind: f.payslip ? 'payslip' : '',
-          byHand: true,
+          ...(!f.mine && { byHand: true }),
         });
       }
       show(DRIVE, { text: `${++n} of ${fresh.length} new PDFs read` });
@@ -229,7 +249,26 @@ export function createRun({
     const { payslips, inDrive } = run.counts;
     show(DRIVE, {
       state: 'done',
-      text: `${count(payslips, 'payslip')} and ${count(inDrive, 'statement')} of yours, ${fresh.length} new`,
+      text: `${count(inDrive, 'statement')} and ${count(payslips, 'payslip')}, ${fresh.length ? `${fresh.length} new here` : 'none new'}`,
+    });
+  }
+
+  /** Reads what is here, and works out which statements the accounts you use still lack. */
+  async function check() {
+    for (const { ref, from = '', day = 0 } of waiting) {
+      await engine.know({ ref, from, day });
+      if (!files.has(ref))
+        files.set(ref, { ref, id: ref.split(':')[0], attachment: '', from, day, state: '' });
+    }
+    await open(CHECK);
+    await read(CHECK);
+    for (const ref of files.keys()) inHand.add(ref.split(':')[0]);
+    plan = planFor(await engine.finish());
+    alive();
+    const { have, missing: lacking } = plan;
+    show(CHECK, {
+      state: 'done',
+      text: `${have ? `${count(have, 'statement')} in place` : 'None in place yet'}${lacking.length ? `, ${lacking.length} missing` : have ? ', none missing' : ''}`,
     });
   }
 
@@ -239,21 +278,21 @@ export function createRun({
     return answer.state;
   }
 
-  async function open() {
+  async function open(at = OPEN) {
     const text = () => {
       const all = [...files.values()];
       const others = all.filter((f) => f.state === 'other').length;
       const opened = all.filter((f) => isOpen(f)).length;
       return `${opened} of ${files.size - others} opened${others ? `, ${others} not a statement` : ''}`;
     };
-    if (files.size) show(OPEN, { text: text() });
+    if (files.size) show(at, { text: text() });
     for (const file of [...files.values()]) {
       if (file.state) continue;
       file.bytes ??= await stored(file.ref);
       if (!file.bytes && file.attachment) {
         try {
           const path = `messages/${encodeURIComponent(file.id)}/attachments/${encodeURIComponent(file.attachment)}`;
-          file.bytes = bytesOf((await gmail(path, token, stop.signal, paused(OPEN))).data);
+          file.bytes = bytesOf((await gmail(path, token, stop.signal, paused(at))).data);
         } catch (error) {
           if (!error.gone) throw error;
         }
@@ -267,7 +306,7 @@ export function createRun({
       let state = await openOne(file);
       if (state === 'locked' && !asked) {
         asked = true;
-        show(OPEN, { text: 'Your ID number opens most statements' });
+        show(at, { text: 'Your ID number opens most statements' });
         if (await askId()) state = await openOne(file);
       }
       alive();
@@ -275,16 +314,16 @@ export function createRun({
       else if (state === 'other') file.bytes = null;
       else if (state === 'locked') note(file, 'Needs its password.', true);
       else if (state === 'unreadable') note(file, 'This PDF is damaged or too big.');
-      show(OPEN, { text: text() });
+      show(at, { text: text() });
     }
-    show(OPEN, {
+    show(at, {
       state: run.notes.length ? 'notes' : 'done',
       text: files.size ? text() : 'Nothing new',
     });
   }
 
   /** Each one with the template of its format. Without one it is kept, for when Saldo learns to read it. */
-  async function read() {
+  async function read(at = READ) {
     const all = [...files.values()].filter((f) => f.state === 'opened');
     let n = 0;
     for (const file of all) {
@@ -295,13 +334,13 @@ export function createRun({
       else if (state === 'mismatch')
         note(file, 'Saldo misread it, so its figures were left out. Nothing is wrong with the statement.');
       else if (dollars) note(file, 'Read in pesos. Its pages in dollars are not supported yet.');
-      show(READ, { text: `${++n} of ${all.length} looked at` });
+      show(at, { text: `${++n} of ${all.length} looked at` });
     }
     const has = (state) => [...files.values()].filter((f) => f.state === state).length;
     const later = has('unsupported');
-    show(READ, {
+    show(at, {
       state: run.notes.length ? 'notes' : 'done',
-      text: all.length
+      text: [...files.values()].some(isOpen)
         ? `${has('read')} read and adding up${later ? `, ${later} not supported yet` : ''}`
         : 'Nothing new',
     });
@@ -356,7 +395,7 @@ export function createRun({
     });
   }
 
-  const work = [null, find, look, open, read, accounts, store, keep];
+  const work = [null, look, check, find, open, read, accounts, store, keep];
 
   /** Starts, or continues where it stopped. The first call must come from a click: Google opens a window. */
   async function go() {
@@ -366,7 +405,7 @@ export function createRun({
       if (!token || !started) {
         show(CONNECT, { state: 'working', error: '', text: '' });
         const connected = token || connect();
-        const ready = started ? null : engine.start();
+        const ready = started ? null : engine.start().then(() => engine.begin());
         ready?.catch(() => {});
         token = await connected;
         alive();
@@ -391,8 +430,9 @@ export function createRun({
         // Python lost what it had read. The emails are read again, in a new one.
         started = false;
         next = 1;
-        ids = null;
-        forged = missing = 0;
+        ids = plan = null;
+        inHand.clear();
+        forged = missing = fetched = 0;
         Object.assign(run.counts, { emails: 0, scanned: 0, forged: 0, payslips: 0, inDrive: 0 });
         seen.clear();
         files.clear();

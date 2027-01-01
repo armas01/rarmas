@@ -17,7 +17,7 @@ import {
 } from './cloud.js';
 import { h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
-import { accountName, applyLedger, withLedger } from './ledger.js';
+import { accountName, applyLedger, withLedger, isOf } from './ledger.js';
 import {
   charge,
   cycle,
@@ -37,6 +37,8 @@ import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
 import { createDeep } from './deep.js';
+import { USABLE } from './institutions.js';
+import { planOf } from './plan.js';
 import { coverageGrid, purchaseSheet } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
@@ -288,9 +290,17 @@ function openPurchase(r, sent) {
   document.body.append(sheet);
   sheet.showModal();
 }
+/** What you said you use, of what Saldo can read. Everything, until you say otherwise. */
+const uses = () => USABLE.map((u) => u.id).filter((id) => !(state.notUsed ?? []).includes(id));
+const unused = (a) => (state.notUsed ?? []).includes(`${a.bank.split('-')[0]}:${a.type}`);
+async function setUse(id, on) {
+  state.notUsed = on ? (state.notUsed ?? []).filter((x) => x !== id) : [...(state.notUsed ?? []), id];
+  await finish(on ? 'The next update looks for it' : 'No longer looked for');
+  $(`[data-use="${id}"]`)?.focus();
+}
 /** Everything the pages are drawn from, worked out once for each drawing. Only closed months are in `report`. */
 function figures() {
-  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay() };
+  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay(), unused };
   const cover = coverage(all);
   return { ...all, cover, every: report(all), report: report({ ...all, only: cover.closed }) };
 }
@@ -1075,6 +1085,15 @@ async function saveBook(book, files, byHand = false) {
   if (!byHand) next.personal.state.updated = Date.now();
   await commit(next);
 }
+/** Whether the PDFs of an email are already here, or it was looked at and had none to read. */
+function knownMail(id) {
+  const facts = current() ? state.ledger.facts : { others: [], statements: [] };
+  return (
+    (state.documents ?? []).some((d) => d.ref?.startsWith(`${id}:`)) ||
+    facts.others.some((r) => r.startsWith(`${id}:`)) ||
+    facts.statements.some((s) => s.ref.startsWith(`${id}:`))
+  );
+}
 /** Whether the book already has what a PDF says. */
 function inBook(ref) {
   if (!current()) return false;
@@ -1103,6 +1122,8 @@ function update() {
       addSecret,
       leftOut,
       stored: storedBytes,
+      plan: (book) => planOf({ book, uses: uses(), today }),
+      knownMail,
       hash: hex,
       known: async (ref) => !!(await findDocument(ref)),
       toFile: (book) =>
@@ -1216,10 +1237,7 @@ async function downloadStatement(ref) {
 }
 function openAccount(account, from) {
   const statements = state.ledger.facts.statements
-    .filter((s) => {
-      const key = [s.bank, s.type, s.last4].join(':');
-      return (state.ledger.moved[key] ?? key) === account.key;
-    })
+    .filter((s) => isOf(s, account, state.ledger.moved))
     .sort((a, b) => b.end - a.end);
   let sheet;
   const close = () => sheet.close();
@@ -1434,8 +1452,12 @@ function drawAccounts() {
     open: openAccount,
     update,
     add: addPdfs,
-    coverage: current() ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay() })) : null,
+    coverage: current()
+      ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay(), unused }))
+      : null,
     busy: !!updating,
+    uses: uses(),
+    setUse,
     today,
     storageProblem,
     updatedAt: state.updated

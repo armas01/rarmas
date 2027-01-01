@@ -52,6 +52,7 @@ export function todo({ ledger, report, every, cover, money }) {
     ['arrived', every.owed.rows.filter((r) => r.arrived).length],
     ['back', back.rows.length, back.month],
     ['unclear', shopsToName(report).length],
+    ['bring', cover.bring.length],
     ['missing', cover.gaps.length],
   ]
     .filter(([, count]) => count > 0)

@@ -64,7 +64,7 @@ export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
   return {
     start,
     know: ({ ref, from = '', day }) => call('know', { ref, from, day }),
-    query: () => call('query'),
+    begin: () => call('begin'),
     message: (raw) => call('message', { raw }),
     /** { state, how }: whether it opened, and with what. */
     async file(ref, bytes, password) {

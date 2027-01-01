@@ -118,3 +118,10 @@ export function withLedger(state) {
   const start = worth && !(unvalued && state.start) ? worth : (state.start ?? 0);
   return { ...state, accounts, start, unknown: unknown + unvalued, foreign };
 }
+
+/** Whether a statement is one of an account's. An investment company keeps its own name in its statements, and its account goes under the bank. */
+export function isOf(statement, account, moved = {}) {
+  const bank = statement.bank.startsWith(`${account.bank}-`) ? account.bank : statement.bank;
+  const key = [bank, statement.type, statement.last4].join(':');
+  return (moved[key] ?? key) === account.key;
+}

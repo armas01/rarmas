@@ -290,7 +290,7 @@ test('when Google access expires halfway it reconnects and carries on', async ({
 });
 
 for (const [name, path] of [
-  ['Find statements', ''],
+  ['Fetch from Gmail', ''],
   ['Open them', '/attachments/'],
 ] as const)
   test(`a refusal at “${name}” says so, saves nothing and can be retried`, async ({ page, context }) => {
@@ -456,7 +456,7 @@ test('Gmail’s limit is waited out without asking you anything', async ({ page,
   });
   await open(page);
   await page.click('#update');
-  await expect(step(page, 'Find statements')).toHaveAttribute('data-state', 'done', { timeout: 20_000 });
+  await expect(step(page, 'Fetch from Gmail')).toHaveAttribute('data-state', 'done', { timeout: 20_000 });
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -600,7 +600,7 @@ test('today it reads Santander and BICE, and says the rest is not supported yet'
   await expect(page.locator('.scope')).toContainText(
     'Santander: credit card and checking accounts in pesos and dollars.',
   );
-  await expect(page.locator('.scope')).toContainText('BICE: checking account and investments');
+  await expect(page.locator('.scope')).toContainText('BICE: checking account, credit card and investments');
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
   await expect(step(page, 'Read them')).toContainText('5 read and adding up, 8 not supported yet');
@@ -617,12 +617,13 @@ test('today it reads Santander and BICE, and says the rest is not supported yet'
   const supported = page.locator('#supported');
   await expect(supported.locator('.canRead li')).toHaveText([
     /BICE\s*Checking account/,
+    /BICE\s*Credit card/,
     /BICE\s*Investments/,
     /Santander\s*Credit card/,
     /Santander\s*Checking accounts in pesos and dollars/,
   ]);
   await expect(supported.locator('.toCome li')).toHaveCount(6);
-  await expect(supported.locator('.canRead img')).toHaveCount(4); // the card itself, and the banks' logos
+  await expect(supported.locator('.canRead img')).toHaveCount(5); // the cards themselves, and the banks' logos
   await page.click('#addPdf');
   await page.setInputFiles('#pdfs', pdf('5a000008'));
   await expect(page.locator('.added')).toContainText('It is kept, for when Saldo learns to read it');
@@ -766,7 +767,7 @@ test('Drive goes both ways: what you left there is read, statements are filed on
   const { drive } = await fakeGmail(context, undefined, undefined, { files });
   await open(page);
   await fullRun(page);
-  await expect(step(page, 'Look in Drive')).toContainText('1 payslip and 1 statement of yours, 2 new');
+  await expect(step(page, 'Look in Drive')).toContainText('1 statement and 1 payslip, 2 new here');
   await expect(step(page, 'File in Drive')).toContainText('12 statements filed in Personal/statements');
   await expect(page.locator('.tray')).toContainText('and 1 payslip');
   await expect(page.locator('.tray')).toContainText('1 still locked');
@@ -886,7 +887,7 @@ test('the update shows what it has found while it is still reading', async ({ pa
   const tray = page.locator('.tray');
   await expect(tray).toContainText('14 PDFs found from 5 institutions');
   await expect(tray).toContainText('14 to open');
-  await expect(step(page, 'Find statements').locator('.bar')).toBeVisible();
+  await expect(step(page, 'Fetch from Gmail').locator('.bar')).toBeVisible();
   await expect(tray.locator('.pile .slip')).toHaveCount(14);
   release();
   await expect(page.locator('#idInput')).toBeVisible();
@@ -1033,4 +1034,76 @@ test('any figure opens down to one purchase and back, by one click or two', asyn
   // The old address still leads somewhere.
   await page.goto('/saldo/#spending');
   expect(errors).toEqual([]);
+});
+
+test('Gmail is asked only for the accounts you tick, and only around the dates that are missing', async ({
+  page,
+  context,
+}) => {
+  const queries: string[] = [];
+  page.on('request', (r) => {
+    const q = new URL(r.url()).searchParams.get('q');
+    if (r.method() === 'GET' && r.url().includes('gmail') && q) queries.push(q);
+  });
+  const gmail = await fakeGmail(context);
+  await open(page, '2027-01-05', true);
+  const use = (name: RegExp) => page.locator('#supported').getByRole('checkbox', { name });
+  await expect(use(/./)).toHaveCount(5);
+  for (const name of [/BICE Checking/, /BICE Credit/, /BICE Investments/]) await use(name).uncheck();
+  await fullRun(page);
+  expect(queries).toHaveLength(1);
+  expect(queries[0]).toContain('from:(santander.cl) after:2025/12/31 before:2027/01/08');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+
+  // Everything here: only what may have just arrived is looked for, and no email is downloaded twice.
+  const before = gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length;
+  queries.length = 0;
+  await page.click('#update');
+  await expect(step(page, 'Check what is missing')).toContainText(/3 statements in place/);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  expect(queries.every((q) => /after:2026\/1[01]/.test(q))).toBe(true);
+  expect(gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length).toBe(before);
+  // Ticks survive, and can be taken back.
+  await expect(use(/BICE Checking/)).not.toBeChecked();
+  await use(/BICE Checking/).check();
+  await expect(page.locator('#toast')).toContainText('The next update looks for it');
+});
+
+test('on a new device the statements come back from Drive, not from the email', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const { drive } = await fakeGmail(context);
+  await open(page, undefined, true);
+  await fullRun(page);
+  const filed = drive.all.filter((f) => f.appProperties?.saldo);
+  expect(filed).toHaveLength(5);
+  const ids: Record<string, string> = Object.fromEntries(
+    filed.map((f) => [f.id, box.files[f.appProperties!.saldo.split(':')[0]]]),
+  );
+  const other = await browser.newContext();
+  const gmail = await fakeGmail(other, undefined, undefined, {
+    files: [
+      { id: 'santander', name: 'Santander', parents: ['statements'], mimeType: FOLDER },
+      ...filed.map((f) => ({
+        ...f,
+        parents: [/BICE/.test(f.name) ? 'bice' : 'santander'],
+        mimeType: undefined,
+        content: ids[f.id],
+      })),
+    ],
+  });
+  const fresh = await other.newPage();
+  await open(fresh, undefined, true);
+  await fullRun(fresh);
+  await expect(step(fresh, 'Check what is missing')).toContainText('5 statements in place');
+  await expect(step(fresh, 'File in Drive')).toContainText('Everything was already there');
+  const again = gmail.asked.filter((p) => p.includes('/attachments/')).map((p) => p.split('/')[1]);
+  expect(
+    again.filter((id) => Object.keys(ids).length && filed.some((f) => f.appProperties!.saldo.startsWith(id))),
+  ).toEqual([]);
+  await fresh.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(fresh.locator('.tile')).toHaveCount(5);
+  await other.close();
 });

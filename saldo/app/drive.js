@@ -103,7 +103,7 @@ export function createDrive({
     return ids[0];
   }
 
-  /** Every PDF in the two places. `mine`: filed by Saldo, so its email was already read. */
+  /** Every PDF in the two places. `mine`: filed by Saldo, under `ref`. */
   async function list() {
     home = (await children('root', true)).find((f) => same(f.name, HOME))?.id ?? null;
     const inside = home ? await children(home, true) : [];
@@ -129,6 +129,7 @@ export function createDrive({
           hash: f.sha256Checksum ?? '',
           day: Math.floor(Date.parse(f.modifiedTime) / 86400000),
           mine: !!f.appProperties?.saldo,
+          ref: f.appProperties?.saldo ?? '',
         });
       }
     }

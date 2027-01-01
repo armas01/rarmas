@@ -2,7 +2,7 @@
 import { art, logo } from './art.js';
 import { bankName, kindName, typeName } from './banks.js';
 import { dollars, h, money, shortDay } from './dom.js';
-import { INSTITUTIONS } from './institutions.js';
+import { INSTITUTIONS, USABLE } from './institutions.js';
 import { accountName } from './ledger.js';
 
 export const isCard = (a) => a.type === 'card' || a.type === 'line';
@@ -209,6 +209,8 @@ export function accountsPage({
   outdated,
   storageProblem,
   today,
+  uses,
+  setUse,
 }) {
   const found = ledger?.accounts ?? [];
   const button = h(
@@ -277,34 +279,48 @@ export function accountsPage({
     group('Cards', found.filter(isCard).sort(order)),
     group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),
     group('Investments', found.filter((a) => a.type === 'investment').sort(order)),
-    supported(),
+    supported(uses, setUse, !!busy),
     coverage,
     statements,
   );
 }
-/** What Saldo can read today, by its picture, and what is still to come. */
-export function supported() {
+/** What Saldo can read today, by its picture. You tick what you use, and only that is looked for. */
+export function supported(uses, setUse, busy) {
   const later = new Map(INSTITUTIONS.filter((i) => !i.reads).map((i) => [i.group ?? i.name, i]));
   return h(
     'section',
     { class: 'supported', id: 'supported' },
     h('h2', {}, 'Supported banks and cards'),
     h(
+      'p',
+      { class: 'quiet' },
+      'Tick the ones you use. Each update checks that all their statements are in Drive, and asks Gmail only for those that are missing.',
+    ),
+    h(
       'ul',
       { class: 'canRead' },
-      INSTITUTIONS.filter((i) => i.reads).flatMap((i) =>
-        i.reads.map((r) =>
+      USABLE.map((u) =>
+        h(
+          'li',
+          {},
           h(
-            'li',
+            'label',
             {},
-            art({ bank: i.key, type: r.type, product: r.product, last4: '' }),
-            h('div', {}, h('strong', {}, i.name), h('span', { class: 'quiet' }, r.name)),
+            art({ bank: u.key, type: u.type, product: u.product, last4: '' }),
+            h('span', {}, h('strong', {}, u.institution), h('span', { class: 'quiet' }, u.name)),
+            h('input', {
+              type: 'checkbox',
+              'data-use': u.id,
+              checked: uses.includes(u.id),
+              disabled: busy,
+              onchange: (e) => setUse(u.id, e.target.checked),
+            }),
           ),
         ),
       ),
     ),
     h('h3', {}, 'Not supported yet'),
-    h('p', { class: 'quiet' }, 'Their statements are found and kept. They count once Saldo can read them.'),
+    h('p', { class: 'quiet' }, 'They are not looked for until Saldo can read them.'),
     h(
       'ul',
       { class: 'toCome' },

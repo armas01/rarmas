@@ -296,6 +296,46 @@ test('a statement Saldo misread is not called missing, and both pages name the s
   assert.ok(!found.closed.has('2026-10'));
 });
 
+test('a statement nobody emails is asked for as soon as the next one should exist', () => {
+  const byHand = `${'a'.repeat(24)}:0`;
+  const cover = (today, ref, more = []) =>
+    coverage({
+      ledger: {
+        facts: {
+          statements: [
+            {
+              bank: 'x',
+              type: 'card',
+              last4: '1',
+              start: day('2026-11-21'),
+              end: day('2026-12-20'),
+              rows: [1],
+              ref,
+            },
+            ...more,
+          ],
+        },
+        accounts: [{ key: 'x:card:1', bank: 'x', type: 'card', last4: '1', product: 'Visa' }],
+        movements: [],
+        moved: {},
+      },
+      today: day(today),
+      from: day('2026-08-01'),
+    });
+  assert.deepEqual(cover('2027-01-15', byHand).bring, []);
+  const [asked] = cover('2027-01-25', byHand).bring;
+  assert.deepEqual([asked.name, asked.bank, asked.since], ['Visa', 'x', day('2026-12-20')]);
+  // One that comes by email is waited for.
+  assert.deepEqual(cover('2027-01-25', '1a2600ab8a14cafc:0').bring, []);
+  // Forgotten for three months it is still in use, and its months are missing, not closed.
+  const late = cover('2027-03-25', byHand);
+  assert.deepEqual(
+    [late.gaps[0].months, late.gaps[0].byHand, late.bring],
+    [['2027-01', '2027-02'], true, []],
+  );
+  assert.deepEqual(cover('2027-03-25', '1a2600ab8a14cafc:0').gaps, []);
+});
+
 test('interest the bank pays you is neither a fee nor pay', () => {
   const r = make([m('2026-11-02', 'interest', 500), m('2026-11-03', 'interest', -300)]);
   assert.deepEqual([r.total.fees, r.total.pay, r.total.spend, r.received], [300, 0, 300, []]);

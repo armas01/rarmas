@@ -1,13 +1,11 @@
-// The pop-up: one path, eight steps, and a tray with one slip for each statement.
+// The pop-up: one path, nine steps, and a tray with one slip for each statement.
 import { h, shortDay } from './dom.js';
 import { createDrive } from './drive.js';
 import { createEngine } from './engine.js';
 import { gmail } from './gmail.js';
-import { NAMES, SUPPORTED } from './institutions.js';
-import { createRun, isOpen, STEPS } from './run.js';
+import { NAMES, SUPPORTED, inWords } from './institutions.js';
+import { createRun, isOpen } from './run.js';
 import { createTray } from './tray.js';
-
-const ID_STEP = STEPS.indexOf('Open them');
 
 const SPOKEN = {
   waiting: 'waiting',
@@ -94,6 +92,8 @@ export function openUpdate(app) {
     stored: app.stored,
     save: app.save,
     waiting: app.waiting,
+    plan: app.plan,
+    knownMail: app.knownMail,
     askId: async () =>
       !app.secrets().length &&
       new Promise((resolve) => {
@@ -136,18 +136,11 @@ export function openUpdate(app) {
     'details',
     { class: 'scope' },
     h('summary', {}, 'What Saldo reads'),
-    ...SUPPORTED.map(([name, reads]) =>
-      h(
-        'p',
-        {},
-        h('strong', {}, name),
-        `: ${reads.map((r) => r[0].toLowerCase() + r.slice(1)).join(' and ')}.`,
-      ),
-    ),
+    ...SUPPORTED.map(([name, reads]) => h('p', {}, h('strong', {}, name), `: ${inWords(reads)}.`)),
     h(
       'p',
       {},
-      `Not supported yet: statements from ${NAMES.filter((n) => !SUPPORTED.some(([s]) => s === n)).join(', ')}. They are found and kept, and count once Saldo can read them.`,
+      `Not supported yet: statements from ${NAMES.filter((n) => !SUPPORTED.some(([s]) => s === n)).join(', ')}. They are not looked for until Saldo can read them.`,
     ),
     h('p', {}, 'Emails from anyone else are never opened.'),
   );
@@ -272,7 +265,7 @@ export function openUpdate(app) {
   /** How far a step is: done and total. Nothing for steps that take a moment. */
   function amount(name) {
     const { counts } = run;
-    if (name === 'Find statements') return [counts.scanned, counts.emails];
+    if (name === 'Fetch from Gmail') return [counts.scanned, counts.emails];
     if (name === 'File in Drive') return [counts.filed, counts.filing];
     const all = run.papers();
     if (name === 'Open them') return [all.filter((p) => p.state).length, all.length];
@@ -311,8 +304,13 @@ export function openUpdate(app) {
       items[0]
         .querySelector('.extra')
         .replaceChildren(...(google ? [button('Open Google again', () => google?.open())] : []));
-      items[ID_STEP].querySelector('.extra').replaceChildren(...(form ? [idForm()] : []));
-      if (form) items[ID_STEP].querySelector('input').focus();
+      // In the step that needs it: the PDFs in Drive are opened before those in the email.
+      for (const li of items.slice(1)) li.querySelector('.extra').replaceChildren();
+      if (form) {
+        const here = items[run.steps.findIndex((s) => s.state === 'working')];
+        here.querySelector('.extra').replaceChildren(idForm());
+        here.querySelector('input').focus();
+      }
     }
     const list = JSON.stringify([run.notes, run.running, finished]);
     if (list !== shownNotes) {

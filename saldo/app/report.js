@@ -426,6 +426,10 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
 const MEETS = 3; // days that may lie between the end of one statement and the start of the next
 const LATE = 45; // days after the last statement in which the next one is still on its way
 const ENDED = 75; // and after which the account is taken as no longer in use
+const FORGOTTEN = 200; // the same for one whose statements you bring yourself: silence may only mean you forgot
+const NEXT = 35; // days after one statement in which the next one surely exists
+/** Added by hand or left in Drive: named by its content, and not by the email it came in. */
+const broughtByHand = (s) => (s.ref ?? '').split(':')[0].length === 24;
 const firstOf = (month) => dayOf(month);
 const lastOf = (month) => dayOf(nextMonth(month)) - 1;
 
@@ -445,9 +449,9 @@ function told(mine) {
 }
 
 /**
- * What the statements cover. For each account and month: found, part, empty (no movements), missing, misread (found, but its figures could not be used), later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
+ * What the statements cover. For each account and month: found, part, empty (no movements), missing, misread (found, but its figures could not be used), later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it. `unused(account)`: you said you no longer use it, so nothing more is expected.
  */
-export function coverage({ ledger, money = {}, today, from }) {
+export function coverage({ ledger, money = {}, today, from, unused = () => false }) {
   const months = [];
   for (let m = monthOf(from); m <= monthOf(today); m = nextMonth(m)) months.push(m);
   const moved = ledger.moved ?? {};
@@ -461,7 +465,7 @@ export function coverage({ ledger, money = {}, today, from }) {
     return out;
   };
   const byAccount = group(ledger.facts?.statements ?? []);
-  const unused = group(Object.values(ledger.facts?.misread ?? {}));
+  const misreadBy = group(Object.values(ledger.facts?.misread ?? {}));
   const earliest = Math.min(
     ...[...byAccount.values()]
       .flat()
@@ -470,6 +474,8 @@ export function coverage({ ledger, money = {}, today, from }) {
   );
   const needs = Object.fromEntries(months.map((m) => [m, []]));
   const gaps = [];
+  /** Statements that come by no email and should be out by now: { name, last4, bank, since }. */
+  const bring = [];
   const seen = new Set();
   let missing = 0;
   let misread = 0;
@@ -483,12 +489,16 @@ export function coverage({ ledger, money = {}, today, from }) {
         last4: a.last4,
       };
       const spans = told(mine);
-      const wrong = unused.get(a.key) ?? [];
+      const wrong = misreadBy.get(a.key) ?? [];
       const withWrong = told([...mine, ...wrong]);
       const first = spans[0]?.[0] ?? Infinity;
       const last = Math.max(...mine.map((s) => s.end));
       const final = mine.find((s) => s.end === last);
-      const over = !!final && today > last + ((final.closing ?? final.used) === 0 ? LATE : ENDED);
+      const byHand = !!final && broughtByHand(final);
+      const over =
+        !!final &&
+        (unused(a) ||
+          today > last + (byHand ? FORGOTTEN : (final.closing ?? final.used) === 0 ? LATE : ENDED));
       const lacks = (month) => {
         const [start, end] = [firstOf(month), lastOf(month)];
         if (!mine.length || end < first) return '';
@@ -519,7 +529,9 @@ export function coverage({ ledger, money = {}, today, from }) {
         for (const m of lost) cells[months.indexOf(m)] = 'part';
       missing += lost.length;
       misread += wrong.length;
-      if (lost.length) gaps.push({ ...who, months: lost });
+      if (lost.length) gaps.push({ ...who, months: lost, ...(byHand && { byHand, bank: a.bank }) });
+      else if (byHand && !over && today >= last + NEXT && !wrong.some((s) => s.end > last))
+        bring.push({ ...who, bank: a.bank, since: last });
       return { ...who, cells };
     });
   const closed = new Set(
@@ -531,5 +543,5 @@ export function coverage({ ledger, money = {}, today, from }) {
   const known = months.slice(
     months.findIndex((m) => closed.has(m) || needs[m].some((n) => n.why !== 'before')),
   );
-  return { months, known, rows, missing, misread, needs, gaps, closed };
+  return { months, known, rows, missing, misread, needs, gaps, bring, closed };
 }

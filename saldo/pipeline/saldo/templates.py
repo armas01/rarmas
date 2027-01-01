@@ -14,6 +14,7 @@ TEMPLATES = [
     ('Santander', 'Santander', santander.card),
     ('Santander', 'Santander', santander.checking),
     ('BICE', 'BICE Inversiones', bice.investments),
+    ('BICE', 'BICE', bice.card),
     ('BICE', 'BICE', bice.checking),
 ]
 

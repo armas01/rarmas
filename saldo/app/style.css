@@ -2369,11 +2369,33 @@ body.dark {
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 16px;
 }
-.canRead li {
+.canRead label {
   display: flex;
   align-items: center;
   gap: 16px;
+  height: 100%;
+  margin: 0;
   padding: 16px;
+  cursor: pointer;
+}
+.canRead label > span:not(.card) {
+  flex: 1;
+}
+.canRead strong {
+  color: var(--text);
+}
+.canRead input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.canRead li:has(input:not(:checked)) .card {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.canRead li {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);

@@ -7,7 +7,8 @@ export const INSTITUTIONS = [
     domains: ['bice.cl', 'biceinversiones.cl'],
     reads: [
       { name: 'Checking account', type: 'checking', product: '' },
-      { name: 'Investments, from BICE Inversiones', type: 'investment', product: '' },
+      { name: 'Credit card', type: 'card', product: 'Visa Signature' },
+      { name: 'Investments in BICE Inversiones', type: 'investment', product: '' },
     ],
   },
   {
@@ -35,3 +36,13 @@ export const INSTITUTIONS = [
 export const SUPPORTED = INSTITUTIONS.filter((i) => i.reads).map((i) => [i.name, i.reads.map((r) => r.name)]);
 /** As shown to the person: the pension funds together. */
 export const NAMES = [...new Set(INSTITUTIONS.map((i) => i.group ?? i.name))];
+/** `Credit card` and `Investments` as they read inside a sentence. */
+export const inWords = (reads) =>
+  reads
+    .map((r) => r[0].toLowerCase() + r.slice(1))
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' and $1');
+/** Each thing you can say you use: { id, key, type, institution, name, product }. */
+export const USABLE = INSTITUTIONS.filter((i) => i.reads).flatMap((i) =>
+  i.reads.map((r) => ({ id: `${i.key}:${r.type}`, key: i.key, institution: i.name, ...r })),
+);

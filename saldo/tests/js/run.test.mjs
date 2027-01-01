@@ -26,7 +26,7 @@ function setup(over = {}) {
     engine: {
       start: async () => log.push('start'),
       know: async (f) => log.push(`know:${f.ref}`),
-      query: async () => 'q',
+      begin: async () => {},
       message: async (raw) =>
         raw.id === 'm1'
           ? { is: 'statement', from: 'Aurora', day: 1, files: [{ index: 0, attachment: 'x' }] }
@@ -43,6 +43,11 @@ function setup(over = {}) {
     save: async () => log.push('save'),
     askId: async () => false,
     waiting: [],
+    plan: () => ({
+      have: 3,
+      missing: [{}],
+      searches: [{ name: 'Aurora', domains: ['a.cl'], ranges: [[20600, 20680]] }],
+    }),
     drive: {
       list: async () => (log.push('list'), { files: [] }),
       download: async (id) => (log.push(`download:${id}`), new Uint8Array([1])),
@@ -58,12 +63,13 @@ function setup(over = {}) {
   return { run, log, deps, states: () => run.steps.map((s) => s.state) };
 }
 
-test('goes once through the eight steps, in order', async () => {
+test('goes once through the nine steps, in order', async () => {
   const { run, log, states } = setup();
   assert.deepEqual(STEPS, [
     'Connect Google',
-    'Find statements',
     'Look in Drive',
+    'Check what is missing',
+    'Fetch from Gmail',
     'Open them',
     'Read them',
     'Work out accounts',
@@ -71,23 +77,24 @@ test('goes once through the eight steps, in order', async () => {
     'File in Drive',
   ]);
   assert.equal(await run.go(), true);
-  assert.deepEqual(states(), Array(8).fill('done'));
+  assert.deepEqual(states(), Array(9).fill('done'));
   assert.deepEqual(log, [
     'connect',
     'start',
+    'list',
     'messages',
     'messages/m1',
     'messages/m2',
-    'list',
     'messages/m1/attachments/x',
     'file:',
     'read',
     'save',
     'filed:m1:0',
   ]);
-  assert.match(run.steps[1].text, /1 new PDF from your institutions/);
-  assert.match(run.steps[4].text, /1 read and adding up$/);
-  assert.match(run.steps[3].text, /1 of 1 opened/);
+  assert.match(run.steps[3].text, /1 new PDF from Aurora/);
+  assert.match(run.steps[5].text, /1 read and adding up$/);
+  assert.match(run.steps[4].text, /1 of 1 opened/);
+  assert.match(run.steps[2].text, /^3 statements in place, 1 missing$/);
 });
 
 test('a failure stops there, saves nothing and continues from that step', async () => {
@@ -103,13 +110,14 @@ test('a failure stops there, saves nothing and continues from that step', async 
     'done',
     'done',
     'done',
+    'done',
     'failed',
     'waiting',
     'waiting',
     'waiting',
     'waiting',
   ]);
-  assert.equal(s.run.steps[3].error, 'Gmail is not answering. Try again in a moment.');
+  assert.equal(s.run.steps[4].error, 'Gmail is not answering. Try again in a moment.');
   assert.ok(!s.log.includes('save'));
   broken = false;
   s.log.length = 0;
@@ -127,7 +135,7 @@ test('expired access halfway asks to reconnect and carries on', async () => {
     return gmail(path, token);
   };
   assert.equal(await s.run.go(), false);
-  assert.equal(s.run.steps[1].state, 'failed');
+  assert.equal(s.run.steps[3].state, 'failed');
   expired = false;
   s.log.length = 0;
   assert.equal(await s.run.go(), true);
@@ -143,7 +151,7 @@ test('one bad file becomes a note and the rest goes on', async () => {
     const s = setup();
     s.deps.engine.file = async () => ({ state });
     assert.equal(await s.run.go(), true);
-    assert.equal(s.run.steps[3].state, 'notes');
+    assert.equal(s.run.steps[4].state, 'notes');
     assert.equal(s.run.notes.length, 1);
     assert.match(s.run.notes[0].text, note);
     assert.equal(s.run.notes[0].locked, state === 'locked');
@@ -158,7 +166,7 @@ test('an email that is gone does not stop the run', async () => {
     return gmail(p, t);
   };
   assert.equal(await s.run.go(), true);
-  assert.equal(s.run.steps[1].state, 'notes');
+  assert.equal(s.run.steps[3].state, 'notes');
 });
 
 test('a password typed in later opens the file and saves again', async () => {
@@ -180,7 +188,7 @@ test('statements still locked from before are tried again', async () => {
     stored: async (ref) => (ref === 'old:0' ? new Uint8Array([1]) : null),
   });
   await s.run.go();
-  assert.match(s.run.steps[3].text, /2 of 2 opened/);
+  assert.match(s.run.steps[4].text, /2 of 2 opened/);
 });
 
 test('cancelling saves nothing and stops Python', async () => {
@@ -203,7 +211,7 @@ test('if Python cannot start, trying again starts it', async () => {
   broken = false;
   s.log.length = 0;
   assert.equal(await s.run.go(), true);
-  assert.deepEqual(s.log.slice(0, 2), ['start', 'messages'], 'Google is not asked again');
+  assert.deepEqual(s.log.slice(0, 2), ['start', 'list'], 'Google is not asked again');
 });
 
 test('a password typed after a failure does not save half a run', async () => {
@@ -228,11 +236,11 @@ test('a password typed after a failure does not save half a run', async () => {
   assert.equal(await s.run.go(), false);
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
   assert.ok(!s.log.includes('save'), 'the run is not finished yet');
-  assert.equal(s.run.steps[3].state, 'failed');
+  assert.equal(s.run.steps[4].state, 'failed');
   assert.equal(s.run.complete, false);
   broken = false;
   assert.equal(await s.run.go(), true);
-  assert.match(s.run.steps[3].text, /2 of 2 opened/);
+  assert.match(s.run.steps[4].text, /2 of 2 opened/);
   assert.equal(s.run.complete, true);
 });
 
@@ -247,7 +255,7 @@ test('if Python dies, trying again starts it and reads everything again', async 
   dead = false;
   s.log.length = 0;
   assert.equal(await s.run.go(), true);
-  assert.deepEqual(s.log.slice(0, 4), ['start', 'messages', 'messages/m1', 'messages/m2']);
+  assert.deepEqual(s.log.slice(0, 4), ['start', 'list', 'messages', 'messages/m1']);
 });
 
 test('a long mailbox says how long is left', async () => {
@@ -255,7 +263,7 @@ test('a long mailbox says how long is left', async () => {
   const ids = Array.from({ length: 270 }, (_, i) => ({ id: `m${i}` }));
   const said = new Set();
   s.deps.gmail = async (path) => {
-    said.add(s.run.steps[1].text);
+    said.add(s.run.steps[3].text);
     return path.startsWith('messages?') ? { messages: ids } : { id: path.split('/')[1] };
   };
   s.deps.engine.message = async () => ({ is: 'other', files: [] });
@@ -274,17 +282,17 @@ test('while Gmail makes it wait, the step says so', async () => {
   s.deps.gmail = async (path, token, signal, onWait) => {
     if (path.startsWith('messages/m2')) {
       onWait(20_000);
-      seen = s.run.steps[1].text;
+      seen = s.run.steps[3].text;
     }
     return gmail(path, token);
   };
   await s.run.go();
   assert.match(seen, /Gmail asked for a pause/);
-  assert.doesNotMatch(s.run.steps[1].text, /pause/);
+  assert.doesNotMatch(s.run.steps[3].text, /pause/);
 });
 
 test('a payslip in Drive is read once, and your own filed copies are not', async () => {
-  const s = setup({ known: async (ref) => ref.startsWith('b') });
+  const s = setup({ known: async (ref) => ref.startsWith('b') || ref === 'c:0' });
   const f = (id, over) => ({
     id,
     name: `${id}.pdf`,
@@ -296,14 +304,14 @@ test('a payslip in Drive is read once, and your own filed copies are not', async
     ...over,
   });
   s.deps.drive.list = async () => ({
-    files: [f('a'), f('b'), f('c', { mine: true }), f('d', { payslip: false, from: 'Aurora' })],
+    files: [f('a'), f('b'), f('c', { mine: true, ref: 'c:0' }), f('d', { payslip: false, from: 'Aurora' })],
   });
   assert.equal(await s.run.go(), true);
   assert.deepEqual(
     s.log.filter((l) => /download|know/.test(l)),
     ['download:a', `know:${'a'.repeat(24)}:0`, 'download:d', `know:${'d'.repeat(24)}:0`],
   );
-  assert.deepEqual([s.run.counts.payslips, s.run.counts.inDrive, s.run.papers().length], [2, 1, 3]);
+  assert.deepEqual([s.run.counts.payslips, s.run.counts.inDrive, s.run.papers().length], [2, 2, 3]);
 });
 
 test('without Drive the update still finishes, and says so', async () => {
@@ -314,7 +322,7 @@ test('without Drive the update still finishes, and says so', async () => {
     const s = setup(over);
     assert.equal(await s.run.go(), true);
     assert.deepEqual(
-      [s.run.steps[2].state, s.run.steps[6].state, s.run.steps[7].state],
+      [s.run.steps[1].state, s.run.steps[7].state, s.run.steps[8].state],
       ['notes', 'done', 'notes'],
     );
     assert.ok(!s.log.some((l) => l.startsWith('filed')));
@@ -336,7 +344,7 @@ test('if filing fails the accounts are saved, and trying again only files', asyn
     return file(f);
   };
   assert.equal(await s.run.go(), false);
-  assert.match(s.run.steps[7].error, /already saved/);
+  assert.match(s.run.steps[8].error, /already saved/);
   assert.ok(s.log.includes('save') && s.log.includes('filed:m1:0'));
   broken = false;
   s.log.length = 0;
@@ -345,7 +353,7 @@ test('if filing fails the accounts are saved, and trying again only files', asyn
 });
 
 test('the counts grow while it works', async () => {
-  const s = setup();
+  const s = setup({ known: async (ref) => ref === 'c:0' });
   const seen = [];
   const run = createRun({
     ...s.deps,
@@ -376,8 +384,8 @@ test('what has no template is kept for later, and what does not add up is said',
     const s = setup({ save: async (b, files) => saved.push(...files.map((f) => f.state)) });
     s.deps.engine.read = async () => ({ state });
     assert.equal(await s.run.go(), true);
-    assert.match(s.run.steps[4].text, text);
-    assert.match(s.run.steps[3].text, /1 of 1 opened/);
+    assert.match(s.run.steps[5].text, text);
+    assert.match(s.run.steps[4].text, /1 of 1 opened/);
     assert.deepEqual([saved, s.run.notes.length], [[state], notes]);
   }
 });
@@ -413,4 +421,43 @@ test('each slip keeps its place and fills as it goes', () => {
       '1 not a statement, left out',
     ],
   );
+});
+
+test('Drive and this device come first, and Gmail is asked only for what they lack', async () => {
+  const order = [];
+  const s = setup({
+    waiting: [{ ref: 'old:0', from: 'Aurora', day: 1 }],
+    stored: async () => new Uint8Array([1]),
+    knownMail: (id) => id === 'm2',
+    plan: (b) => (
+      order.push('plan', b === book),
+      {
+        have: 5,
+        missing: [],
+        searches: [{ name: 'Aurora', domains: ['a.cl', 'b.cl'], ranges: [[20665, 20720]] }],
+      }
+    ),
+  });
+  s.deps.drive.list = async () => ({
+    files: [{ id: 'd1', name: 'x.pdf', from: 'Aurora', hash: 'h', day: 1, mine: true, ref: 'gone:0' }],
+  });
+  const gmail = s.deps.gmail;
+  s.deps.gmail = async (path, ...a) => (order.push(path), gmail(path, ...a));
+  const read = s.deps.engine.read;
+  s.deps.engine.read = async (ref) => (order.push(`read ${ref}`), read(ref));
+  assert.equal(await s.run.go(), true);
+  // What Saldo filed and this device lost is read back from Drive, under the name its email gave it.
+  assert.deepEqual(order.slice(0, 4), ['read gone:0', 'read old:0', 'plan', true]);
+  const q = new URLSearchParams(order[4].split('?')[1]).get('q');
+  assert.match(q, /^from:\(a\.cl OR b\.cl\) after:2026\/07\/30 before:2026\/09\/26 /);
+  assert.ok(
+    !order.some((p) => String(p).startsWith('messages/m2')),
+    'an email seen before is not downloaded again',
+  );
+});
+
+test('with nothing ticked nothing is asked of Gmail', async () => {
+  const s = setup({ plan: () => ({ have: 0, missing: [], searches: [] }) });
+  assert.equal(await s.run.go(), true);
+  assert.ok(!s.log.some((l) => l.startsWith('messages')));
 });

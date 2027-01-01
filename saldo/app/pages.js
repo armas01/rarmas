@@ -1,4 +1,5 @@
 // This month and To do: where you are, and what Saldo needs from you. One question at a time.
+import { bankName } from './banks.js';
 import { CATEGORIES, shopKey } from './categories.js';
 import { againstUsual, monthBars, pace, splitOfPay, usualPace, worthBars } from './charts.js';
 import {
@@ -31,6 +32,7 @@ const TITLES = {
   arrived: 'Money you were owed arrived',
   back: 'Find what was paid back',
   unclear: 'Name unclear shops',
+  bring: 'Bring a statement no one emails you',
   missing: 'Add missing statements',
 };
 const titleOf = (t) => (t.month ? `${TITLES[t.kind]} in ${monthName(t.month)}` : TITLES[t.kind]);
@@ -135,6 +137,30 @@ export function todoPage(app) {
           ),
       ),
     ],
+    bring: () => [
+      h(
+        'p',
+        {},
+        'These do not come by email, and the next one should be out. Download it from the bank’s site and add the PDF, or leave it in Drive, inside Personal/statements.',
+      ),
+      h(
+        'ul',
+        { class: 'papers' },
+        now.cover.bring.map((b) =>
+          h(
+            'li',
+            {},
+            h(
+              'span',
+              {},
+              h('strong', {}, `${bankName(b.bank)}: ${b.name}${b.last4 ? ` ${b.last4}` : ''}`),
+              h('span', { class: 'quiet' }, `The last one you brought closed on ${shortDay(b.since, true)}`),
+            ),
+          ),
+        ),
+      ),
+      h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
+    ],
     missing: () => [
       h(
         'p',
@@ -152,7 +178,11 @@ export function todoPage(app) {
               'span',
               {},
               h('strong', {}, `${g.name}${g.last4 ? ` ${g.last4}` : ''}`),
-              h('span', { class: 'quiet' }, g.months.map((m) => monthName(m, 'short')).join(', ')),
+              h(
+                'span',
+                { class: 'quiet' },
+                `${g.months.map((m) => monthName(m, 'short')).join(', ')}${g.byHand ? `. ${bankName(g.bank)} does not email this one` : ''}`,
+              ),
             ),
           ),
         ),

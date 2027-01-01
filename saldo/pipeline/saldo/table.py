@@ -39,6 +39,14 @@ def kind_of(text, amount):
     return 'credit' if amount > 0 else 'purchase'
 
 
+def card_kind(text, amount):
+    """The same for a line of a credit card."""
+    s = clean(text)
+    if amount > 0:
+        return 'card_payment' if re.search(r'\bpago|cancelado|\babono', s) else 'refund'
+    return 'fee' if re.search(r'mantencion|comision|impuesto|seguro|\bprima\b|\bavance', s) else 'interest' if re.search(r'\binteres', s) else 'purchase'
+
+
 def columns(lines):
     """The header line, and where the columns of money out, money in and balance start."""
     for i, line in enumerate(lines):

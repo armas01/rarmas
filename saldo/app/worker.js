@@ -22,7 +22,7 @@ const work = {
   },
   secrets: ({ secrets }) => void (run.secrets = py.pyimport('json').loads(secrets)),
   know: ({ ref, from, day }) => void run.know(ref, from, day),
-  query: () => run.query(),
+  begin: () => void run.begin(),
   message: ({ raw }) => JSON.parse(run.message(JSON.stringify(raw))),
   file: ({ ref, bytes, password }) => JSON.parse(run.file(ref, bytes, password ?? null)),
   read: ({ ref }) => JSON.parse(run.read(ref)),

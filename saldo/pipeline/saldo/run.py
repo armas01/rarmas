@@ -8,11 +8,10 @@ from .passwords import candidates
 from .pdf import Locked, TooLong, Unreadable, unlock
 from .reading import adds_up, statements
 from .templates import find
-from .text import clean, to_date
+from .text import clean
 
 MADE = 6  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
 VERSION = 6  # raise it when more can be read: the next update then starts over
-FIRST_DAYS, OVERLAP = 396, 7  # thirteen months, so that a month can be compared with the same one a year ago
 # Words a statement has. Institutions also send contracts, quotes and market reports, which are left out without a word.
 TITLE = r'cartola|estados? de (?:su |tu )?cuenta|certificado de (?:inversion|transaccion|saldo)|resumen de (?:cuenta|saldos|inversion|movimientos)|liquidacion de (?:sueldo|remuneracion)'
 MONEY = r'saldo|balance|\bcupo|\babonos?\b|\bcargos?\b|patrimonio|rescate|aporte|valor cuota|deposit|haberes|liquido'
@@ -41,12 +40,11 @@ class Run:
         self.misread = {} if self.old else facts.get('misread', {})
         self.searched, self.files, self.pages = False, {}, {}
 
-    def query(self):
+    def begin(self):
+        """An update, and not only working the book out again."""
         self.searched = True
         if self.old:  # everything is read again, better
-            self.last, self.old, self.version = None, None, VERSION
-        since = to_date(min(self.last, self.today) - OVERLAP if self.last else self.today - FIRST_DAYS)
-        return f'after:{since:%Y/%m/%d} -in:spam -in:trash -in:sent has:attachment filename:pdf from:({" OR ".join(d for _, domains in self.institutions for d in domains)})'
+            self.old, self.version = None, VERSION
 
     def _read(self, ref):
         return ref in self.others or any(s.split('#')[0] == ref for s in self.statements) or any(ref in p['refs'] for p in self.payslips.values())
@@ -54,18 +52,24 @@ class Run:
     def _ignored(self, *words):
         return any(x in clean(' '.join(words)) for x in self.left_out)
 
+    def _skip(self, message, verdict='other'):
+        """Nothing to read in it. It is remembered, so the next update does not download it again."""
+        self.others.add(f"{message}:-")
+        return json.dumps({'is': verdict, 'files': []})
+
     def _institution(self, domain):
         return next((name for name, domains in self.institutions if any(domain == d or domain.endswith('.' + d) for d in domains)), None)
 
     def message(self, raw):
-        m = parse_message(json.loads(raw))
+        raw = json.loads(raw)
+        m = parse_message(raw)
         if m is None or not m.files:
-            return json.dumps({'is': 'other', 'files': []})
+            return self._skip(raw.get('id', ''))
         sender = self._institution(m.domain)
         if not sender or REPLY.match(m.subject):
-            return json.dumps({'is': 'other', 'files': []})
+            return self._skip(m.id)
         if not m.genuine:
-            return json.dumps({'is': 'forged', 'files': []})
+            return self._skip(m.id, 'forged')
         if self._ignored(m.domain, sender):
             return json.dumps({'is': 'other', 'files': []})
         fresh = [f for f in m.files if not self._read(f'{m.id}:{f.index}')]
