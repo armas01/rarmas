@@ -2,7 +2,7 @@
 import { applyAnswer, hintsFor, readAnswer } from './answers.js';
 import { bankName } from './banks.js';
 import { h, money, shortDay } from './dom.js';
-import { monthName, periodPicker, plural, purchase, sumLine, table } from './spend.js';
+import { monthName, plural, purchase, sumLine, table } from './spend.js';
 
 const AT_ONCE = 10;
 const SMALL = 0.02; // of everything bought: below this, going on is not worth it
@@ -11,7 +11,7 @@ const share = (part, whole) =>
   whole ? `${((part / whole) * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}%` : '–';
 
 /** state: { text, says, error, undo }, kept by the page between drawings. */
-function review({ report, decisions, state, decide, undo, open }) {
+export function review({ report, decisions, state, decide, undo, open }) {
   const rows = report.open.slice(0, AT_ONCE);
   const left = report.open.reduce((n, r) => n + r.own, 0);
   const enough = rows.length > 0 && left < report.total.gross * SMALL;
@@ -76,7 +76,7 @@ function review({ report, decisions, state, decide, undo, open }) {
         h(
           'p',
           { class: 'quiet', id: 'answerHelp' },
-          'Also “3: 50k from friends”, “2 by work; 5 mine” or “fuel is always reimbursed”. Without an amount it counts as paid back in full.',
+          'Also “3: 50k from friends”, “2 by work; 5 mine”, “4 owed by Ana” or “fuel is always reimbursed”. Without an amount it counts in full.',
         ),
       ),
       h(
@@ -100,17 +100,16 @@ function review({ report, decisions, state, decide, undo, open }) {
   );
 }
 
-export function reimbursedPage(app) {
-  const { report, months, period, setPeriod, open, decisions, removeRule } = app;
-  const { back, total, received } = report;
+/** What was paid back, for the Spending page. Finding more of it happens in To do. */
+export function paidBackView({ report, open, decisions, removeRule }) {
+  const { back, total, received, owed } = report;
   const fromPeople = back.rows.filter((r) => r.why !== 'payslip').reduce((n, r) => n + r.paidBack, 0);
   const sentToYou = received.reduce((n, r) => n + r.amount, 0);
   const rules = decisions.rules ?? [];
   const ruleName = (r) => r.category ?? `Shops called “${r.shop}”`;
   return h(
     'div',
-    { class: 'wrap content spend' },
-    h('div', { class: 'row topline' }, h('h1', {}, 'Reimbursed'), periodPicker(months, period, setPeriod)),
+    {},
     h(
       'div',
       { class: 'headline' },
@@ -127,7 +126,39 @@ export function reimbursedPage(app) {
           `Your payslips hold ${money(back.unmatched)} more of wellbeing that fits no gym purchase. Set the gym’s category in Spending and it will match.`,
         ),
     ),
-    review(app),
+    report.open.length > 0 &&
+      h(
+        'p',
+        {},
+        h(
+          'a',
+          { class: 'link', href: '#todo' },
+          `${plural(report.open.length, 'purchase')} without an answer. Go through them in To do`,
+        ),
+      ),
+    owed.rows.length > 0 &&
+      h(
+        'article',
+        {},
+        h('h2', {}, 'Owed to you'),
+        h('p', { class: 'quiet' }, 'Still counted as your spend until it arrives.'),
+        h(
+          'ol',
+          { class: 'purchases' },
+          owed.rows.map((r) => {
+            const row = purchase({ ...r, own: r.due }, () => open(r));
+            row.querySelector('.about .quiet').textContent = [
+              shortDay(r.day, true),
+              r.by && `by ${r.by}`,
+              r.arrived && 'it seems to have arrived',
+            ]
+              .filter(Boolean)
+              .join(', ');
+            return row;
+          }),
+        ),
+        sumLine('Owed to you', owed.total, true),
+      ),
     h(
       'div',
       { class: 'grid' },
@@ -159,7 +190,7 @@ export function reimbursedPage(app) {
           ? back.people.map((p) =>
               sumLine(`${p.name || 'Not said'}, ${plural(p.times, 'purchase')}`, p.amount),
             )
-          : h('p', { class: 'quiet' }, 'Nobody yet. Answer the list above and it fills in.'),
+          : h('p', { class: 'quiet' }, 'Nobody yet. Answer To do and it fills in.'),
         back.people.length > 0 && sumLine('Paid back to you', total.paidBack, true),
       ),
     ),

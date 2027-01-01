@@ -1,5 +1,5 @@
 import { addSheet } from './add.js';
-import { accountsPage, detail, newValue } from './accounts.js';
+import { accountsPage, detail, newValue, questions } from './accounts.js';
 import { bankName, BANKS } from './banks.js';
 import {
   backUp,
@@ -15,7 +15,7 @@ import {
   sendLink,
   statementBytes,
 } from './cloud.js';
-import { h, money } from './dom.js';
+import { h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
 import { applyLedger, withLedger } from './ledger.js';
 import {
@@ -30,10 +30,13 @@ import {
   repay,
   snapshot,
 } from './model.js';
-import { reimbursedPage } from './reimbursed.js';
+import { applyAnswer } from './answers.js';
+import { closeMonth, todo } from './flow.js';
+import { monthPage, todoPage } from './pages.js';
+import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
-import { coverageGrid, overviewPage, purchaseSheet, spendingPage } from './spend.js';
+import { coverageGrid, purchaseSheet, spendingPage } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
 
@@ -318,7 +321,7 @@ function openPurchase(r, sent) {
         (m) => {
           if (notSpending) return void ((m.notSpending ??= {})[r.key] = true);
           if (paidBack !== null) {
-            for (const part of ['paidBack', 'backBy', 'mine']) {
+            for (const part of ['paidBack', 'backBy', 'mine', 'owed']) {
               m[part] ??= {};
               for (const k of r.keys) delete m[part][k];
             }
@@ -340,18 +343,95 @@ function openPurchase(r, sent) {
   document.body.append(sheet);
   sheet.showModal();
 }
-function drawOverview() {
+/** Everything the pages are drawn from, worked out once for each drawing. */
+function figures() {
+  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay() };
+  return { ...all, report: report(all), cover: coverage(all) };
+}
+const asked = () =>
+  questions({
+    ledger: state.ledger,
+    manual: state.accounts.map((account, index) => ({ account, index })),
+    answer,
+    answerManual,
+  });
+/** What Saldo needs from you. Accounts added by hand can be one of those found, which only the page knows. */
+function needed(now = figures()) {
+  const list = todo(now);
+  const extra = asked().length > 0 && !list.some((t) => t.kind === 'which');
+  return extra ? [...list, { kind: 'which', count: asked().length }] : list;
+}
+const close = (month) => decide(`${month} closed`, (m) => Object.assign(m, closeMonth(figures(), month)));
+const place = { step: '', month: '' };
+function drawMonth(now) {
+  const thisMonth = monthOf(today);
   const with_ = withLedger(state);
-  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
-  return overviewPage({
-    report: report(all),
-    thisMonth: monthOf(today),
-    worth: snapshot(with_, recurring, transactions).worth,
+  const snap = snapshot(with_, recurring, transactions);
+  const full = now.report.months.find((m) => m.month < thisMonth);
+  const month = now.report.months.some((m) => m.month === place.month)
+    ? place.month
+    : (full ?? now.report.months[0])?.month;
+  return monthPage({
+    now,
+    month,
+    thisMonth,
+    list: needed(now),
+    setMonth(value) {
+      place.month = value;
+      render();
+      $('.turn button:not(:disabled)')?.focus();
+    },
+    close,
+    worth: snap.worth,
     unknown: with_.unknown,
-    missing: coverage(all).missing,
-    candidates: state.money?.payers ? [] : payCandidates(state.ledger.movements),
-    choosePay: (payers) => decide(payers.length ? 'Pay found' : 'Saved', (m) => (m.payers = payers)),
+    soon: {
+      cash: snap.cash,
+      days: state.days,
+      bills: snap.cards
+        .flatMap((c) => c.charges.map((x) => ({ name: c.name, due: x.due, amount: x.amount })))
+        .filter((c) => c.due < today + state.days)
+        .sort((a, b) => a.due - b.due),
+    },
+  });
+}
+function drawTodo(now) {
+  const go = (step) => {
+    place.step = step;
+    render();
+    $('.todo h1')?.focus();
+  };
+  return todoPage({
+    now,
+    list: needed(now),
+    step: place.step,
+    go,
+    update,
+    add: addPdfs,
     accept,
+    close,
+    questions: asked(),
+    candidates: payCandidates(state.ledger.movements),
+    choosePay: (payers) => decide(payers.length ? 'Pay found' : 'Saved', (m) => (m.payers = payers)),
+    nameShop: (key, category) =>
+      decide(`${category}, from now on`, (m) => ((m.shops ??= {})[key] = category)),
+    arrived: (r, yes) =>
+      decide(yes ? 'Paid back' : 'Still owed', (m) => {
+        if (yes)
+          Object.assign(
+            m,
+            applyAnswer(m, [r], {
+              set: [{ key: r.key, keys: r.keys, amount: r.due, by: r.by }],
+              mine: [],
+              rules: [],
+            }),
+          );
+        else {
+          const mine = r.keys.map((k) => m.owed[k]).find(Boolean);
+          mine.not = [...(mine.not ?? []), r.arrived.key];
+        }
+      }),
+    openFintual: () => openAccount(state.ledger.accounts.find((a) => a.bank === 'fintual')),
+    review: reviewing(now),
   });
 }
 /** The same figures for one month, or for all of them. */
@@ -369,26 +449,22 @@ function again(change, focus) {
   document.querySelector(focus)?.focus();
 }
 const answering = { says: '', before: null };
-function drawReimbursed() {
-  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
-  const whole = report(all);
-  const decisions = state.money ?? {};
+/** The ten-at-a-time review of what was paid back. */
+function reviewing(now) {
+  const { report: whole, money: decisions } = now;
   const change = async (next, says, before) => {
     state.money = next;
     Object.assign(answering, { says, before });
     await finish('Saved');
     ($('#answer') ?? $('.said button'))?.focus();
   };
-  return reimbursedPage({
-    report: shownPeriod(all, whole),
-    months: whole.months.map((m) => m.month),
-    period: spendView.period,
-    setPeriod: (value) => again({ period: value }, '.period select'),
+  return {
+    report: whole,
     decisions,
     state: answering,
     open: (r) => openPurchase(r),
     decide(next, answer) {
-      const gained = report({ ...all, money: next });
+      const gained = report({ ...now, money: next });
       const byRule =
         gained.back.rows.filter((r) => r.why === 'rule').length -
         whole.back.rows.filter((r) => r.why === 'rule').length;
@@ -401,13 +477,71 @@ function drawReimbursed() {
       change(next, `${says}.`, decisions);
     },
     undo: () => change(answering.before, '', null),
-    removeRule: (rule) =>
-      change({ ...decisions, rules: decisions.rules.filter((r) => r !== rule) }, 'Rule removed.', decisions),
-  });
+  };
 }
-function drawSpending() {
-  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
-  const whole = report(all);
+const SHOWN = 60;
+/** Every movement, by name or amount. */
+function searchView() {
+  const rows = transactions.filter((t) => !t.reversed);
+  const list = h('div', { class: 'found-rows' });
+  const count = h('p', { class: 'quiet', role: 'status' });
+  const plain = (s) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const show = () => {
+    const words = plain(input.value.trim());
+    const digits = words.replace(/[$.\s]/g, '');
+    const hits = rows.filter(
+      (t) =>
+        !words ||
+        plain(t.name).includes(words) ||
+        (/^\d+$/.test(digits) && String(t.amount).includes(digits)),
+    );
+    count.textContent = `${hits.length} ${hits.length === 1 ? 'movement' : 'movements'}${hits.length > SHOWN ? `, the latest ${SHOWN} shown` : ''}`;
+    list.replaceChildren(
+      ...hits
+        .slice(0, SHOWN)
+        .map((t) =>
+          h(
+            'div',
+            { class: 'row line' },
+            h(
+              'span',
+              {},
+              t.name,
+              h(
+                'span',
+                { class: 'quiet' },
+                ` ${shortDay(t.date, true)}${t.mail ? `, ${bankName(t.mail)}` : ''}`,
+              ),
+            ),
+            h('b', {}, `${t.credit ? '+' : ''}${money(t.amount)}`),
+          ),
+        ),
+    );
+  };
+  const input = h('input', {
+    type: 'search',
+    id: 'search',
+    autocomplete: 'off',
+    placeholder: 'A shop, a person or an amount',
+    oninput: show,
+  });
+  show();
+  return h(
+    'article',
+    {},
+    h('label', { for: 'search' }, 'Search every movement'),
+    input,
+    count,
+    list,
+    h('a', { class: 'link', href: '#activity' }, 'Flagged charges and expenses you added by hand'),
+  );
+}
+function drawSpending(all) {
+  const whole = all.report;
   const { period, tab } = spendView;
   const shown = shownPeriod(all, whole);
   return spendingPage({
@@ -419,6 +553,14 @@ function drawSpending() {
     setTab: (value) => again({ tab: value }, '.tabs [aria-pressed=true]'),
     open: (r) => openPurchase(r, tab === 'sent'),
     accept,
+    search: searchView,
+    paidBack: () =>
+      paidBackView({
+        report: shown,
+        open: (r) => openPurchase(r),
+        decisions: all.money,
+        removeRule: (rule) => decide('Rule removed', (m) => (m.rules = m.rules.filter((r) => r !== rule))),
+      }),
     restore: (r) =>
       decide('Counted again', (m) => {
         for (const k of r.keys) delete m.notSpending?.[k];
@@ -436,41 +578,49 @@ function render() {
       ? 'Payday reached. Edit your plan to set the next payday. Forecast temporarily uses one day.'
       : '';
 
-  const key = ['invest', 'activity', 'accounts', 'spending', 'reimbursed', 'upcoming'].includes(
+  if (location.hash === '#reimbursed') {
+    spendView.tab = 'back';
+    history.replaceState(null, '', '#spending');
+  }
+  const now = store.active === 'personal' && state.ledger ? figures() : null;
+  const needs = now ? needed(now).reduce((n, t) => n + t.count, 0) : 0;
+  $('#needs').hidden = !needs;
+  $('#needs').textContent = needs > 99 ? '99+' : needs;
+  const key = ['invest', 'activity', 'accounts', 'spending', 'todo', 'upcoming'].includes(
     location.hash.slice(1),
   )
     ? location.hash.slice(1)
     : 'home';
   document
     .querySelectorAll('nav a')
-    .forEach((a) => a.classList.toggle('active', a.hash === '#' + (key === 'invest' ? 'upcoming' : key)));
-  if (
-    (key === 'home' && store.active === 'personal' && state.ledger) ||
-    key === 'spending' ||
-    key === 'reimbursed'
-  ) {
+    .forEach((a) =>
+      a.classList.toggle(
+        'active',
+        a.hash === '#' + ({ invest: 'home', upcoming: 'home', activity: 'spending' }[key] ?? key),
+      ),
+    );
+  if ((key === 'home' && now) || key === 'spending' || key === 'todo') {
     const end = h('div');
     end.innerHTML = footer;
-    const page =
-      store.active !== 'personal' || !state.ledger
-        ? h(
-            'div',
-            { class: 'wrap content' },
-            h('h1', {}, key === 'spending' ? 'Spending' : 'Reimbursed'),
-            h(
-              'p',
-              {},
-              store.active === 'personal'
-                ? 'Update your accounts first: this page is worked out from your statements.'
-                : 'The demo has no statements. Switch to your personal profile to see this page.',
-            ),
-            h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
-          )
-        : key === 'home'
-          ? drawOverview()
-          : key === 'spending'
-            ? drawSpending()
-            : drawReimbursed();
+    const page = !now
+      ? h(
+          'div',
+          { class: 'wrap content' },
+          h('h1', {}, key === 'spending' ? 'Spending' : 'To do'),
+          h(
+            'p',
+            {},
+            store.active === 'personal'
+              ? 'Update your accounts first: this page is worked out from your statements.'
+              : 'The demo has no statements. Switch to your personal profile to see this page.',
+          ),
+          h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
+        )
+      : key === 'home'
+        ? drawMonth(now)
+        : key === 'spending'
+          ? drawSpending(now)
+          : drawTodo(now);
     $('main').replaceChildren(page, end.firstChild);
     return;
   }
@@ -978,6 +1128,7 @@ function update() {
       save: saveBook,
       backup: downloadBackup,
       touch: resetIdle,
+      needs: () => (state.ledger ? needed().length : 0),
       summary: (book) => {
         const known = book.accounts.filter((a) => a.basis !== 'none');
         const look = book.questions.length + book.review.filter((r) => r.why !== 'partner').length;
@@ -1279,18 +1430,14 @@ function safePlace() {
   );
 }
 function drawAccounts() {
-  const manual = state.accounts.map((account, index) => ({ account, index }));
   const page = accountsPage({
     ledger: state.ledger,
-    manual,
     statements: safePlace(),
     open: openAccount,
     update,
     add: addPdfs,
     coverage: state.ledger ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay() })) : null,
     busy: !!updating,
-    answer,
-    answerManual,
     today,
     storageProblem,
     updatedAt: state.updated

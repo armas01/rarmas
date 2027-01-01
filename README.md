@@ -106,6 +106,8 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on your payslips (against gym purchases). `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
 
+**The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most, and when a month can be closed; `pages.js` draws both. Something owed to you (`state.money.owed`) stays your spend until it arrives. A closed month keeps its figures, so a later change is pointed out.
+
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 
 To go back to an earlier version, revert the commit. An older Saldo opens the same vault and ignores what it does not know.

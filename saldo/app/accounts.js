@@ -312,25 +312,18 @@ export function questions({ ledger, manual, answer, answerManual }) {
 
 export function accountsPage({
   ledger,
-  manual,
   statements,
   open,
   update,
   busy,
   add,
   coverage,
-  answer,
-  answerManual,
   updatedAt,
   storageProblem,
   today,
 }) {
   const found = ledger?.accounts ?? [];
-  const review = ledger ? ledger.review.filter((r) => r.why === 'sum').length : 0;
-  const asks = ledger ? questions({ ledger, manual, answer, answerManual }) : [];
   const flagged = new Set(ledger?.review.filter((r) => r.why === 'sum').map((r) => r.account));
-  const waiting = ledger?.waiting?.length ?? 0;
-  const things = asks.length + review + waiting;
   const button = h(
     'button',
     { type: 'button', class: 'primary', id: 'update', onclick: update, disabled: busy },
@@ -357,17 +350,7 @@ export function accountsPage({
     h(
       'div',
       { class: 'top' },
-      h(
-        'div',
-        {},
-        h('h1', {}, 'Accounts'),
-        updatedAt &&
-          h(
-            'p',
-            { class: 'quiet' },
-            `Updated ${updatedAt}${things ? ` · ${things} ${things === 1 ? 'thing' : 'things'} to review` : ''}`,
-          ),
-      ),
+      h('div', {}, h('h1', {}, 'Accounts'), updatedAt && h('p', { class: 'quiet' }, `Updated ${updatedAt}`)),
       h(
         'div',
         { class: 'buttons' },
@@ -376,17 +359,6 @@ export function accountsPage({
       ),
     ),
     storageProblem && h('p', { class: 'flag wide', role: 'alert' }, storageProblem),
-    asks,
-    waiting > 0 &&
-      h(
-        'div',
-        { class: 'ask' },
-        h(
-          'p',
-          {},
-          `${waiting} ${waiting === 1 ? 'statement is' : 'statements are'} still locked. Update again to enter ${waiting === 1 ? 'its password' : 'their passwords'}.`,
-        ),
-      ),
     found.length === 0 &&
       h(
         'section',

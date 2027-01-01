@@ -19,6 +19,7 @@ const WORDS = [
 ];
 const HELP = 'Write it like “1,2,4 reimbursed” or “3: 50k from friends”.';
 const PAID = /reimburs|paid back|refund|reembols|devuel|devolv|pagad/;
+const OWED = /\bowe[sd]?\b|\bwill (?:pay|be)|\bpending\b|\bme deben?\b|\bpendiente/;
 const MINE = /\bmine\b|\bnot? (?:reimbursed|paid)|\bmi[ao]s?\b|no reembols/;
 const listed = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} and ${ns.at(-1)}` : String(ns[0]));
 
@@ -44,9 +45,9 @@ function amountIn(text, of) {
 }
 const whoIn = (text) => /\b(?:from|by|de|por)\s+([^,;]{1,40})\s*$/i.exec(text)?.[1].trim() ?? '';
 
-/** { set: [{ key, keys, amount, by }], mine: [row], rules, says } or { error }. */
+/** { set: [{ key, keys, amount, by }], owed: the same, mine: [row], rules, says } or { error }. */
 export function readAnswer(text, rows) {
-  const out = { set: [], mine: [], rules: [], says: '' };
+  const out = { set: [], mine: [], owed: [], rules: [], says: '' };
   const says = [];
   let restIsMine = false;
   const clauses = text
@@ -93,25 +94,34 @@ export function readAnswer(text, rows) {
     const amount = amountIn(words, total);
     if (amount === null)
       return { error: /^\d/.test(words) ? 'Put commas between the numbers, such as “1,2,4”.' : HELP };
-    if (amount === undefined && words && !PAID.test(words) && !by && !/^(yes|si|full|all|todo)\b/.test(words))
+    if (
+      amount === undefined &&
+      words &&
+      !PAID.test(words) &&
+      !OWED.test(words) &&
+      !by &&
+      !/^(yes|si|full|all|todo)\b/.test(words)
+    )
       return { error: HELP };
     if (amount > total)
       return {
         error: `${pesos(amount)} is more than ${ns.length > 1 ? 'those purchases' : `number ${ns[0]}`} cost: ${pesos(total)}.`,
       };
+    const owes = OWED.test(words);
     let left = amount ?? total;
     chosen.forEach((r, i) => {
       const mine = i === chosen.length - 1 ? left : Math.round(((amount ?? total) * r.bought) / total);
       left -= mine;
-      out.set.push({ key: r.key, keys: r.keys, amount: mine, by });
+      (owes ? out.owed : out.set).push({ key: r.key, keys: r.keys, amount: mine, by });
     });
     const from = by ? ` by ${by}` : '';
-    if (amount === undefined) says.push(`${listed(ns)}: paid back in full${from}, ${pesos(total)}`);
+    if (owes) says.push(`${listed(ns)}: ${pesos(amount ?? total)} owed to you${from}`);
+    else if (amount === undefined) says.push(`${listed(ns)}: paid back in full${from}, ${pesos(total)}`);
     else if (ns.length > 1) says.push(`${pesos(amount)} shared between ${listed(ns)} by what each cost`);
     else says.push(`${ns[0]}: ${pesos(amount)} of ${pesos(total)} paid back${from}`);
   }
   if (restIsMine) {
-    const named = new Set([...out.set, ...out.mine].map((x) => x.key));
+    const named = new Set([...out.set, ...out.owed, ...out.mine].map((x) => x.key));
     out.mine.push(...rows.filter((r) => !named.has(r.key)));
     says.push('the rest: yours');
   }
@@ -122,17 +132,19 @@ export function readAnswer(text, rows) {
 const without = (map, keys) => Object.fromEntries(Object.entries(map ?? {}).filter(([k]) => !keys.has(k)));
 /** A new set of decisions with the answer in it. */
 export function applyAnswer(money, rows, answer) {
-  const keys = new Set([...answer.set, ...answer.mine].flatMap((x) => x.keys));
+  const keys = new Set([...answer.set, ...(answer.owed ?? []), ...answer.mine].flatMap((x) => x.keys));
   const next = {
     ...money,
     paidBack: without(money.paidBack, keys),
     backBy: without(money.backBy, keys),
     mine: without(money.mine, keys),
+    owed: without(money.owed, keys),
   };
   for (const s of answer.set) {
     next.paidBack[s.key] = s.amount;
     if (s.by) next.backBy[s.key] = s.by;
   }
+  for (const s of answer.owed ?? []) next.owed[s.key] = { amount: s.amount, by: s.by };
   for (const r of answer.mine) next.mine[r.key] = true;
   const same = (a, b) => a.category === b.category && a.shop === b.shop;
   if (answer.rules.length)

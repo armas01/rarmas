@@ -1,6 +1,6 @@
 # Saldo V2: one flow instead of seven pages
 
-**Status: proposed, waiting for Rodo.** Asked for on 2026-12-31: "a better and logic workflow of the whole app".
+**Status: approved by Rodo on 2026-12-31, and built.** Asked for on 2026-12-31: "a better and logic workflow of the whole app".
 
 ## What others do
 

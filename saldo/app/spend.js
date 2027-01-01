@@ -1,4 +1,4 @@
-// Overview and Spending: what report.js worked out, and where you correct it. Nothing here does sums of its own.
+// Spending, and the tables This month shares: what report.js worked out, and where you correct it. Nothing here does sums of its own.
 import { bankName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { dollars, h, money, shortDay } from './dom.js';
@@ -9,7 +9,7 @@ export const monthName = (month, style = 'long') =>
     year: 'numeric',
     timeZone: 'UTC',
   });
-const percent = (rate) =>
+export const percent = (rate) =>
   rate === null ? '–' : `${(rate * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const nameOf = (r) => r.shop || `${bankName(r.account.split(':')[0])} · no name given`;
@@ -46,7 +46,7 @@ export function table(head, rows, foot, caption) {
 }
 
 /** Asked once: only you know which deposit is your pay. */
-function askPay(candidates, choose) {
+export function askPay(candidates, choose) {
   return h(
     'div',
     { class: 'ask' },
@@ -70,7 +70,7 @@ function askPay(candidates, choose) {
   );
 }
 
-function leftOut(report, accept) {
+export function leftOut(report, accept) {
   return report.leftOut.map((s) =>
     h(
       'div',
@@ -94,151 +94,80 @@ const remarks = (report) =>
     .filter(Boolean)
     .map((text) => h('p', { class: 'quiet' }, text));
 
-export function overviewPage({ report, thisMonth, worth, unknown, missing, candidates, choosePay, accept }) {
-  const full = report.months.filter((m) => m.month < thisMonth);
-  const last = full[0] ?? report.months[0];
-  const known = report.months.some((m) => m.pay > 0);
+/** What was kept over several months. A month without pay says nothing about it. */
+export function kept(months) {
+  const paid = months.filter((m) => m.pay > 0);
+  const pay = paid.reduce((n, m) => n + m.pay, 0);
+  const saved = paid.reduce((n, m) => n + m.saved, 0);
+  return { pay, saved, rate: pay ? saved / pay : null };
+}
+export function monthTable(report, thisMonth) {
   const most = Math.max(1, ...report.months.map((m) => m.spend));
-  const badge = missing || report.leftOut.length;
+  const all = kept(report.months);
   return h(
-    'div',
-    { class: 'spend' },
-    h(
-      'div',
-      { class: 'hero' },
-      h(
-        'div',
-        { class: 'wrap banner' },
-        h(
-          'div',
-          {},
-          h(
-            'h1',
-            {},
-            last
-              ? `Your own spend in ${monthName(last.month)}${last.month === thisMonth ? ' so far' : ''}`
-              : 'Your own spend',
-          ),
-          h('div', { class: 'big' }, last ? money(last.spend) : 'Nothing yet'),
-          last &&
+    'article',
+    {},
+    h('h2', {}, 'Month by month'),
+    report.months.length
+      ? table(
+          ['Month', 'Pay', 'Own spend', 'Saved', 'Rate', 'Invested'],
+          report.months.map((m) => [
+            `${monthName(m.month, 'short')}${m.month === thisMonth ? ' so far' : ''}`,
+            m.pay ? money(m.pay) : '–',
             h(
-              'div',
-              { class: 'assets' },
-              h('div', {}, 'Pay', h('b', {}, last.pay ? money(last.pay) : 'Not found')),
-              h('div', {}, 'Saved', h('b', {}, last.pay ? money(last.saved) : '–')),
-              h('div', {}, 'Invested', h('b', {}, money(last.invested))),
+              'span',
+              { class: 'amount' },
+              money(m.spend),
+              h(
+                'span',
+                { class: 'bar', 'aria-hidden': 'true' },
+                h('i', { style: `width:${Math.max(0, (m.spend / most) * 100)}%` }),
+              ),
             ),
-        ),
-        h(
-          'div',
-          { class: 'glass' },
-          h('h2', {}, 'Savings rate'),
-          h('h3', {}, last ? percent(last.rate) : '–'),
-          h('span', {}, 'What you kept of your pay, investments included'),
-          h(
-            'p',
-            {},
-            h(
-              'a',
-              { class: 'pill', href: '#accounts' },
-              badge
-                ? `${plural(missing + report.leftOut.length, 'statement')} missing or left out`
-                : 'No statement missing',
-            ),
-          ),
-        ),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'wrap content' },
-      !known && candidates.length > 0 && askPay(candidates, choosePay),
-      leftOut(report, accept),
-      h(
-        'article',
-        {},
-        h('h2', {}, 'Month by month'),
-        report.months.length
-          ? table(
-              ['Month', 'Pay', 'Own spend', 'Saved', 'Rate', 'Invested'],
-              report.months.map((m) => [
-                `${monthName(m.month, 'short')}${m.month === thisMonth ? ' so far' : ''}`,
-                m.pay ? money(m.pay) : '–',
-                h(
-                  'span',
-                  { class: 'amount' },
-                  money(m.spend),
-                  h(
-                    'span',
-                    { class: 'bar', 'aria-hidden': 'true' },
-                    h('i', { style: `width:${Math.max(0, (m.spend / most) * 100)}%` }),
-                  ),
-                ),
-                m.pay ? money(m.saved) : '–',
-                percent(m.rate),
-                money(m.invested),
-              ]),
-              [
-                'Total',
-                report.total.pay ? money(report.total.pay) : '–',
-                money(report.total.spend),
-                report.total.pay ? money(report.total.saved) : '–',
-                percent(report.total.rate),
-                money(report.total.invested),
-              ],
-              'Pay, own spend, savings and investments by month',
-            )
-          : h('p', { class: 'quiet' }, 'No movements yet. Update your accounts first.'),
-        remarks(report),
-      ),
-      h(
-        'div',
-        { class: 'grid pairs' },
-        h(
-          'article',
-          {},
-          h('h2', {}, 'How own spend adds up'),
+            m.pay ? money(m.saved) : '–',
+            percent(m.rate),
+            money(m.invested),
+          ]),
           [
-            ['Card and debit purchases', report.total.gross],
-            ['Refunds', -report.total.refunds],
-            ['Paid back to you', -report.total.paidBack],
-            ['Sent to other people', report.total.sent],
-            ['Account fees', report.total.fees],
-          ].map(([label, value]) =>
-            h('div', { class: 'row line' }, h('span', {}, label), h('b', {}, money(value))),
-          ),
-          h(
-            'div',
-            { class: 'row line total' },
-            h('span', {}, 'Own spend'),
-            h('b', {}, money(report.total.spend)),
-          ),
-          report.total.espp + report.total.wellbeing > 0 &&
-            h(
-              'p',
-              { class: 'quiet' },
-              `From your payslips: ${money(report.total.espp)} of ESPP counts as pay and as invested, and ${money(report.total.wellbeing)} of wellbeing is taken out of your pay.`,
-            ),
-          h('a', { class: 'link', href: '#spending' }, 'See every purchase ↗'),
-        ),
-        h(
-          'article',
-          {},
-          h('h2', {}, 'Net worth'),
-          h('h3', { class: 'worth' }, money(worth)),
-          h(
-            'p',
-            {},
-            unknown
-              ? `${plural(unknown, 'account')} without a value ${unknown === 1 ? 'is' : 'are'} left out.`
-              : 'Accounts and investments, less what your cards owe.',
-          ),
-          h('a', { class: 'link', href: '#accounts' }, 'See your accounts ↗'),
-        ),
-      ),
-    ),
+            'Total',
+            all.pay ? money(all.pay) : '–',
+            money(report.total.spend),
+            all.pay ? money(all.saved) : '–',
+            percent(all.rate),
+            money(report.total.invested),
+          ],
+          'Pay, own spend, savings and investments by month',
+        )
+      : h('p', { class: 'quiet' }, 'No movements yet. Update your accounts first.'),
+    report.months.some((m) => !m.pay) &&
+      all.pay > 0 &&
+      h('p', { class: 'quiet' }, 'What you saved counts only the months whose pay is known.'),
+    remarks(report),
   );
 }
+export const sumsUp = (report) =>
+  h(
+    'article',
+    {},
+    h('h2', {}, 'How own spend adds up'),
+    [
+      ['Card and debit purchases', report.total.gross],
+      ['Refunds', -report.total.refunds],
+      ['Paid back to you', -report.total.paidBack],
+      ['Sent to other people', report.total.sent],
+      ['Account fees', report.total.fees],
+    ].map(([label, value]) =>
+      h('div', { class: 'row line' }, h('span', {}, label), h('b', {}, money(value))),
+    ),
+    h('div', { class: 'row line total' }, h('span', {}, 'Own spend'), h('b', {}, money(report.total.spend))),
+    report.total.espp + report.total.wellbeing > 0 &&
+      h(
+        'p',
+        { class: 'quiet' },
+        `From your payslips: ${money(report.total.espp)} of ESPP counts as pay and as invested, and ${money(report.total.wellbeing)} of wellbeing is taken out of your pay.`,
+      ),
+    h('a', { class: 'link', href: '#spending' }, 'See every purchase ↗'),
+  );
 
 export const purchase = (r, open, rank) =>
   h(
@@ -288,10 +217,24 @@ const TABS = [
   ['top', 'Top spends'],
   ['months', 'By month'],
   ['categories', 'Categories'],
+  ['back', 'Paid back'],
   ['sent', 'Sent to people'],
+  ['all', 'Search'],
 ];
 
-export function spendingPage({ report, months, period, setPeriod, tab, setTab, open, accept, restore }) {
+export function spendingPage({
+  report,
+  months,
+  period,
+  setPeriod,
+  tab,
+  setTab,
+  open,
+  accept,
+  restore,
+  paidBack,
+  search,
+}) {
   const { total, rest } = report;
   const views = {
     top: () => [
@@ -390,14 +333,18 @@ export function spendingPage({ report, months, period, setPeriod, tab, setTab, o
         ),
       ),
     ),
-    h(
-      'article',
-      {},
-      report.months.length
-        ? views[tab]()
-        : h('p', { class: 'quiet' }, 'Nothing here yet. Update your accounts first.'),
-      remarks(report),
-    ),
+    tab === 'back'
+      ? paidBack()
+      : tab === 'all'
+        ? search()
+        : h(
+            'article',
+            {},
+            report.months.length
+              ? views[tab]()
+              : h('p', { class: 'quiet' }, 'Nothing here yet. Update your accounts first.'),
+            remarks(report),
+          ),
   );
 }
 

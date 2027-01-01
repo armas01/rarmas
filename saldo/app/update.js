@@ -314,7 +314,12 @@ export function openUpdate(app) {
       shownFoot = state;
       foot.replaceChildren(
         ...(state === 'finished'
-          ? [button('See my accounts', close, true)]
+          ? [
+              app.needs() > 0 && button('See my accounts', close),
+              app.needs() > 0
+                ? button('Answer what is left', () => (close(), (location.hash = 'todo')), true)
+                : button('See my accounts', close, true),
+            ].filter(Boolean)
           : state === 'failed'
             ? [button('Try again', go, true), button('Cancel', close)]
             : [
@@ -322,7 +327,8 @@ export function openUpdate(app) {
                 button('Cancel', close),
               ].filter(Boolean)),
       );
-      if (state !== 'running') foot.querySelector('button').focus({ preventScroll: true });
+      if (state !== 'running')
+        (foot.querySelector('.primary') ?? foot.querySelector('button')).focus({ preventScroll: true });
       // What was found comes first; what needs a look is below.
       if (state === 'finished') dialog.scrollTop = 0;
     }

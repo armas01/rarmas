@@ -108,6 +108,7 @@ function close(x) {
   return x;
 }
 
+const OWED_FOR = 120; // days to wait for money someone owes you
 const GYM = 'Gym and supplements';
 const LOOK_BACK = 60; // days before a payslip's month in which the gym it pays back was paid
 
@@ -121,7 +122,16 @@ function settle(purchases, money, payslips) {
     );
     if (said > 0)
       out.set(p.key, { amount: Math.min(p.value, said), by: decided(p, money.backBy) ?? '', why: 'you' });
-    else if (decided(p, money.mine)) out.set(p.key, { amount: 0, by: '', why: 'mine' });
+    else if (decided(p, money.owed)) {
+      const { amount, by } = decided(p, money.owed);
+      out.set(p.key, {
+        amount: 0,
+        by,
+        why: 'owed',
+        due: Math.min(p.value, amount),
+        not: decided(p, money.owed).not ?? [],
+      });
+    } else if (decided(p, money.mine)) out.set(p.key, { amount: 0, by: '', why: 'mine' });
     else if (rule) out.set(p.key, { amount: p.value, by: rule.by, why: 'rule' });
   }
   const unmatched = new Map();
@@ -144,7 +154,7 @@ function settle(purchases, money, payslips) {
   return { back: out, unmatched };
 }
 
-/** `money` holds your decisions: payers, paidBack, backBy, mine, rules, notSpending, category, shops, accepted. */
+/** `money` holds your decisions: payers, paidBack, backBy, owed, mine, rules, notSpending, category, shops, accepted. */
 export function report({ ledger, money = {}, today, from = -Infinity }) {
   const statements = ledger.facts?.statements ?? [];
   const payslips = Object.values(ledger.facts?.payslips ?? {});
@@ -262,6 +272,8 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
         paidBack: paid,
         by: settled?.by ?? '',
         why: settled?.why ?? '',
+        due: settled?.due ?? 0,
+        not: settled?.not ?? [],
         own: value - paid,
         dollars: m.currency === 'CLP' ? 0 : Math.abs(m.amount),
       });
@@ -323,7 +335,20 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
     p.times++;
   }
 
+  // Money that arrived after a purchase someone owes you, for the same amount. One deposit answers for one purchase.
+  const free = [...received].sort((a, b) => a.day - b.day);
+  const owed = everything
+    .filter((r) => r.due > 0)
+    .sort((a, b) => a.day - b.day)
+    .map((r) => {
+      const at = free.findIndex(
+        (d) => !r.not.includes(d.key) && d.amount === r.due && d.day >= r.day && d.day <= r.day + OWED_FOR,
+      );
+      return { ...r, arrived: at < 0 ? null : free.splice(at, 1)[0] };
+    });
+
   return {
+    owed: { rows: owed, total: owed.reduce((n, r) => n + r.due, 0) },
     back: {
       rows: everything.filter((r) => r.paidBack > 0).sort((a, b) => b.paidBack - a.paidBack || b.day - a.day),
       people: [...people.values()].sort((a, b) => b.amount - a.amount),

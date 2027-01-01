@@ -126,6 +126,12 @@ async function fullRun(page: Page) {
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
 }
+/** Opens one of the questions in To do. */
+const need = async (page: Page, title: string) => {
+  await page.click('nav a[href="#todo"]');
+  await page.locator('.queue button', { hasText: title }).click();
+};
+const WHICH = 'Which card or account was it?';
 const tile = (page: Page, key: string) => page.locator(`[data-account="${key}"]`);
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('saldo.v2'));
 
@@ -352,8 +358,11 @@ test('a renewed card is asked about once', async ({ page, context }) => {
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await need(page, WHICH);
   await expect(page.locator('.ask').first()).toContainText('replace');
   await page.getByRole('button', { name: 'Yes, same card' }).click();
+  await expect(page.locator('.queue')).not.toContainText(WHICH);
+  await page.click('nav a[href="#accounts"]');
   await expect(tile(page, 'chile:card:9090')).toHaveCount(0);
   await expect(tile(page, 'chile:card:0000')).toBeVisible();
   await expect(page.getByText('replace')).toHaveCount(0);
@@ -382,7 +391,10 @@ test('code hidden in an email stays text, and the reader cannot reach other addr
   await expect(page.locator('.sheet')).toContainText('<img src=x onerror=alert(1)>');
   await page.keyboard.press('Escape');
   await expect(tile(page, 'santander:card:0000')).toBeFocused();
-  await page.click('nav a[href="#activity"]');
+  await page.click('nav a[href="#spending"]');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.fill('#search', 'onerror');
+  await expect(page.locator('main')).toContainText('1 movement');
   await expect(page.locator('main')).toContainText('<img src=x onerror=alert(1)>');
   expect(dialogs).toBe(0);
 });
@@ -435,6 +447,7 @@ test('a purchase that fits two cards is asked about, and Activity still opens', 
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await need(page, WHICH);
   await page.locator('.ask', { hasText: '4444' }).getByRole('button', { name: 'No, two cards' }).click();
   await expect(
     page
@@ -442,16 +455,20 @@ test('a purchase that fits two cards is asked about, and Activity still opens', 
       .filter({ hasText: '4444 replace' })
       .or(page.locator('.ask').filter({ hasText: 'replace •••• 4444' })),
   ).toHaveCount(0);
-  await page.click('nav a[href="#activity"]');
+  await page.evaluate(() => (location.hash = 'activity'));
   await expect(page.locator('main')).toContainText('PANADERIA');
-  await page.click('nav a[href="#accounts"]');
+  await need(page, WHICH);
   const ask = page.locator('.ask', { hasText: 'PANADERIA' });
   await expect(ask).toContainText('purchase of $10.000 at PANADERIA, 27 Dec. It is not in any balance yet.');
   await ask.getByRole('button', { name: /2222/ }).click();
-  await expect(tile(page, 'tenpo:card:2222')).toContainText('$1.377.500 left');
   await expect(ask).toHaveCount(0);
+  await page.click('nav a[href="#accounts"]');
+  await expect(tile(page, 'tenpo:card:2222')).toContainText('$1.377.500 left');
+  await need(page, WHICH);
   const limit = page.locator('.ask', { hasText: 'new limit of $2.500.000' });
   await limit.getByRole('button', { name: /2222/ }).click();
+  await expect(limit).toHaveCount(0);
+  await page.click('nav a[href="#accounts"]');
   await expect(tile(page, 'tenpo:card:2222')).toContainText('$2.377.500 left');
   expect(errors).toEqual([]);
 });
@@ -461,7 +478,10 @@ test('joining two cards can be undone', async ({ page, context }) => {
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
+  await need(page, WHICH);
   await page.getByRole('button', { name: 'Yes, same card' }).click();
+  await expect(page.locator('.queue')).not.toContainText(WHICH);
+  await page.click('nav a[href="#accounts"]');
   await expect(tile(page, 'chile:card:9090')).toHaveCount(0);
   await tile(page, 'chile:card:0000').click();
   await page.getByRole('button', { name: 'Separate' }).click();
@@ -497,7 +517,7 @@ test('you type what Fintual is worth, and later deposits are added', async ({ pa
   await page.click('nav a[href="#home"]');
   // 6.720.000 in accounts and investments, less the 355.000 owed on cards.
   await expect(page.locator('.worth')).toHaveText('$6.365.000');
-  await page.click('nav a[href="#upcoming"]');
+  await page.click('main a[href="#upcoming"]');
   await expect(page.locator('.assets')).toContainText('Assets$6.720.000Card debt$355.000');
 });
 
@@ -520,8 +540,9 @@ test('a payslip gives the savings rate, and what you correct changes every figur
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await page.click('nav a[href="#home"]');
+  await need(page, 'Find your pay');
   await expect(page.getByText('Which of these deposits is your pay?')).toBeVisible();
+  await page.click('nav a[href="#home"]');
   await expect(month(page, 'Nov 2026')).toContainText('$1.659.456');
 
   await page.click('nav a[href="#accounts"]');
@@ -536,7 +557,8 @@ test('a payslip gives the savings rate, and what you correct changes every figur
   await page.click('nav a[href="#home"]');
   await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
   await expect(month(page, 'Nov 2026')).toContainText('$265.000');
-  await expect(page.getByText('Which of these deposits is your pay?')).toHaveCount(0);
+  await page.click('nav a[href="#todo"]');
+  await expect(page.locator('.queue')).not.toContainText('Find your pay');
 
   await page.click('nav a[href="#spending"]');
   await page.locator('.purchase', { hasText: '23 Nov 2026' }).first().click();
@@ -623,16 +645,22 @@ for (const [name, width, dark] of [
     await page.click('nav a[href="#home"]');
     await check();
     await page.click('nav a[href="#spending"]');
-    for (const tab of ['Top spends', 'By month', 'Categories', 'Sent to people']) {
-      await page.getByRole('button', { name: tab }).click();
+    for (const tab of ['Top spends', 'By month', 'Categories', 'Paid back', 'Sent to people', 'Search']) {
+      await page.getByRole('button', { name: tab, exact: true }).click();
       await check();
     }
     await page.getByRole('button', { name: 'Top spends' }).click();
     await page.locator('.purchase').first().click();
     await check();
     await page.keyboard.press('Escape');
-    await page.click('nav a[href="#reimbursed"]');
-    await page.fill('#answer', '1,2 reimbursed by work; 3: 50k from friends');
+    await page.click('nav a[href="#todo"]');
+    const steps = page.locator('.queue button');
+    for (let i = 0; i < (await steps.count()); i++) {
+      await steps.nth(i).click();
+      await check();
+    }
+    await need(page, 'Find what was paid back');
+    await page.fill('#answer', '1,2 reimbursed by work; 3: 50k owed by Ana');
     await page.keyboard.press('Enter');
     await expect(page.locator('.said')).toBeVisible();
     await check();
@@ -686,44 +714,48 @@ test('the review finds what was reimbursed, by whom, and can be undone', async (
   await open(page);
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await page.click('nav a[href="#reimbursed"]');
+  await need(page, 'Find what was paid back');
+  const said = page.locator('.said');
+  const paidBack = async () => {
+    await page.click('nav a[href="#spending"]');
+    await page.getByRole('button', { name: 'Paid back', exact: true }).click();
+  };
   const total = page.locator('.headline .big');
   const answer = async (text: string) => {
     await page.fill('#answer', text);
     await page.keyboard.press('Enter');
   };
-  await expect(total).toHaveText('$0');
   const first = page.locator('.review .purchase');
   await expect(first.first()).toContainText('HOTEL LEJANO');
   await expect(first).toHaveCount(10);
 
   await answer('44 reimbursed');
   await expect(page.locator('#answerError')).toHaveText('There is no number 44 in this list.');
-  await expect(total).toHaveText('$0');
+  await expect(said).toHaveCount(0);
 
   await answer('1,2 reimbursed by work; 3: 50k from friends');
-  await expect(total).toHaveText('$3.136.250');
+  await expect(said).toContainText('Paid back in all: $3.136.250');
   await expect(page.locator('.said')).toContainText('1 and 2: paid back in full by work, $3.086.250');
-  await expect(page.locator('article', { hasText: 'Who paid you back' })).toContainText('work, 2 purchases');
   await expect(page.locator('#answer')).toBeFocused();
 
   await answer('fuel is always reimbursed');
   await expect(page.locator('.said')).toContainText('Rule saved: it covers 1 purchase so far');
-  await expect(total).toHaveText('$3.248.750');
+  await expect(said).toContainText('Paid back in all: $3.248.750');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(total).toHaveText('$3.136.250');
   await expect(first.first()).toContainText('COPEC');
 
   await page.getByRole('button', { name: /All \d+ were mine$/ }).click();
-  await expect(page.getByRole('heading', { name: 'Every purchase is settled' })).toBeVisible();
+  await expect(page.locator('.queue')).not.toContainText('Find what was paid back');
+  await paidBack();
   await expect(total).toHaveText('$3.136.250');
+  await expect(page.locator('article', { hasText: 'Who paid you back' })).toContainText('work, 2 purchases');
   // The same figure everywhere, and still there after another update.
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await page.click('nav a[href="#home"]');
   await expect(page.locator('.line', { hasText: 'Paid back to you' })).toContainText('−$3.136.250');
-  await page.click('nav a[href="#reimbursed"]');
+  await paidBack();
   await page.locator('.period select').selectOption('2026-11');
   await expect(total).toHaveText('$1.543.125');
   expect(errors).toEqual([]);
@@ -752,4 +784,47 @@ test('the update shows what it has found while it is still reading', async ({ pa
   await expect(tray).toContainText('opened with your RUT');
   await expect(tray).toContainText('1 still locked');
   await expect(tray).not.toContainText('still to open');
+});
+
+test('after an update, To do leads to a closed month', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'Answer what is left' }).click();
+  await expect(page.getByRole('heading', { name: 'To do', exact: true })).toBeVisible();
+  const queue = page.locator('.queue');
+  await expect(queue.locator('[aria-current]')).toContainText('Open locked statements');
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(queue.locator('[aria-current]')).toContainText(WHICH);
+
+  await need(page, 'Find your pay');
+  await page.getByRole('button', { name: /JUAN ROJAS .*1\.250\.000/ }).click();
+  await expect(queue).not.toContainText('Find your pay');
+
+  await need(page, 'Name unclear shops');
+  await page.getByLabel(/What is MUEBLERIA NORTE/).selectOption('Shopping');
+  await expect(page.locator('.shops')).not.toContainText('MUEBLERIA');
+
+  // Someone owes you part of one: it stays your spend, and is listed.
+  await need(page, 'Find what was paid back');
+  await page.fill('#answer', '3: 50k owed by Ana; rest mine');
+  await page.keyboard.press('Enter');
+  await expect(queue).not.toContainText('Find what was paid back');
+  await page.click('nav a[href="#spending"]');
+  await page.getByRole('button', { name: 'Paid back', exact: true }).click();
+  await expect(page.locator('article', { hasText: 'Owed to you' })).toContainText('by Ana');
+  await expect(page.locator('.headline .big')).toHaveText('$0');
+
+  await page.click('nav a[href="#home"]');
+  await expect(page.getByRole('heading', { name: 'November 2026' })).toBeVisible();
+  await expect(page.locator('.closing')).toContainText('To close November 2026 you still need 1 statement.');
+  await page.getByRole('button', { name: 'Later month' }).click();
+  await expect(page.getByRole('heading', { name: 'December 2026, so far' })).toBeVisible();
+  await expect(page.locator('.hero')).toContainText('$1.250.000');
+  await page.getByRole('button', { name: 'Earlier month' }).click();
+  await page.getByRole('button', { name: 'Earlier month' }).click();
+  await expect(page.getByRole('heading', { name: 'October 2026' })).toBeVisible();
+  expect(errors).toEqual([]);
 });
