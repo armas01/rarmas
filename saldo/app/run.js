@@ -14,6 +14,7 @@ export const STEPS = [
 ];
 const [CONNECT, FIND, DRIVE, OPEN, READ, ACCOUNTS, SAVE, PICTURES, FILE] = STEPS.keys();
 const AT_ONCE = 4;
+const READERS = 8; // statements Claude reads at the same time
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const bytesOf = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
@@ -94,11 +95,11 @@ export function createRun({
   };
 
   /** Runs `work` over `items`, a few at a time. Lets the ones under way finish before failing. */
-  async function each(items, work) {
+  async function each(items, work, atOnce = AT_ONCE) {
     let failure;
     const queue = [...items];
     await Promise.all(
-      Array.from({ length: AT_ONCE }, async () => {
+      Array.from({ length: atOnce }, async () => {
         while (queue.length && !failure && !run.cancelled) {
           try {
             await work(queue.shift());
@@ -314,10 +315,14 @@ export function createRun({
     const total = all.length;
     let n = 0;
     if (total) show(READ, { text: `0 of ${total} read` });
-    await each(all, async (file) => {
-      await readOne(file);
-      show(READ, { text: `${++n} of ${total} read` });
-    });
+    await each(
+      all,
+      async (file) => {
+        await readOne(file);
+        show(READ, { text: `${++n} of ${total} read` });
+      },
+      READERS,
+    );
     const off = [...files.values()].filter((f) => f.missed).length;
     show(READ, {
       state: run.notes.length ? 'notes' : 'done',

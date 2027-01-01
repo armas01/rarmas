@@ -40,6 +40,13 @@ async function post(body, { signal, wait }) {
       )
         throw stop('The reading service is not installed in Supabase yet.');
       answer = await res.json();
+      // Refused before reaching the function: the sign-in, not the document.
+      if (!res.ok && !answer.error)
+        throw stop(
+          res.status === 401
+            ? 'Your sign-in was not accepted. Reload Saldo and sign in again.'
+            : `The reading service answered ${res.status}. Try again in a few minutes.`,
+        );
     } catch (error) {
       if (signal?.aborted || error.final) throw error;
     }

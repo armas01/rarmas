@@ -924,3 +924,23 @@ test('a book from an older Saldo waits for one update, which pays for nothing ag
   await expect(tile(page, 'aurora:sight:8765')).toContainText('$185.012');
   expect(asked).toHaveLength(before);
 });
+
+test('a refused sign-in is said as such, and nothing is saved', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page);
+  const before = await stored(page);
+  await page.route('**/functions/v1/read-statements', (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 401,
+      headers: cors,
+      json: { code: 'UNAUTHORIZED', message: 'Invalid JWT' },
+    }),
+  );
+  await page.click('#update');
+  await giveRut(page);
+  await expect(step(page, 'Read with Claude')).toContainText('Your sign-in was not accepted');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.empty')).toBeVisible();
+  expect(before).toBeTruthy();
+});
