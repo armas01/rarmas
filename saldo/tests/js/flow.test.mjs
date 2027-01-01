@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { kept } from '../../app/spend.js';
 import { applyAnswer, readAnswer } from '../../app/answers.js';
-import { changedSince, closeMonth, monthState, todo, unclearShops } from '../../app/flow.js';
+import { changedSince, closeMonth, todo, unclearShops } from '../../app/flow.js';
 import { coverage, report } from '../../app/report.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -57,13 +57,9 @@ function look(movements, money = {}, over = {}) {
     ...over,
   };
   const from = day('2026-10-01');
-  return {
-    ledger,
-    money,
-    today: TODAY,
-    report: report({ ledger, money, today: TODAY, from }),
-    cover: coverage({ ledger, today: TODAY, from }),
-  };
+  const all = { ledger, money, today: TODAY, from };
+  const cover = coverage(all);
+  return { ...all, cover, every: report(all), report: report({ ...all, only: cover.closed }) };
 }
 const pay = () => m('2026-11-27', 'credit', 1000000, { shop: 'EMPRESA' });
 const PAYERS = { payers: ['empresa'] };
@@ -89,9 +85,8 @@ test('what changes the figures most is asked first', () => {
       ['wrong', 1],
       ['which', 2],
       ['pay', 1],
-      ['back', 2],
-      ['unclear', 1],
     ],
+    'November is not closed, so its purchases can wait',
   );
 });
 
@@ -122,8 +117,12 @@ test('a value you typed long ago is asked again, and a missing statement is name
   const s = look([pay()], PAYERS, {
     accounts: [account, fintual],
     links: { 'value:fintual': `${TODAY - 40}=5` },
-    facts: { statements: [statement('2026-09-30'), statement('2026-11-30')], payslips: {} },
+    facts: { statements: [statement('2026-09-30'), statement('2026-11-30', { opening: 5 })], payslips: {} },
   });
+  assert.deepEqual(
+    s.cover.gaps.map((g) => [g.key, g.months]),
+    [['a:checking:1', ['2026-10']]],
+  );
   assert.deepEqual(
     todo(s).map((t) => [t.kind, t.count]),
     [
@@ -192,19 +191,162 @@ test('one deposit cannot pay back two purchases', () => {
   assert.equal(r.owed.rows.filter((x) => x.arrived).length, 1);
 });
 
-test('a month can be closed once its statements are in and its questions answered', () => {
-  const b = buy('2026-11-05', 90000, 'JUMBO');
-  assert.deepEqual(monthState(look([pay(), b], PAYERS), '2026-11').left, ['1 purchase without an answer']);
-  assert.deepEqual(monthState(look([b], { mine: { [b.key]: true } }), '2026-11').left, ['your pay']);
-  const ready = look([pay(), b], { ...PAYERS, mine: { [b.key]: true } });
-  assert.deepEqual(monthState(ready, '2026-11'), { left: [], closed: null, ready: true });
-  assert.equal(monthState(ready, '2026-12').ready, false, 'not over yet');
-  const late = look(
-    [pay(), b],
-    { ...PAYERS, mine: { [b.key]: true } },
-    { facts: { statements: [statement('2026-10-31')], payslips: {} } },
+test('only closed months are analysed, and a month closes by itself when every statement is in', () => {
+  const nov = buy('2026-11-05', 90000, 'JUMBO'),
+    dec = buy('2026-12-05', 70000, 'JUMBO');
+  const s = look([pay(), nov, dec], PAYERS);
+  assert.deepEqual([...s.cover.closed], ['2026-10', '2026-11']);
+  assert.deepEqual([s.report.total.spend, s.every.total.spend], [90000, 160000]);
+  assert.deepEqual(
+    s.cover.needs['2026-12'].map((n) => n.why),
+    ['later'],
   );
-  assert.deepEqual(monthState(late, '2026-11').left, ['1 statement']);
+  const late = look([pay(), nov], PAYERS, {
+    facts: { statements: [statement('2026-10-31')], payslips: {} },
+  });
+  assert.deepEqual([...late.cover.closed], ['2026-10']);
+  assert.deepEqual(late.report.total.spend, 0);
+  const anyway = look([pay(), nov], closeMonth(late, '2026-11'), {
+    facts: { statements: [statement('2026-10-31')], payslips: {} },
+  });
+  assert.equal(anyway.report.total.spend, 90000, 'you may close it without them');
+});
+
+test('a month nothing is known about is not closed', () => {
+  const s = look([pay()], PAYERS, { facts: { statements: [statement('2026-11-30')], payslips: {} } });
+  assert.deepEqual(
+    [[...s.cover.closed], s.cover.months, s.cover.known],
+    [['2026-11'], ['2026-10', '2026-11', '2026-12'], ['2026-11', '2026-12']],
+  );
+});
+
+test('where reading starts, half a month is not a month, but an account opened later is complete', () => {
+  const late = { ...account, key: 'n:checking:2', bank: 'n', last4: '2' };
+  const s = look([pay()], PAYERS, {
+    accounts: [account, late],
+    facts: {
+      statements: [
+        statement('2026-10-31', { start: day('2026-09-12') }),
+        statement('2026-11-30'),
+        statement('2026-11-30', { bank: 'n', last4: '2', start: day('2026-11-20') }),
+      ],
+      payslips: {},
+    },
+  });
+  const from = day('2026-09-01');
+  const cover = coverage({ ...s, from });
+  assert.deepEqual([...cover.closed], ['2026-10', '2026-11']);
+  assert.deepEqual(cover.known, ['2026-10', '2026-11', '2026-12']);
+});
+
+test('a card closes mid-month, so its next statement is needed too', () => {
+  const card = { key: 'c:card:9', bank: 'c', type: 'card', last4: '9', product: 'Visa' };
+  const s = (iso, over) => statement(iso, { bank: 'c', type: 'card', last4: '9', ...over });
+  const closed = (...statements) => [
+    ...look([buy('2026-11-25', 5000, 'JUMBO')], {}, { accounts: [card], facts: { statements, payslips: {} } })
+      .cover.closed,
+  ];
+  assert.deepEqual(closed(s('2026-10-20'), s('2026-11-20', { start: day('2026-10-21') })), ['2026-10']);
+  assert.deepEqual(
+    closed(
+      s('2026-10-20'),
+      s('2026-11-20', { start: day('2026-10-21') }),
+      s('2026-12-20', { start: day('2026-11-21') }),
+    ),
+    ['2026-10', '2026-11'],
+  );
+});
+
+test('a month with no closing date is not missing when the statements meet', () => {
+  // One closed on 31 October and the next on 1 December: November is whole.
+  const s = look([pay()], PAYERS, {
+    facts: {
+      statements: [statement('2026-10-31'), statement('2026-12-01', { start: day('2026-11-01') })],
+      payslips: {},
+    },
+  });
+  assert.deepEqual([s.cover.missing, s.cover.closed.has('2026-11')], [0, true]);
+  // A gap in which the balance did not move held nothing. A drained account that went quiet is over.
+  const quiet = look(
+    [],
+    {},
+    {
+      facts: {
+        statements: [
+          statement('2026-09-30', { closing: 7 }),
+          statement('2026-11-30', { opening: 7, closing: 0 }),
+        ],
+        payslips: {},
+      },
+    },
+  );
+  assert.equal(quiet.cover.closed.has('2026-10'), true);
+  const over = look(
+    [],
+    {},
+    { facts: { statements: [statement('2026-10-31', { closing: 0 })], payslips: {} } },
+  );
+  assert.equal(over.cover.closed.has('2026-11'), true);
+});
+
+test('a card you pay but whose statements Saldo never saw keeps its months open', () => {
+  const unseen = { key: 'b:card:5', bank: 'b', type: 'card', last4: '5', product: 'Visa', basis: 'none' };
+  const paid = (iso) => m(iso, 'payment', 500, { account: 'b:card:5', bank: 'b', source: 'mail' });
+  const s = look([pay(), paid('2026-11-27'), paid('2026-12-20')], PAYERS, { accounts: [account, unseen] });
+  assert.deepEqual([...s.cover.closed], [], 'a payment in November is for what was bought since October');
+  assert.deepEqual(
+    s.cover.needs['2026-11'].map((n) => [n.key, n.why]),
+    [['b:card:5', 'unseen']],
+  );
+  assert.equal(todo(s).find((t) => t.kind === 'missing').count, 1);
+});
+
+test('a statement that does not add up keeps its month open until you accept it', () => {
+  const facts = {
+    statements: [statement('2026-10-31'), statement('2026-11-30', { adds_up: false })],
+    payslips: {},
+  };
+  assert.equal(look([pay()], PAYERS, { facts }).cover.closed.has('2026-11'), false);
+  assert.equal(
+    look([pay()], { ...PAYERS, accepted: { '2026-11-30': true } }, { facts }).cover.closed.has('2026-11'),
+    true,
+  );
+});
+
+test('purchases are asked about one month at a time, and only those that weigh', () => {
+  const s = look(
+    [
+      pay(),
+      buy('2026-11-05', 500000, 'JUMBO'),
+      buy('2026-11-06', 400, 'JUMBO'),
+      buy('2026-10-05', 90000, 'JUMBO'),
+      buy('2026-10-06', 80000, 'JUMBO'),
+    ],
+    PAYERS,
+  );
+  const back = todo(s).find((t) => t.kind === 'back');
+  assert.deepEqual([back.month, back.count], ['2026-11', 1]);
+  const mine = Object.fromEntries(s.report.open.filter((r) => r.own === 500000).map((r) => [r.key, true]));
+  const then = todo(look(s.ledger.movements, { ...PAYERS, mine })).find((t) => t.kind === 'back');
+  assert.deepEqual([then.month, then.count], ['2026-10', 2]);
+});
+
+test('each day’s spending adds up to the month', () => {
+  const s = look(
+    [
+      buy('2026-11-05', 9000, 'A'),
+      m('2026-11-05', 'refund', 1000, { account: 'c:card:9', bank: 'c' }),
+      m('2026-11-09', 'transfer', -3000, { shop: 'Ana' }),
+      m('2026-11-30', 'fee', -50),
+    ],
+    {},
+  );
+  const nov = s.report.months.find((x) => x.month === '2026-11');
+  assert.deepEqual(nov.days, { 5: 8000, 9: 3000, 30: 50 });
+  assert.equal(
+    Object.values(nov.days).reduce((a, b) => a + b),
+    nov.spend,
+  );
 });
 
 test('a closed month says when it changed afterwards', () => {

@@ -8,7 +8,9 @@ export function h(tag, props = {}, ...children) {
     else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false && c !== ''));
+  el.append(
+    ...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== ''),
+  );
   return el;
 }
 export const money = (n) =>

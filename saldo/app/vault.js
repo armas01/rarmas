@@ -39,12 +39,9 @@ export const Vault = (() => {
     const session = await create(password, salt);
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(iv) }, session.key, decode(data));
     const value = JSON.parse(new TextDecoder().decode(plain));
-    if (!['demo', 'personal'].includes(value.active)) throw Error('Bad profile');
-    for (const name of ['demo', 'personal']) {
-      const p = value[name];
-      if (![p.transactions, p.recurring, p.state.accounts, p.state.payments].every(Array.isArray))
-        throw Error('Bad data');
-    }
+    const p = value.personal;
+    if (![p.transactions, p.recurring, p.state.accounts, p.state.payments].every(Array.isArray))
+      throw Error('Bad data');
     return { session, value };
   }
   /** Throws unless what was stored opens with the key in use. */
