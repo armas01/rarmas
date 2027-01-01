@@ -93,7 +93,7 @@ export function addSheet({ engine, addSecret, hash, today, save, close, touch })
     h(
       'p',
       { class: 'quiet' },
-      `Statements that do not come by email. Saldo reads ${SUPPORTED.map(([name, reads]) => `${name}: ${reads.join(' and ').toLowerCase()}`).join('; ')}. Others are kept, encrypted, for later.`,
+      `Statements that do not come by email. Saldo reads ${SUPPORTED.map(([name, reads]) => `${name}: ${reads.map((r) => r[0].toLowerCase() + r.slice(1)).join(' and ')}`).join('; ')}. Others are kept, encrypted, for later.`,
     ),
     h('label', { for: 'pdfs' }, 'Choose one or more'),
     input,

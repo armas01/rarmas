@@ -91,7 +91,7 @@ Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not c
 | `saldo/vendor/`         | The two Python libraries, checked against `SHA256SUMS` on every build                                   |
 | `saldo/tests/`          | Python tests run in the same Python the page uses, so none has to be installed. All people are invented |
 
-**Only statements count, each read by its own template.** `institutions.js` lists the senders whose emails are opened and what can be read from each. Gmail is asked for nobody else. Each genuine PDF is opened in the page with the ID number and passwords in the vault (`passwords.py` tries their usual shapes). `templates.py` lists the formats Saldo knows: today Santander's credit card, in pesos, and its checking accounts, in pesos and dollars (`santander.py`). `reading.py` checks that what was read adds up; if not, its figures are left out and the pop-up says so. A statement without a template shows as "not supported yet" and is kept.
+**Only statements count, each read by its own template.** `institutions.js` lists the senders whose emails are opened and what can be read from each. Gmail is asked for nobody else. Each genuine PDF is opened in the page with the ID number and passwords in the vault (`passwords.py` tries their usual shapes). `templates.py` lists the formats Saldo knows: Santander's credit card, in pesos, and its checking accounts, in pesos and dollars (`santander.py`), and BICE's checking account and investments (`bice.py`). `reading.py` checks that what was read adds up; if not, its figures are left out and the pop-up says so. A statement without a template shows as "not supported yet" and is kept.
 
 **Adding a template.** Write a function from lines to an account, add it to `templates.py` and to `reads` in `institutions.js`, and an invented example to `tests/python/layouts.py`. The next update reads what was kept, without Gmail. When something already read should be read again, raise `VERSION` in `run.py` and `app.js`. After changing layouts run `node saldo/tests/make-mailbox.mjs`. Real figures never enter the repository.
 
@@ -102,6 +102,10 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 **One update for Google.** `run.js` goes through eight steps: Gmail, Drive (`drive.js`), reading, saving, filing. Drive needs the Google Drive API turned on in the Google Cloud project and two permissions: `drive.readonly`, and `drive.file`, which lets Saldo add files but not change or delete any it did not make. It opens only `Personal/payslips` and `Personal/statements`. Without Drive the update goes on with Gmail. `tray.js` shows each statement found, while it happens.
 
 **What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on payslips read by an earlier version. `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
+
+**From the whole to one purchase.** This month is the only page about spending. Each of its figures opens `deep.js`, a sheet of layers: what you spent, a category, a shop, one purchase, and back. Every layer is a function of the current figures, so a correction shows at once in all of them, and its rows add up to the figure that opened it.
+
+**Your own money moving is not spending.** A transfer is yours when its other side is in another account Saldo reads (`_mark_own` in `ledger.py`), when it carries your own name as your statements print it (`_mark_mine`), when BICE prints your ID number on both sides, or when you said so (`state.money.ownTo`).
 
 **The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.
 

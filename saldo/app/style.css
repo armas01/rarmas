@@ -1895,17 +1895,34 @@ nav {
 .split .left {
   --part: #c0fa92;
 }
-.split dl {
+.split ul {
+  list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 40px;
-  margin: 16px 0 0;
+  gap: 8px 24px;
+  margin: 8px -8px 0;
+  padding: 0;
 }
-.split dt {
+.split button {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: white;
+  text-align: left;
+}
+.split button > span {
+  grid-column: 1 / -1;
   color: #d2e9e4;
   font-size: 14px;
+  font-weight: 400;
 }
-.split dt::before,
+.split button > span::before,
 .legend span::before {
   content: '';
   display: inline-block;
@@ -1915,13 +1932,12 @@ nav {
   border-radius: 4px;
   background: var(--part);
 }
-.split dd {
-  margin: 0;
+.split b {
   font-size: 20px;
   font-weight: 600;
 }
-.split dd span {
-  margin-left: 8px;
+.split i {
+  font-style: normal;
   color: #d2e9e4;
   font-size: 14px;
   font-weight: 400;
@@ -2075,11 +2091,18 @@ body.dark {
   margin: 16px 0 0;
   padding: 0;
 }
-.usual li {
+.usual button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 16px;
-  padding: 8px 0;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-weight: 400;
 }
 .usual b {
   font-weight: 600;
@@ -2387,4 +2410,210 @@ body.dark {
 .coverage .is-part {
   color: var(--amber);
   font-weight: 700;
+}
+
+/* Every figure opens what is behind it */
+.spend article > button {
+  margin-top: 16px;
+}
+.sums .link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hero button.big {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.hero .num {
+  min-height: 0;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #c0fa92;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.month .topline .buttons {
+  margin: 0;
+  align-items: center;
+}
+.drill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.drill > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.drill strong {
+  font-weight: 600;
+}
+.drill .quiet {
+  display: block;
+  font-weight: 400;
+}
+.drill b {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.drill b::after,
+.usual b::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 2px 12px;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+}
+@media (hover: hover) {
+  .drill:hover,
+  .usual button:hover,
+  .purchase:hover {
+    background: var(--soft);
+  }
+  .split button:hover {
+    background: #ffffff14;
+  }
+}
+.changes ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.changes button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  align-content: start;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 400;
+}
+.changes b {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.changes .more b {
+  color: var(--amber);
+}
+.changes .less b {
+  color: var(--green);
+}
+.deep {
+  min-height: min(560px, 92dvh);
+}
+.deep header > span {
+  display: none;
+}
+.deep header:has(> span) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+.deep .back {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+.deep #deepTitle:focus-visible {
+  outline: 0;
+}
+.deep .layer {
+  margin-top: 16px;
+}
+.deep .layer > .buttons {
+  margin: 16px 0;
+}
+.deep article {
+  margin: 16px 0 0;
+}
+.deep .grid {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.trend {
+  margin-bottom: 16px;
+}
+.trend > div {
+  display: flex;
+  gap: 4px;
+  height: 96px;
+  margin-top: 8px;
+}
+.trend button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+.trend button::before {
+  content: '';
+  flex: 1 1 0;
+}
+.trend i {
+  flex: none;
+  width: 60%;
+  align-self: center;
+  max-height: calc(100% - 20px);
+  border-radius: 4px 4px 0 0;
+  background: var(--pale);
+}
+.trend [aria-current] i {
+  background: var(--green);
+}
+.trend span {
+  height: 20px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+.trend [aria-current] span {
+  color: var(--text);
+  font-weight: 800;
+}
+.pace .see {
+  margin-top: 8px;
+}
+.area {
+  cursor: pointer;
 }

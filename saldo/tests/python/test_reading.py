@@ -19,8 +19,8 @@ TODAY = D(28)
 CARD, ACCOUNT = layouts.SANTANDER_CARD, layouts.SANTANDER_ACCOUNT
 
 
-def read(text, sender='Santander'):
-    doc = find(text.splitlines(), sender)
+def read(text, sender='Santander', when=TODAY):
+    doc = find(text.splitlines(), sender, when)
     return doc and doc['accounts'][0]
 
 
@@ -42,11 +42,11 @@ class SantanderCard(unittest.TestCase):
         self.assertEqual((a['ending'], a['start'], a['end'], a['due'], a['closing']), ('0000', D(25, 9), D(26, 10), D(10, 11), 186990))
         self.assertEqual(rows(a), [(D(28, 9), 'purchase', -201990, 'MUEBLERIA NORTE 24'), (D(1, 10), 'card_payment', 50000, 'MONTO CANCELADO'), (D(2, 10), 'purchase', -45000, 'TIENDAUNO'),
                                    (D(5, 10), 'fee', -5000, 'Com Mantencion Tarjeta'), (D(6, 10), 'purchase', -35000, 'MUSICA EN LINEA'), (D(7, 10), 'purchase', -100000, 'COMIDA 12 DEL SUR')])
-        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_CARD_NEW.splitlines(), 'Santander'), 'x', TODAY)))
+        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_CARD_NEW.splitlines(), 'Santander', TODAY), 'x', TODAY)))
         # Any charge left out is noticed, whichever page it is on.
         for line in ('28/09/2026', '02/10/2026', '06/10/2026'):
             text = '\n'.join(l for l in layouts.SANTANDER_CARD_NEW.splitlines() if line not in l)
-            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Santander'), 'x', TODAY)), line)
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Santander', TODAY), 'x', TODAY)), line)
 
     def test_another_bank_with_the_same_official_order_is_not_taken_for_it(self):
         self.assertIsNone(read(layouts.CHILE_CARD, 'Banco de Chile'))
@@ -64,7 +64,7 @@ class SantanderAccount(unittest.TestCase):
         self.assertEqual((a['ending'], a['start'], a['end'], a['opening'], a['closing']), ('3344', D(31, 7), D(31, 8), 200000, 32500))
         self.assertEqual(rows(a), [(D(3, 8), 'invest', -150000, 'Transf a Fintual Adm ge'), (D(10, 8), 'card_payment', -45000, 'Transf a TARJETA DE CREDITO VISA'),
                                    (D(12, 8), 'transfer', 30000, 'Transf. Juan Rojas Uno'), (D(31, 8), 'fee', -2500, 'COM.MANTENCION PLAN')])
-        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_ACCOUNT_OLD.splitlines(), 'Santander'), 'x', TODAY)))
+        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_ACCOUNT_OLD.splitlines(), 'Santander', TODAY), 'x', TODAY)))
 
     def test_an_account_with_cents_is_not_in_pesos(self):
         self.assertIsNone(read(layouts.SANTANDER_ACCOUNT_OLD.replace('32.500', '32.500,00')))
@@ -80,7 +80,7 @@ class SantanderAccount(unittest.TestCase):
         i = text.rindex('1.250,75')
         text = text[:i] + '1.301,00' + text[i + 8:]
         self.assertEqual(rows(read(text)), [(D(5, 11), 'credit', 5025, 'ABONO EXTERIOR')])
-        [s] = statements(find(text.splitlines(), 'Santander'), 'x', TODAY)
+        [s] = statements(find(text.splitlines(), 'Santander', TODAY), 'x', TODAY)
         self.assertTrue(adds_up([s]))
         self.assertEqual([r.currency for r in s.rows], ['USD'])
 
@@ -91,6 +91,51 @@ class SantanderAccount(unittest.TestCase):
         self.assertEqual(read('\n'.join(old))['closing'], 125075)
         # It prints one column of amounts, without saying which way the money went.
         self.assertIsNone(read('\n'.join(l for l in old if 'SIN MOVIMIENTOS' not in l)))
+
+
+class Bice(unittest.TestCase):
+    def test_the_account_prints_no_number_and_no_year(self):
+        a = read(layouts.BICE_ACCOUNT, 'BICE', D(10))
+        self.assertEqual((a['type'], a['ending'], a['start'], a['end'], a['opening'], a['closing']), ('checking', '', D(1, 11), D(30, 11), 100000, 35000))
+        self.assertEqual([r[:3] for r in rows(a)], [(D(2, 11), 'fee', -1500), (D(5, 11), 'transfer', 200000), (D(5, 11), 'transfer', -98000), (D(27, 11), 'card_payment', -150500),
+                                                   (D(28, 11), 'invest', -10000), (D(28, 11), 'invest', -5000)])
+        self.assertEqual([rows(a)[i][3] for i in (1, 2, 5)], ['JUAN ROJAS DIAZ', 'Comercio', 'Fintual'])
+        # January's comes in February, and December's in January.
+        self.assertEqual(read(layouts.BICE_ACCOUNT, 'BICE', D(10, 2, 2027))['end'], D(30, 11))
+
+    def test_through_a_pdf_whose_columns_moved_a_little(self):
+        for text in (layouts.BICE_ACCOUNT, layouts.BICE_FUNDS, layouts.BICE_FUNDS_OLD):
+            lines = '\n=== page\n'.join(unlock(make_pdf(text), [''])[1]).splitlines()
+            self.assertTrue(adds_up(statements(find(lines, 'BICE', D(10)), 'x', TODAY)))
+
+    def test_a_transfer_to_yourself_is_known_by_the_identity_number(self):
+        a = read(layouts.BICE_ACCOUNT.replace('a Comercio Rut', 'a Cuenta Dos Rut 12.345.678-5'), 'BICE', D(10))
+        self.assertEqual([m['own'] for m in a['movements']], [False, False, True, False, False, False])
+
+    def test_whose_account_it_is(self):
+        for text in (layouts.SANTANDER_ACCOUNT, layouts.SANTANDER_ACCOUNT_OLD, layouts.SANTANDER_FOREIGN):
+            self.assertEqual(read(text)['holder'], 'ANA SOTO PRUEBA')
+
+    def test_a_month_without_movements(self):
+        a = read(layouts.BICE_ACCOUNT.splitlines()[0], 'BICE', D(10))
+        self.assertEqual((a['opening'], a['closing'], a['end'], rows(a)), (100000, 100000, D(30, 11), []))
+
+    def test_investments_in_both_designs(self):
+        new, old = read(layouts.BICE_FUNDS, 'BICE'), read(layouts.BICE_FUNDS_OLD, 'BICE')
+        self.assertEqual((new['type'], new['start'], new['end'], new['opening'], new['closing'], new['put_in'], new['dollar_rate']), ('investment', D(1, 11), D(30, 11), 4400000, 5390000, 1000000, 12345))
+        self.assertEqual((old['end'], old['opening'], old['closing'], old['put_in']), (D(30, 6), 2000000, 3030000, 1000000))
+
+    def test_what_does_not_add_up_is_noticed(self):
+        old = layouts.BICE_FUNDS_OLD.splitlines()
+        at = next(i for i, l in enumerate(old) if l.startswith('Ganancia'))
+        old[at] = old[at].replace('30.000', '39.000')
+        for text in (layouts.BICE_ACCOUNT, layouts.BICE_FUNDS, layouts.BICE_FUNDS_OLD):
+            self.assertTrue(adds_up(statements(find(text.splitlines(), 'BICE', TODAY), 'x', TODAY)))
+        for text in (layouts.BICE_ACCOUNT.replace('98.000,00', '97.000,00'), layouts.BICE_FUNDS.replace('$-10.000', '$-90.000'), '\n'.join(old)):
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'BICE', TODAY), 'x', TODAY)))
+
+    def test_its_reports_are_not_statements(self):
+        self.assertIsNone(read('YEARBOOK 2027 ACCIONES CHILENAS\nDepositos y patrimonio\nBanco uno 12.345 67,8', 'BICE'))
 
 
 class Templates(unittest.TestCase):
@@ -105,17 +150,17 @@ class Templates(unittest.TestCase):
         for text in ('Santander Nueva cartola digital\nTu saldo es $ 1.000.000', ''):
             self.assertIsNone(read(text))
 
-    def test_only_these_two_are_supported(self):
-        got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander', 'BICE'))]
+    def test_only_these_are_supported(self):
+        got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander'))]
         self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_FOREIGN', 'SANTANDER_CARD', 'SANTANDER_CARD_NEW'])
-        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('BICE_ACCOUNT', 'BICE'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
+        for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
 
 
 class Arithmetic(unittest.TestCase):
     def test_both_add_up(self):
         for text in (CARD, ACCOUNT):
-            self.assertTrue(adds_up(statements(find(text.splitlines(), 'Santander'), 'x', TODAY)))
+            self.assertTrue(adds_up(statements(find(text.splitlines(), 'Santander', TODAY), 'x', TODAY)))
 
     def test_every_other_invented_statement_adds_up_too(self):
         for name, d in DOCS.items():
@@ -123,7 +168,7 @@ class Arithmetic(unittest.TestCase):
 
     def test_a_missed_line_is_noticed(self):
         for text in (CARD.replace('$45.990', '$44.990'), ACCOUNT.replace('1.200.000  ', '1.100.000  ')):
-            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Santander'), 'x', TODAY)))
+            self.assertFalse(adds_up(statements(find(text.splitlines(), 'Santander', TODAY), 'x', TODAY)))
 
     def test_a_name_is_the_same_however_it_is_written(self):
         self.assertEqual({slug(x) for x in ('Banco Santander', 'Santander', 'SANTANDER')}, {'santander'})
@@ -187,7 +232,7 @@ class TheRun(unittest.TestCase):
 
     def test_institutions_are_named_only_where_they_belong(self):
         for path in Path(saldo.__file__).parent.glob('*.py'):
-            if path.name not in ('templates.py', 'santander.py'):
+            if path.name not in ('templates.py', 'santander.py', 'bice.py'):
                 self.assertNotRegex(path.read_text(encoding='utf-8').lower(), 'santander|bice|tenpo|falabella', path.name)
 
     def test_gmail_is_asked_only_for_the_institutions_given(self):

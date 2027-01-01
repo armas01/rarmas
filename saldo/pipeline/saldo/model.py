@@ -33,6 +33,7 @@ class Movement:
     total: int | None = None  # whole purchase, when `amount` is one instalment of it
     currency: str = 'CLP'
     key: str = ''
+    own: bool = False  # to or from another account of the same person, by its identity number
 
 
 @dataclass
@@ -59,6 +60,7 @@ class Statement:
     gap: int = 0  # what its movements leave unexplained. A row of that amount makes it add up
     ref: str = ''
     received: int = 0
+    holder: str = ''  # as printed, to know the transfers to yourself
 
 
 def pack(x):

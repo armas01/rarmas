@@ -10,8 +10,8 @@ from .reading import adds_up, statements
 from .templates import find
 from .text import clean, to_date
 
-MADE = 5  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
-VERSION = 5  # raise it when more can be read: the next update then starts over
+MADE = 6  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
+VERSION = 6  # raise it when more can be read: the next update then starts over
 FIRST_DAYS, OVERLAP = 396, 7  # thirteen months, so that a month can be compared with the same one a year ago
 # Words a statement has. Institutions also send contracts, quotes and market reports, which are left out without a word.
 TITLE = r'cartola|estados? de (?:su |tu )?cuenta|certificado de (?:inversion|transaccion|saldo)|resumen de (?:cuenta|saldos|inversion|movimientos)|liquidacion de (?:sueldo|remuneracion)'
@@ -95,13 +95,13 @@ class Run:
                 self.others.add(ref)
             return json.dumps({'state': 'other' if isinstance(e, TooLong) else 'unreadable'})
         self.pending.pop(ref, None)
-        self.files[ref], self.pages[ref] = about, '\n'.join(texts).replace('\t', ' ')
+        self.files[ref], self.pages[ref] = about, '\n=== page\n'.join(texts).replace('\t', ' ')
         return json.dumps({'state': 'opened', 'how': 'nothing' if password is None else 'password' if typed else 'yours'})
 
     def read(self, ref):
         """What an opened PDF says, when there is a template for it. Nothing is remembered of one without: the next update tries again."""
         text, about = self.pages.pop(ref), self.files[ref]
-        doc = find(text.splitlines(), about['from'])
+        doc = find(text.splitlines(), about['from'], about['day'])
         if not doc:
             if a_statement(text):
                 return json.dumps({'state': 'unsupported'})

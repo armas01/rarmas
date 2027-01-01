@@ -55,6 +55,16 @@ class Book(unittest.TestCase):
                       st(B, D(30), rows=[row(D(10), 500, 'credit')], closing=0), st(CARD, D(30), rows=[row(D(21), 900, 'payment')], used=0)])
         self.assertEqual({m['amount']: m['own'] for m in book['movements']}, {-500: True, 500: True, -700: False, -900: True, 900: True})
 
+    def test_money_to_an_account_of_yours_that_is_not_read_is_yours_too(self):
+        me = 'ANA MARIA SOTO PRUEBA'
+        sent = {'Transf a Ana Soto Prueba': True, 'TRANSFERENCIA DE ANA MARIA SOTO PRU': True, 'Transf. Ana Soto Banco de Chile': True, 'Traspaso a SOTO PRUEBA ANA': True,
+                # Family shares surnames, and one word is not a person.
+                'Transf a Juan Soto Prueba': False, 'Transf a Ana': False, 'Transf a cuenta otro banco': False, 'Transf a Ana Soto Rojas': False}
+        rows = [row(D(1 + i), -1000 - i, 'transfer', name) for i, name in enumerate(sent)] + [row(D(20), 7000, 'credit', 'ANA SOTO PRUEBA'), row(D(21), -50, 'purchase', 'ANA SOTO PRUEBA')]
+        book = build([st(A, D(28), rows=rows, closing=0, holder=me)])
+        self.assertEqual({m['shop']: m['own'] for m in book['movements'] if m['kind'] == 'transfer'}, sent)
+        self.assertEqual([(m['kind'], m['own']) for m in book['movements'][-2:]], [('credit', True), ('purchase', False)])
+
     def test_one_institution_under_two_names(self):
         book = build([st('aurora:checking:1', D(10), closing=1), st('aurora-chile:checking:1', D(10, 11), closing=1), st('chile:checking:1', D(10), closing=1)])
         self.assertEqual(sorted({a['bank'] for a in book['accounts']}), ['aurora', 'chile'])

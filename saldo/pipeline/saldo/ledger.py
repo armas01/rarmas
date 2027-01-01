@@ -1,7 +1,10 @@
 """The book: accounts and movements, from statements and nothing else."""
 from collections import Counter
 from dataclasses import replace
+import re
 from .reading import OWED
+from .templates import BANKS
+from .text import clean
 
 OWN_DAYS = 3  # between the two sides of one transfer
 SPENDING = ('purchase', 'fee', 'interest')
@@ -48,7 +51,7 @@ def _rows(statements, place):
 
 def _shape(r, account, s):
     return {'key': r.key if not (r.total and r.total != abs(r.amount)) else f'{r.key}:{s.end}', 'keys': [r.key], 'account': account, 'bank': s.bank, 'day': r.day, 'kind': r.kind, 'amount': r.amount,
-            'currency': r.currency, 'shop': r.shop, 'category': r.category, 'total': r.total or abs(r.amount), 'own': False, 'ref': s.ref}
+            'currency': r.currency, 'shop': r.shop, 'category': r.category, 'total': r.total or abs(r.amount), 'own': r.own, 'ref': s.ref}
 
 
 def _mark_own(items):
@@ -64,6 +67,24 @@ def _mark_own(items):
         if near:
             m['own'] = near[0][3]['own'] = True
             taken.add(near[0][2])
+
+
+# Words of a transfer that are not part of a name.
+AROUND = BANKS | set('transf transferencia traspaso abono cargo pago envio recibida enviada por para desde hacia del los cuenta cta cte corriente vista ahorro rut banco internet web app otro otros terceros'.split())
+
+
+def _is_me(text, holders):
+    """Every word of the name is one of yours, and there are at least two. Family shares a surname, not all the words."""
+    words = [w for w in re.findall(r'[a-z]{3,}', clean(text)) if w not in AROUND]
+    return len(words) > 1 and any(all(any(mine.startswith(w) for mine in name) for w in words) for name in holders)
+
+
+def _mark_mine(items, statements):
+    """Money to or from an account of yours that is not read here."""
+    holders = {tuple(re.findall(r'[a-z]{2,}', clean(s.holder))) for s in statements if s.holder}
+    for m in items:
+        if m['kind'] in ('transfer', 'credit') and _is_me(m['shop'], holders):
+            m['own'] = True
 
 
 def _account(key, mine, products):
@@ -134,6 +155,7 @@ def build(statements):
     items = _rows([s for s in statements if s.type != 'investment'], place)
     items.sort(key=lambda m: (m['day'], m['account'], m['key']))
     _mark_own(items)
+    _mark_mine(items, statements)
     for m in items:
         m['spending'] = m['kind'] in SPENDING and not m['own']
     accounts = []

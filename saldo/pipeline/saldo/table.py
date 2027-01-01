@@ -81,8 +81,8 @@ def shop(text):
     return re.sub(r'^(?:merpago|mercadopago|mp|sumup|payu|dlo|flow|getnet|transbank|tuu)\s*\*\s*', '', text, flags=re.I).strip() or text
 
 
-def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=(), currency='CLP', carried=None, charged=None):
-    """One account of a statement. `rows`: [(day, amount, description, kind, whole purchase)]."""
+def account(type, ending, start, end, opening, closing, rows, product='', due=None, limit=None, used=None, also=(), currency='CLP', carried=None, charged=None, holder=''):
+    """One account of a statement. `rows`: [(day, amount, description, kind, whole purchase)], and True at the end when it is a transfer to oneself."""
     return {'type': type, 'product': product, 'ending': ending, 'other_endings': list(also), 'currency': currency, 'start': start, 'end': end, 'due': due, 'opening': opening, 'closing': closing,
-            'limit': limit, 'used': used, 'put_in': None, 'taken_out': None, 'carried': carried, 'charged': charged, 'dollar_rate': None,
-            'movements': [{'date': day, 'name': shop(text), 'amount': amount, 'whole': abs(whole), 'kind': kind, 'category': ''} for day, amount, text, kind, whole in rows]}
+            'limit': limit, 'used': used, 'put_in': None, 'taken_out': None, 'holder': holder, 'carried': carried, 'charged': charged, 'dollar_rate': None,
+            'movements': [{'date': day, 'name': shop(text), 'amount': amount, 'whole': abs(whole), 'kind': kind, 'category': '', 'own': any(own)} for day, amount, text, kind, whole, *own in rows]}

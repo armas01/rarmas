@@ -137,7 +137,12 @@ export function openUpdate(app) {
     { class: 'scope' },
     h('summary', {}, 'What Saldo reads'),
     ...SUPPORTED.map(([name, reads]) =>
-      h('p', {}, h('strong', {}, name), `: ${reads.join(' and ').toLowerCase()}.`),
+      h(
+        'p',
+        {},
+        h('strong', {}, name),
+        `: ${reads.map((r) => r[0].toLowerCase() + r.slice(1)).join(' and ')}.`,
+      ),
     ),
     h(
       'p',

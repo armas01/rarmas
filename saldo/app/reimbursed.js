@@ -99,7 +99,7 @@ export function review({ report, decisions, state, decide, undo, open }) {
   );
 }
 
-/** What was paid back, for the Spending page. Finding more of it happens in To do. */
+/** What was paid back, for the sheet behind This month. Finding more of it happens in To do. */
 export function paidBackView({ report, open, decisions, removeRule }) {
   const { back, total, received, owed } = report;
   const fromPeople = back.rows.filter((r) => r.why !== 'payslip').reduce((n, r) => n + r.paidBack, 0);
@@ -122,7 +122,7 @@ export function paidBackView({ report, open, decisions, removeRule }) {
         h(
           'p',
           { class: 'quiet' },
-          `Your payslips hold ${money(back.unmatched)} more of wellbeing that fits no gym purchase. Set the gym’s category in Spending and it will match.`,
+          `Your payslips hold ${money(back.unmatched)} more of wellbeing that fits no gym purchase. Open the gym’s purchase, set its category, and it will match.`,
         ),
     ),
     toReview(report).rows.length > 0 &&
@@ -130,8 +130,8 @@ export function paidBackView({ report, open, decisions, removeRule }) {
         'p',
         {},
         h(
-          'a',
-          { class: 'link', href: '#todo' },
+          'button',
+          { type: 'button', class: 'link', onclick: () => (location.hash = 'todo') },
           'Some purchases have no answer yet. Go through them in To do',
         ),
       ),

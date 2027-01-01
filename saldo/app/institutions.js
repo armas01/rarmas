@@ -1,7 +1,15 @@
 // The only senders whose emails Saldo opens, and which of their statements it can read: `reads` says what templates.py has, with what its picture shows.
 export const INSTITUTIONS = [
   { name: 'Fintual', key: 'fintual', domains: ['fintual.com', 'fintual.cl'] },
-  { name: 'BICE', key: 'bice', domains: ['bice.cl', 'biceinversiones.cl'] },
+  {
+    name: 'BICE',
+    key: 'bice',
+    domains: ['bice.cl', 'biceinversiones.cl'],
+    reads: [
+      { name: 'Checking account', type: 'checking', product: '' },
+      { name: 'Investments, from BICE Inversiones', type: 'investment', product: '' },
+    ],
+  },
   {
     name: 'Santander',
     key: 'santander',

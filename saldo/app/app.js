@@ -17,7 +17,7 @@ import {
 } from './cloud.js';
 import { h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
-import { applyLedger, withLedger } from './ledger.js';
+import { accountName, applyLedger, withLedger } from './ledger.js';
 import {
   charge,
   cycle,
@@ -36,7 +36,8 @@ import { monthPage, todoPage } from './pages.js';
 import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
-import { coverageGrid, purchaseSheet, spendingPage } from './spend.js';
+import { createDeep } from './deep.js';
+import { coverageGrid, purchaseSheet } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
 
@@ -243,26 +244,27 @@ const firstDay = () => {
   const d = new Date(today * 86400000);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - MONTHS + 1, 1) / 86400000;
 };
-const spendView = { tab: 'top', period: '' };
 /** The book was made by this version, from statements alone. An older one waits for the next update. */
-const VERSION = 5;
+const VERSION = 6;
 const current = () => state.ledger?.version === VERSION;
 /** Saves one of your decisions about the money, and shows the figures again. */
 async function decide(message, change, key) {
   change((state.money ??= {}));
   await finish(message);
-  if (key) document.querySelector(`[data-key="${window.CSS.escape(key)}"]`)?.focus();
+  const row = `[data-key="${window.CSS.escape(key ?? '')}"]`;
+  (document.querySelector(`dialog[open] ${row}`) ?? document.querySelector(row))?.focus();
 }
 function openPurchase(r, sent) {
   const sheet = purchaseSheet(r, {
     sent,
     close: () => sheet.close(),
-    save({ category, always, paidBack, by, notSpending }) {
+    save({ category, always, paidBack, by, notSpending, ownTo }) {
       sheet.close();
       decide(
         'Saved',
         (m) => {
-          if (notSpending) return void ((m.notSpending ??= {})[r.key] = true);
+          if (ownTo && always) return void ((m.ownTo ??= {})[shopKey(r.shop)] = true);
+          if (notSpending || ownTo) return void ((m.notSpending ??= {})[r.key] = true);
           if (paidBack !== null) {
             for (const part of ['paidBack', 'backBy', 'mine', 'owed']) {
               m[part] ??= {};
@@ -310,15 +312,84 @@ const close = (months) =>
     for (const month of months) Object.assign(m, closeMonth({ ...now, money: m }, month));
   });
 const place = { step: '', month: '' };
+/** The sheet behind every figure. It asks for the figures again each time it is drawn. */
+const deep = createDeep(() => {
+  const all = figures();
+  const months_ = new Map();
+  return {
+    report: all.report,
+    of: (month) => months_.get(month) ?? months_.set(month, shownPeriod(all, month)).get(month),
+    edit: (r, from, sent) => openPurchase(r, sent === true),
+    restore: (r) =>
+      decide('Counted again', (m) => {
+        if (r.ownTo) delete m.ownTo?.[r.ownTo];
+        for (const k of r.keys) delete m.notSpending?.[k];
+      }),
+    search: searchView,
+    paidBack: (shown) =>
+      paidBackView({
+        report: shown,
+        open: (r) => openPurchase(r),
+        decisions: all.money,
+        removeRule: (rule) => decide('Rule removed', (m) => (m.rules = m.rules.filter((r) => r !== rule))),
+      }),
+    have: whatYouHave(),
+  };
+});
+/** Opens the account behind a card of the payday plan. One added by hand has no statements to show. */
+function openerOf(name, with_) {
+  const key = with_.accounts.find((a) => a.kind === 'card' && a.name === name)?.found;
+  const account = key && state.ledger.accounts.find((a) => a.key === key);
+  return account && ((e) => openAccount(account, e.currentTarget));
+}
+/** What is in your accounts, invested and owed, each with the accounts that make it. */
+function whatYouHave() {
+  const with_ = withLedger(state);
+  const snap = snapshot(with_, recurring, transactions);
+  const found = new Map((state.ledger?.accounts ?? []).map((a) => [a.key, a]));
+  const row = (name, value, a) => ({
+    name,
+    value,
+    ...(a && { open: (e) => openAccount(a, e.currentTarget), about: bankName(a.bank) }),
+  });
+  return [
+    {
+      kind: 'cash',
+      name: 'In your accounts',
+      value: snap.cash,
+      accounts: with_.accounts
+        .filter((a) => a.kind === 'bank' && !a.archived)
+        .map((a) => row(a.name, a.balance, found.get(a.found))),
+    },
+    {
+      kind: 'invested',
+      name: 'Invested',
+      value: with_.start,
+      accounts: [...found.values()]
+        .filter((a) => a.type === 'investment' && a.balance !== null)
+        .map((a) => row(accountName(a), a.balance, a)),
+    },
+    { kind: 'other', name: 'Other assets', value: with_.other, accounts: [] },
+    {
+      kind: 'owed',
+      name: 'Owed on cards',
+      value: -snap.used,
+      accounts: with_.accounts
+        .filter((a) => a.kind === 'card' && !a.archived)
+        .map((a) => row(a.name, -a.charges.reduce((n, c) => n + c.amount, 0), found.get(a.found))),
+    },
+  ].filter((x) => x.value);
+}
 function drawMonth(now) {
   const thisMonth = monthOf(today);
   const with_ = withLedger(state);
   const snap = snapshot(with_, recurring, transactions);
   const { cover } = now;
   const closed = [...cover.closed].sort();
-  const month = cover.known.includes(place.month)
-    ? place.month
-    : (closed.at(-1) ?? cover.known.at(-2) ?? thisMonth);
+  const month =
+    place.month === 'all' || cover.known.includes(place.month)
+      ? place.month
+      : (closed.at(-1) ?? cover.known.at(-2) ?? thisMonth);
   return monthPage({
     now,
     month,
@@ -333,23 +404,21 @@ function drawMonth(now) {
     add: addPdfs,
     one: shownPeriod(now, month),
     open: (r) => openPurchase(r),
-    spendingOf: (period) => Object.assign(spendView, { tab: 'top', period }),
-    worth: {
-      total: snap.worth,
-      rows: [
-        { name: 'In your accounts', value: snap.cash },
-        { name: 'Invested', value: with_.start },
-        { name: 'Other assets', value: with_.other },
-        { name: 'Owed on cards', value: -snap.used },
-      ].filter((r) => r.value),
-    },
+    deep,
+    worth: { total: snap.worth, rows: whatYouHave() },
     unknown: with_.unknown,
     soon: {
       cash: snap.cash,
       days: state.days,
       bills: snap.cards
         .flatMap((c) =>
-          c.charges.map((x) => ({ name: c.name, due: x.due, amount: x.amount, paid: x.paid ?? 0 })),
+          c.charges.map((x) => ({
+            name: c.name,
+            due: x.due,
+            amount: x.amount,
+            paid: x.paid ?? 0,
+            open: openerOf(c.name, with_),
+          })),
         )
         .filter((c) => c.due < today + state.days)
         .sort((a, b) => a.due - b.due),
@@ -396,16 +465,11 @@ function drawTodo(now) {
 }
 /** The same figures for one month, or for all of them. */
 function shownPeriod(all, period) {
-  if (!period) return all.report;
+  if (!period || period === 'all') return all.report;
   const from = Date.parse(`${period}-01T00:00:00Z`) / 86400000;
   let to = from + 27;
   while (monthOf(to + 1) === period) to++;
   return report({ ...all, only: undefined, from, today: Math.min(today, to) });
-}
-function again(change, focus) {
-  Object.assign(spendView, change);
-  render();
-  document.querySelector(focus)?.focus();
 }
 const answering = { says: '', before: null };
 /** The ten-at-a-time review of what was paid back. */
@@ -496,34 +560,12 @@ function searchView() {
     input,
     count,
     list,
-    h('a', { class: 'link', href: '#activity' }, 'Flagged charges and expenses you added by hand'),
+    h(
+      'button',
+      { type: 'button', class: 'link', onclick: () => (location.hash = 'activity') },
+      'Flagged charges and expenses you added by hand',
+    ),
   );
-}
-function drawSpending(all) {
-  const { period, tab } = spendView;
-  const shown = shownPeriod(all, period);
-  return spendingPage({
-    report: shown,
-    months: all.every.months.map((m) => m.month),
-    closed: all.cover.closed,
-    period,
-    tab,
-    setPeriod: (value) => again({ period: value }, '.period select'),
-    setTab: (value) => again({ tab: value }, '.tabs [aria-pressed=true]'),
-    open: (r) => openPurchase(r, tab === 'sent'),
-    search: searchView,
-    paidBack: () =>
-      paidBackView({
-        report: shown,
-        open: (r) => openPurchase(r),
-        decisions: all.money,
-        removeRule: (rule) => decide('Rule removed', (m) => (m.rules = m.rules.filter((r) => r !== rule))),
-      }),
-    restore: (r) =>
-      decide('Counted again', (m) => {
-        for (const k of r.keys) delete m.notSpending?.[k];
-      }),
-  });
 }
 const footer =
   '<footer>Encrypted on this device · Chilean pesos · Locks after 10 minutes without use</footer>';
@@ -534,18 +576,14 @@ function render() {
       ? 'Payday reached. Edit your plan to set the next payday. Forecast temporarily uses one day.'
       : '';
 
-  if (location.hash === '#reimbursed') {
-    spendView.tab = 'back';
-    history.replaceState(null, '', '#spending');
-  }
+  // Spending and what was paid back are behind the figures of This month.
+  if (['#reimbursed', '#spending'].includes(location.hash)) history.replaceState(null, '', '#home');
   const now = current() ? figures() : null;
   news = new Set(now ? changedSince(now).map((c) => c.month) : []);
   const needs = now ? needed(now).length : 0;
   $('#needs').hidden = !needs;
   $('#needs').textContent = needs;
-  const key = ['invest', 'activity', 'accounts', 'spending', 'todo', 'upcoming'].includes(
-    location.hash.slice(1),
-  )
+  const key = ['invest', 'activity', 'accounts', 'todo', 'upcoming'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'home';
   document
@@ -553,17 +591,17 @@ function render() {
     .forEach((a) =>
       a.classList.toggle(
         'active',
-        a.hash === '#' + ({ invest: 'home', upcoming: 'home', activity: 'spending' }[key] ?? key),
+        a.hash === '#' + ({ invest: 'home', upcoming: 'home', activity: 'home' }[key] ?? key),
       ),
     );
-  if ((key === 'home' && now) || key === 'spending' || key === 'todo') {
+  if ((key === 'home' && now) || key === 'todo') {
     const end = h('div');
     end.innerHTML = footer;
     const page = !now
       ? h(
           'div',
           { class: 'wrap content' },
-          h('h1', {}, key === 'spending' ? 'Spending' : 'To do'),
+          h('h1', {}, 'To do'),
           h(
             'p',
             {},
@@ -575,9 +613,7 @@ function render() {
         )
       : key === 'home'
         ? drawMonth(now)
-        : key === 'spending'
-          ? drawSpending(now)
-          : drawTodo(now);
+        : drawTodo(now);
     $('main').replaceChildren(page, end.firstChild);
     return;
   }
@@ -654,6 +690,7 @@ async function finish(message) {
   }
   $('#editor').close();
   render();
+  deep.refresh();
   notify(message);
 }
 document.addEventListener('click', (e) => {
@@ -887,6 +924,7 @@ $('#theme').onclick = () => {
 };
 window.onhashchange = () => {
   if (session) {
+    deep.close();
     render();
     window.scrollTo(0, 0);
   }
@@ -1145,7 +1183,7 @@ function addPdfs() {
   sheet.showModal();
 }
 /** The way this version works out the book. MADE in run.py says the same. */
-const MADE = 5;
+const MADE = 6;
 /** An earlier version worked the book out differently. The same facts give the new one. */
 async function bringUpToDate() {
   if (!current() || state.ledger.made === MADE || updating) return;

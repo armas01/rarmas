@@ -410,3 +410,33 @@ test('paying a card whose statements are not here counts as what you spent with 
   assert.equal(make([pay], {}, { accounts: [{ key: 'a:card:7', bank: 'a', type: 'card' }] }).total.spend, 0);
   assert.equal(make([{ ...pay, own: true }]).total.spend, 0);
 });
+
+test('a transfer to an account you said is yours is not spending, nor is what comes back from it', () => {
+  const out = m('2026-11-03', 'transfer', -50000, { shop: 'Transf a cuenta otro banco' });
+  const back = m('2026-11-09', 'transfer', 20000, { shop: 'Transf a cuenta otro banco' });
+  assert.equal(make([out, back]).total.sent, 50000);
+  const r = make([out, back], { ownTo: { 'transf a cuenta otro banco': true } });
+  assert.deepEqual(
+    [r.total.spend, r.received, r.dismissed.map((d) => d.ownTo)],
+    [0, [], ['transf a cuenta otro banco', 'transf a cuenta otro banco']],
+  );
+});
+
+test('every figure can be opened: its movements add up to it', () => {
+  const r = make(
+    [
+      m('2026-11-27', 'credit', 900000, { shop: 'ABONO REMUNERACIONES' }),
+      m('2026-11-02', 'fee', -500),
+      m('2026-11-03', 'refund', 700, { account: 'a:card:1', shop: 'X' }),
+      m('2026-11-04', 'invest', -3000, { shop: 'Fondo' }),
+      m('2026-11-05', 'divest', 1000, { shop: 'Fondo' }),
+      m('2026-11-06', 'transfer', -2000, { shop: 'Pedro' }),
+    ],
+    { payers: ['abono remuneraciones'] },
+  );
+  const sum = (list) => list.reduce((n, x) => n + x.value, 0);
+  assert.deepEqual(
+    ['fees', 'refunds', 'invested', 'pay'].map((k) => sum(r.items[k])),
+    [r.total.fees, r.total.refunds, r.total.invested, r.total.pay],
+  );
+});

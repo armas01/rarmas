@@ -1,9 +1,25 @@
 // This month and To do: where you are, and what Saldo needs from you. One question at a time.
-import { CATEGORIES } from './categories.js';
+import { CATEGORIES, shopKey } from './categories.js';
 import { againstUsual, monthBars, pace, splitOfPay, usualPace, worthBars } from './charts.js';
+import {
+  addsUpView,
+  backView,
+  dayView,
+  drill,
+  haveView,
+  itemsView,
+  leftView,
+  partsOfSpend,
+  partView,
+  periodName,
+  purchasesView,
+  searchView,
+  shopView,
+  spentView,
+} from './deep.js';
 import { h, money, shortDay } from './dom.js';
 import { changedSince, shopsToName } from './flow.js';
-import { askPay, kept, monthName, monthTable, nameOf, percent, plural, purchase, sumLine } from './spend.js';
+import { askPay, kept, monthName, monthTable, nameOf, percent, plural, purchase } from './spend.js';
 import { review } from './reimbursed.js';
 
 const SHOPS_AT_ONCE = 6;
@@ -211,31 +227,51 @@ const WHY = {
   before: 'the statement before its first one was not read',
 };
 const TOP_CATEGORIES = 6;
+const WORTH_SAYING = 0.03; // of the month's spend: a smaller change is noise
+const CHANGES = 4;
+const SHOPS_SHOWN = 5;
+const MOST_SHOWN = 5;
 const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
 
-/** What this month took by category against the other closed months. The rows add up to its own spend. */
-export function categoriesAgainstUsual(one, all, others) {
-  const list = (r) => [
-    ...r.categories.map((c) => [c.name, c.own]),
-    ['Sent to people', r.total.sent],
-    ['Account fees', r.total.fees],
-  ];
-  const whole = new Map(list(all));
-  const mine = list(one)
-    .filter(([, v]) => v)
-    .sort((a, b) => b[1] - a[1]);
-  const usual = (name, value) => (others ? Math.max(0, (whole.get(name) ?? 0) - value) / others : null);
-  const rows = mine
-    .slice(0, TOP_CATEGORIES)
-    .map(([name, value]) => ({ name, value, usual: usual(name, value) }));
+/** What this month took by part against the other closed months, and everything that differs. The rows add up to its own spend. */
+export function againstOthers(one, all, others) {
+  const whole = new Map(partsOfSpend(all).map((p) => [p.name, p]));
+  const mine = partsOfSpend(one).map((p) => {
+    const rest = (whole.get(p.name)?.value ?? p.value) - p.value;
+    return { ...p, usual: others ? Math.max(0, rest) / others : null };
+  });
+  const here = new Set(mine.map((p) => p.name));
+  const absent = others
+    ? [...whole.values()]
+        .filter((p) => !here.has(p.name))
+        .map((p) => ({ ...p, value: 0, usual: Math.max(0, p.value) / others }))
+    : [];
+  const rows = mine.slice(0, TOP_CATEGORIES);
   const rest = mine.slice(TOP_CATEGORIES);
   if (rest.length)
-    rows.push({
-      name: 'Everything else',
-      value: rest.reduce((n, [, v]) => n + v, 0),
-      usual: null,
-    });
-  return rows;
+    rows.push({ name: 'Everything else', value: rest.reduce((n, p) => n + p.value, 0), usual: null });
+  const spend = Math.max(1, one.total.spend);
+  const changes = [...mine, ...absent]
+    .filter((p) => p.usual !== null && Math.abs(p.value - p.usual) >= spend * WORTH_SAYING)
+    .map((p) => ({ ...p, by: p.value - p.usual }))
+    .sort((a, b) => Math.abs(b.by) - Math.abs(a.by))
+    .slice(0, CHANGES);
+  return { rows, changes };
+}
+/** The shops a period went back to, by what they took in all. */
+export function shopsOf(report) {
+  const by = new Map();
+  for (const r of report.months.flatMap((m) => m.rows)) {
+    const key = shopKey(r.shop);
+    if (!key || r.own <= 0) continue;
+    const s = by.get(key) ?? by.set(key, { key, name: r.shop, times: 0, total: 0 }).get(key);
+    s.times++;
+    s.total += r.own;
+  }
+  return [...by.values()]
+    .filter((s) => s.times > 1)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, SHOPS_SHOWN);
 }
 
 /** The months you can look at, newest first, with what keeps each open one open. */
@@ -279,39 +315,29 @@ function openMonths(app) {
   );
 }
 
-/** app: { now, month, one (the month's own report), thisMonth, setMonth, list, worth, unknown, soon, close, add, open } */
+/** app: { now, month ('all' for every closed month), one (its own report), thisMonth, setMonth, list, worth, unknown, soon, close, add, open, deep } */
 export function monthPage(app) {
-  const { now, month, list, one } = app;
+  const { now, month, list, one, deep } = app;
   const { report, cover } = now;
+  const all = month === 'all';
   const months = [...cover.known].reverse();
-  const closed = cover.closed.has(month);
-  const row = closed
-    ? (report.months.find((m) => m.month === month) ?? {
-        ...{
-          pay: 0,
-          spend: 0,
-          saved: 0,
-          rate: null,
-          invested: 0,
-          gross: 0,
-          refunds: 0,
-          paidBack: 0,
-          sent: 0,
-          fees: 0,
-        },
-        ...{ espp: 0, wellbeing: 0, days: {}, top: [] },
-      })
-    : null;
+  const closed = all || cover.closed.has(month);
+  const row = closed ? one.total : null;
+  const mine = all ? null : one.months.find((m) => m.month === month);
   const at = months.indexOf(month);
-  const others = report.months.filter((m) => m.month !== month);
+  const others = all ? [] : report.months.filter((m) => m.month !== month);
   const before = kept(others);
+  const own = all ? kept(report.months) : { pay: row?.pay, saved: row?.saved, rate: row?.rate ?? null };
   const needs = cover.needs[month] ?? [];
+  const go = (view) => () => deep.open(view);
   const step = (to, label, sign) =>
     h(
       'button',
       { type: 'button', 'aria-label': label, disabled: !months[to], onclick: () => app.setMonth(months[to]) },
       sign,
     );
+  const figure = (value, view) =>
+    h('button', { type: 'button', class: 'num', onclick: go(view) }, money(value));
   const short = (m) =>
     new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
   const bars = cover.known.map((m) => {
@@ -329,16 +355,37 @@ export function monthPage(app) {
     ? month === app.thisMonth
       ? 'Under way'
       : 'Still open'
-    : !row.pay
+    : !own.pay
       ? `${money(row.spend)} spent`
-      : row.saved < 0
-        ? `${money(-row.saved)} over your pay`
-        : `${percent(row.rate)} kept`;
+      : own.saved < 0
+        ? `${money(-own.saved)} over your pay`
+        : `${percent(own.rate)} kept`;
   const story = !row
-    ? 'Saldo only works out a month once every statement that covers it is in.'
-    : !row.pay
-      ? 'Your pay for this month was not found, so there is no savings rate.'
-      : `You were paid ${money(row.pay)} and spent ${money(row.spend)}.${before.rate === null ? '' : ` Your other closed months kept ${percent(before.rate)}.`}`;
+    ? ['Saldo only works out a month once every statement that covers it is in.']
+    : !own.pay
+      ? [
+          'You spent ',
+          figure(row.spend, spentView(month)),
+          '. Your pay was not found, so there is no savings rate.',
+        ]
+      : [
+          'You were paid ',
+          figure(own.pay, itemsView('pay', month)),
+          ' and spent ',
+          figure(own.pay - own.saved, spentView(month)),
+          '.',
+          before.rate === null
+            ? ''
+            : before.rate < 0
+              ? ' Your other closed months also went over their pay.'
+              : ` Your other closed months kept ${percent(before.rate)}.`,
+        ];
+  const { rows: parts, changes } = row
+    ? againstOthers(one, report, others.length)
+    : { rows: [], changes: [] };
+  const openPart = (p) => deep.open(p.kind ? partView(p, month) : spentView(month));
+  const shops = row ? shopsOf(one) : [];
+  const SPLIT = { spent: spentView, put: (m) => itemsView('invested', m), left: leftView };
   return h(
     'div',
     { class: 'spend' },
@@ -354,20 +401,34 @@ export function monthPage(app) {
           h(
             'div',
             { class: 'turn' },
-            step(at + 1, 'Earlier month', '‹'),
-            h('h1', { 'aria-live': 'polite' }, monthName(month)),
-            step(at - 1, 'Later month', '›'),
+            step(all ? 0 : at + 1, 'Earlier month', '‹'),
+            h('h1', { 'aria-live': 'polite' }, periodName(month)),
+            step(all ? -1 : at - 1, 'Later month', '›'),
           ),
-          list.length > 0 &&
-            h(
-              'a',
-              { class: 'pill', href: '#todo' },
-              `To do: ${titleOf(list[0]).replace(/^./, (c) => c.toLowerCase())}`,
-            ),
+          h(
+            'div',
+            { class: 'buttons' },
+            list.length > 0 &&
+              h(
+                'a',
+                { class: 'pill', href: '#todo' },
+                `To do: ${titleOf(list[0]).replace(/^./, (c) => c.toLowerCase())}`,
+              ),
+            h('button', { type: 'button', onclick: go(searchView) }, 'Find a movement'),
+          ),
         ),
-        h('div', { class: 'big' }, headline),
+        row
+          ? h(
+              'button',
+              { type: 'button', class: 'big', onclick: go(own.pay ? leftView(month) : spentView(month)) },
+              headline,
+            )
+          : h('div', { class: 'big' }, headline),
         h('p', { class: 'story' }, story),
-        row && splitOfPay(row),
+        row &&
+          splitOfPay({ ...row, pay: own.pay, saved: own.saved, spend: own.pay - own.saved }, (k) =>
+            deep.open(SPLIT[k](month)),
+          ),
         !row && [
           needs.length > 0 &&
             h(
@@ -377,32 +438,72 @@ export function monthPage(app) {
                 h('li', {}, h('strong', {}, `${n.name}${n.last4 ? ` ${n.last4}` : ''}`), `: ${WHY[n.why]}`),
               ),
             ),
-          month !== app.thisMonth &&
-            h(
-              'div',
-              { class: 'buttons' },
+          h(
+            'div',
+            { class: 'buttons' },
+            month !== app.thisMonth &&
               needs.some((n) => n.why === 'missing') &&
-                h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
+              h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
+            one.total.spend > 0 &&
+              h('button', { type: 'button', onclick: go(spentView(month)) }, 'See what has been read so far'),
+            month !== app.thisMonth &&
               h('button', { type: 'button', onclick: () => app.close([month]) }, 'Close it as it is'),
-            ),
+          ),
         ],
         row &&
           needs.length > 0 &&
           h(
             'p',
             { class: 'story' },
-            `You closed it without ${needs.map((n) => n.name).join(', ')}, so it may be missing purchases.`,
+            `You closed it without ${
+              needs.length > 3
+                ? `the statements of ${needs.length} accounts`
+                : needs.map((n) => n.name).join(', ')
+            }, so it may be missing purchases.`,
           ),
       ),
     ),
     h(
       'div',
       { class: 'wrap content' },
+      changes.length > 0 &&
+        h(
+          'article',
+          { class: 'changes' },
+          h('h2', {}, 'What was different'),
+          h(
+            'ul',
+            {},
+            changes.map((c) =>
+              h(
+                'li',
+                {},
+                h(
+                  'button',
+                  { type: 'button', class: c.by > 0 ? 'more' : 'less', onclick: () => openPart(c) },
+                  h('span', {}, c.name),
+                  h('b', {}, `${money(Math.abs(c.by))} ${c.by > 0 ? 'more' : 'less'}`),
+                  h('span', { class: 'quiet' }, `${money(c.value)}, usually ${money(c.usual)}`),
+                ),
+              ),
+            ),
+          ),
+        ),
       h(
         'article',
         {},
         h('h2', {}, report.months.length ? 'Pay and own spend' : 'Your months'),
         report.months.length > 0 && monthBars({ rows: bars, current: month, choose: app.setMonth }),
+        report.months.length > 1 &&
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(all),
+              onclick: () => app.setMonth(all ? months[0] : 'all'),
+            },
+            all ? 'Back to one month' : `All ${report.months.length} closed months together`,
+          ),
         openMonths(app),
       ),
       h(
@@ -412,77 +513,82 @@ export function monthPage(app) {
           h(
             'article',
             {},
-            h('h2', {}, `Where ${monthName(month).split(' ')[0]} went`),
-            row.spend
-              ? againstUsual(categoriesAgainstUsual(one, report, others.length))
-              : h('p', { class: 'quiet' }, 'Nothing was spent.'),
+            h('h2', {}, all ? 'Where it went' : `Where ${monthName(month).split(' ')[0]} went`),
+            row.spend ? againstUsual(parts, openPart) : h('p', { class: 'quiet' }, 'Nothing was spent.'),
+            h('button', { type: 'button', onclick: go(addsUpView(month)) }, 'How own spend adds up'),
+          ),
+          mine &&
             h(
-              'a',
-              { class: 'link', href: '#spending', onclick: () => app.spendingOf(month) },
-              'See every purchase',
+              'article',
+              {},
+              h('h2', {}, 'As the month went by'),
+              pace({
+                days: mine.days,
+                length: daysIn(month),
+                usual: usualPace(others, daysIn(month)),
+                name: monthName(month),
+                open: (day) => deep.open(dayView(day, month)),
+              }),
             ),
-          ),
-          h(
-            'article',
-            {},
-            h('h2', {}, 'As the month went by'),
-            pace({
-              days: row.days,
-              length: daysIn(month),
-              usual: usualPace(others, daysIn(month)),
-              name: monthName(month),
-            }),
-          ),
           h(
             'article',
             {},
             h('h2', {}, 'What cost most'),
-            row.top.length
-              ? h(
-                  'ol',
-                  { class: 'purchases' },
-                  row.top.map((r, i) => purchase(r, app.open, i + 1)),
-                )
+            one.top.length
+              ? [
+                  h(
+                    'ol',
+                    { class: 'purchases' },
+                    one.top.slice(0, MOST_SHOWN).map((r, i) => purchase(r, app.open, i + 1)),
+                  ),
+                  h('button', { type: 'button', onclick: go(purchasesView(month)) }, 'Every purchase'),
+                ]
               : h('p', { class: 'quiet' }, 'No purchases.'),
-            h(
-              'details',
-              {},
-              h('summary', {}, 'How own spend adds up'),
-              sumLine('Card and debit purchases', row.gross),
-              sumLine('Refunds', -row.refunds),
-              sumLine('Paid back to you', -row.paidBack),
-              sumLine('Sent to other people', row.sent),
-              sumLine('Account fees', row.fees),
-              sumLine('Own spend', row.spend, true),
-              row.espp + row.wellbeing > 0 &&
-                h(
-                  'p',
-                  { class: 'quiet' },
-                  `From your payslip: ${money(row.espp)} of ESPP counts as pay and as invested, and ${money(row.wellbeing)} of wellbeing is taken out of your pay.`,
-                ),
-            ),
           ),
+          shops.length > 0 &&
+            h(
+              'article',
+              {},
+              h('h2', {}, 'Where you went back'),
+              shops.map((s) =>
+                drill(
+                  s.name,
+                  s.total,
+                  go(shopView(s.key, s.name, month)),
+                  `${s.times} times, ${money(s.total / s.times)} each`,
+                ),
+              ),
+            ),
         ],
         h(
           'article',
           {},
           h('h2', {}, 'What you have'),
           h('p', { class: 'worth' }, money(app.worth.total)),
-          worthBars(app.worth.rows),
+          worthBars(app.worth.rows, (r) => deep.open(haveView(r.kind))),
           h(
             'p',
             { class: 'quiet' },
             `As printed on your last statements${app.unknown ? `. ${plural(app.unknown, 'account')} without a value ${app.unknown === 1 ? 'is' : 'are'} left out` : ''}.`,
           ),
+          now.every.owed.total > 0 &&
+            drill('Owed to you', now.every.owed.total, go(backView('all')), 'Still counted as your spend'),
           app.soon.bills.length > 0 && [
             h('h3', { class: 'minor' }, 'Before payday'),
             app.soon.bills.map((b) =>
-              h(
-                'div',
-                { class: 'row line' },
-                h('span', {}, `${b.name}, ${b.due < now.today ? 'was due' : 'due'} ${shortDay(b.due)}`),
-                h('b', {}, money(b.amount)),
-              ),
+              b.open
+                ? drill(
+                    b.name,
+                    b.amount,
+                    b.open,
+                    `${b.due < now.today ? 'Was due' : 'Due'} ${shortDay(b.due)}`,
+                  )
+                : h(
+                    'div',
+                    { class: 'row line' },
+                    h('span', {}, `${b.name}, ${b.due < now.today ? 'was due' : 'due'} ${shortDay(b.due)}`),
+                    h('b', {}, money(b.amount)),
+                  ),
             ),
           ],
           h('a', { class: 'link', href: '#upcoming' }, `Payday plan, ${plural(app.soon.days, 'day')} to go`),
@@ -493,7 +599,7 @@ export function monthPage(app) {
           'details',
           { class: 'astable' },
           h('summary', {}, 'The closed months as a table'),
-          monthTable(report),
+          monthTable(report, app.setMonth),
         ),
     ),
   );

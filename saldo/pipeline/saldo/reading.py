@@ -15,7 +15,7 @@ def slug(name):
 
 
 def _movement(m, currency):
-    return Movement(day=m['date'], kind=KINDS.get(m['kind'], m['kind']), amount=m['amount'], shop=tidy(m['name']), category=m['category'], total=max(abs(m['amount']), m['whole']), currency=m.get('currency', currency))
+    return Movement(day=m['date'], kind=KINDS.get(m['kind'], m['kind']), amount=m['amount'], shop=tidy(m['name']), category=m['category'], total=max(abs(m['amount']), m['whole']), currency=m.get('currency', currency), own=m.get('own', False))
 
 
 def _gap(s, opening, closing, carried=None, charged=None):
@@ -39,13 +39,13 @@ def statements(doc, ref, received):
     out, bank, name = [], slug(doc['institution']), tidy(doc['institution'])
     for i, a in enumerate(doc['accounts']):
         s = Statement(bank, a['type'], a['ending'], a['end'], a['start'], name=name, color=doc.get('color', ''), product=tidy(a['product']), currency=a['currency'],
-                      rows=[_movement(m, a['currency']) for m in a['movements'] if m['amount']], also=a['other_endings'], received=received, ref=f'{ref}#{i}' if i else ref)
+                      rows=[_movement(m, a['currency']) for m in a['movements'] if m['amount']], also=a['other_endings'], received=received, holder=a.get('holder', ''), ref=f'{ref}#{i}' if i else ref)
         if s.type in OWED:
             s.limit, s.used, s.billed, s.due = a['limit'], a['used'], a['closing'], a['due']
         else:
             s.opening, s.closing = a['opening'], a['closing']
             s.added = a['put_in'] - a['taken_out'] if a['put_in'] is not None else None
-        s.fx, s.gap = a['dollar_rate'], _gap(s, a['opening'], a['closing'], a.get('carried'), a.get('charged'))
+        s.fx, s.gap = a['dollar_rate'], a.get('off', 0) if s.type == 'investment' else _gap(s, a['opening'], a['closing'], a.get('carried'), a.get('charged'))
         seen = {}
         for r in s.rows:
             same = (r.day, r.amount, clean(r.shop)[:24])
@@ -57,4 +57,4 @@ def statements(doc, ref, received):
 
 def adds_up(made):
     """Figures that do not prove themselves are left out: none is better than a wrong one."""
-    return all(s.type == 'investment' or s.gap is not None and abs(s.gap) <= ROUNDING for s in made)
+    return all(s.gap is not None and abs(s.gap) <= ROUNDING for s in made)

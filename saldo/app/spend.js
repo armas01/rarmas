@@ -1,6 +1,6 @@
-// Spending, and the tables This month shares: what report.js worked out, and where you correct it. Nothing here does sums of its own.
+// The pieces that show what report.js worked out, and where you correct it. Nothing here does sums of its own.
 import { bankName } from './banks.js';
-import { CATEGORIES } from './categories.js';
+import { CATEGORIES, plain } from './categories.js';
 import { dollars, h, money, shortDay } from './dom.js';
 
 export const monthName = (month, style = 'long') =>
@@ -70,7 +70,7 @@ export function askPay(candidates, choose) {
   );
 }
 
-const remarks = (report) =>
+export const remarks = (report) =>
   [
     report.approximate &&
       'Purchases in dollars are converted with the rate printed on your statements, so they are approximate.',
@@ -87,7 +87,7 @@ export function kept(months) {
   const saved = paid.reduce((n, m) => n + m.saved, 0);
   return { pay, saved, rate: pay ? saved / pay : null };
 }
-export function monthTable(report) {
+export function monthTable(report, choose) {
   const most = Math.max(1, ...report.months.map((m) => m.spend));
   const all = kept(report.months);
   return h(
@@ -98,7 +98,11 @@ export function monthTable(report) {
       ? table(
           ['Month', 'Pay', 'Own spend', 'Saved', 'Rate', 'Invested'],
           report.months.map((m) => [
-            monthName(m.month, 'short'),
+            h(
+              'button',
+              { type: 'button', class: 'link', onclick: () => choose(m.month) },
+              monthName(m.month, 'short'),
+            ),
             m.pay ? money(m.pay) : '–',
             h(
               'span',
@@ -162,178 +166,8 @@ export const purchase = (r, open, rank) =>
 export const sumLine = (label, value, total) =>
   h('div', { class: `row line${total ? ' total' : ''}` }, h('span', {}, label), h('b', {}, money(value)));
 
-export const periodPicker = (months, period, setPeriod, closed) =>
-  h(
-    'label',
-    { class: 'period' },
-    h('span', { class: 'sr' }, 'Period'),
-    h(
-      'select',
-      { onchange: (e) => setPeriod(e.target.value) },
-      h('option', { value: '' }, `All ${plural(closed.size, 'closed month')}`),
-      months.map((m) =>
-        h(
-          'option',
-          { value: m, selected: m === period },
-          `${monthName(m)}${closed.has(m) ? '' : ', still open'}`,
-        ),
-      ),
-    ),
-  );
-
-const TABS = [
-  ['top', 'Top spends'],
-  ['months', 'By month'],
-  ['categories', 'Categories'],
-  ['back', 'Paid back'],
-  ['sent', 'Sent to people'],
-  ['all', 'Search'],
-];
-
-export function spendingPage({
-  report,
-  months,
-  closed,
-  period,
-  setPeriod,
-  tab,
-  setTab,
-  open,
-  restore,
-  paidBack,
-  search,
-}) {
-  const { total, rest } = report;
-  const views = {
-    top: () => [
-      h(
-        'p',
-        { class: 'quiet' },
-        'What cost you most, once refunds and what was paid back are taken out. Press one to correct it.',
-      ),
-      h(
-        'ol',
-        { class: 'purchases' },
-        report.top.map((r, i) => purchase(r, open, i + 1)),
-      ),
-      rest.count > 0 &&
-        h(
-          'details',
-          {},
-          h('summary', {}, `Everything else: ${plural(rest.count, 'purchase')}, ${money(rest.own)}`),
-          rest.categories.map((c) => sumLine(c.name, c.own)),
-        ),
-      total.refunds > 0 && sumLine('Refunds', -total.refunds),
-      sumLine('Own card and debit spend', total.ownCard, true),
-    ],
-    months: () =>
-      report.months.map((m, i) =>
-        h(
-          'details',
-          { open: i === 0, class: 'month' },
-          h('summary', {}, h('span', {}, monthName(m.month)), h('b', {}, money(m.ownCard))),
-          h(
-            'ol',
-            { class: 'purchases' },
-            m.top.map((r, n) => purchase(r, open, n + 1)),
-          ),
-          m.others > 0 &&
-            sumLine(
-              `Everything else: ${plural(m.rows.filter((r) => r.own > 0).length - m.top.length, 'purchase')}`,
-              m.others,
-            ),
-          m.refunds > 0 && sumLine('Refunds', -m.refunds),
-          sumLine('Total', m.ownCard, true),
-        ),
-      ),
-    categories: () => [
-      h('p', { class: 'quiet' }, 'A purchase stays Unclear until its name, or you, say what it was.'),
-      table(
-        ['Category', 'Bought', 'Refunds', 'Paid back', 'Own cost'],
-        report.categories.map((c) => [
-          c.name,
-          money(c.bought),
-          money(c.refunded),
-          money(c.paidBack),
-          money(c.own),
-        ]),
-        ['Total', money(total.gross), money(total.refunds), money(total.paidBack), money(total.ownCard)],
-        'What was bought, refunded and paid back in each category',
-      ),
-    ],
-    sent: () => [
-      h('p', { class: 'quiet' }, 'Transfers to other people count as spending until you say they do not.'),
-      h(
-        'ol',
-        { class: 'purchases' },
-        report.sent.map((r) => purchase({ ...r, category: 'Transfer', dollars: 0, paidBack: 0 }, open)),
-      ),
-      sumLine('Sent to other people', total.sent, true),
-      report.dismissed.length > 0 &&
-        h(
-          'details',
-          {},
-          h('summary', {}, `Not counted, because you said so: ${report.dismissed.length}`),
-          report.dismissed.map((r) =>
-            h(
-              'div',
-              { class: 'row line' },
-              h('span', {}, `${nameOf(r)} · ${shortDay(r.day, true)} · ${money(r.value)}`),
-              h('button', { type: 'button', onclick: () => restore(r) }, 'Count it again'),
-            ),
-          ),
-        ),
-    ],
-  };
-  return h(
-    'div',
-    { class: 'wrap content spend' },
-    h(
-      'div',
-      { class: 'row topline' },
-      h('h1', {}, 'Spending'),
-      periodPicker(months, period, setPeriod, closed),
-    ),
-    period
-      ? !closed.has(period) &&
-          h(
-            'p',
-            { class: 'flag wide' },
-            `${monthName(period)} is still open: some of its statements are not in, so these figures are partial.`,
-          )
-      : !closed.size &&
-          h(
-            'p',
-            { class: 'flag wide' },
-            'No month is closed yet. Choose one above to see what has been read of it.',
-          ),
-    h(
-      'div',
-      { class: 'tabs', role: 'group', 'aria-label': 'View' },
-      TABS.map(([key, name]) =>
-        h(
-          'button',
-          { type: 'button', 'aria-pressed': String(tab === key), onclick: () => setTab(key) },
-          name,
-        ),
-      ),
-    ),
-    tab === 'back'
-      ? paidBack()
-      : tab === 'all'
-        ? search()
-        : h(
-            'article',
-            {},
-            report.months.length
-              ? views[tab]()
-              : h('p', { class: 'quiet' }, 'Nothing here yet. Update your accounts first.'),
-            remarks(report),
-          ),
-  );
-}
-
-/** What one purchase was. `save` receives { category, always, paidBack, notSpending }. */
+const NAMELESS = /otros? bancos?|terceros/; // transfers whose name says nothing of who got them
+/** What one purchase, or transfer, was. `save` receives { category, always, paidBack, notSpending, ownTo }. */
 export function purchaseSheet(r, { save, close, sent }) {
   const back = h('input', {
     id: 'paidBack',
@@ -348,7 +182,12 @@ export function purchaseSheet(r, { save, close, sent }) {
     { id: 'category' },
     CATEGORIES.map((c) => h('option', { selected: c === r.category }, c)),
   );
-  const always = h('input', { type: 'checkbox', id: 'always', checked: !!r.shop, disabled: !r.shop });
+  const always = h('input', {
+    type: 'checkbox',
+    id: 'always',
+    checked: !!r.shop && !(sent && NAMELESS.test(plain(r.shop))),
+    disabled: !r.shop,
+  });
   const by = h('input', {
     id: 'paidBy',
     autocomplete: 'off',
@@ -395,11 +234,29 @@ export function purchaseSheet(r, { save, close, sent }) {
         h('label', { for: 'paidBy' }, 'Who paid you back?'),
         by,
       ],
+      sent &&
+        r.shop &&
+        h(
+          'label',
+          { class: 'check', for: 'always' },
+          always,
+          `Every transfer called “${r.shop}”, before and after`,
+        ),
       error,
       h(
         'div',
         { class: 'buttons' },
         !sent && h('button', { class: 'primary' }, 'Save'),
+        sent &&
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'primary',
+              onclick: () => save({ ownTo: true, always: always.checked }),
+            },
+            'It went to my own account',
+          ),
         h('button', { type: 'button', onclick: () => save({ notSpending: true }) }, 'This was not spending'),
         h('button', { type: 'button', onclick: close }, 'Cancel'),
       ),

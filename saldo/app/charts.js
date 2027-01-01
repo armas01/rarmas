@@ -35,7 +35,7 @@ const grid = ({ top, lines }) =>
   );
 
 /** Where a month's pay went: spent, invested and what stayed in the accounts. They add up to the pay. */
-export function splitOfPay({ pay, spend, saved, invested }) {
+export function splitOfPay({ pay, spend, saved, invested }, open) {
   if (!(pay > 0) || saved < 0) return null;
   const put = Math.min(Math.max(invested, 0), saved);
   const parts = [
@@ -52,10 +52,20 @@ export function splitOfPay({ pay, spend, saved, invested }) {
       parts.map(([k, , v]) => h('span', { class: k, style: `flex-grow:${v / pay}` })),
     ),
     h(
-      'dl',
+      'ul',
       {},
       parts.map(([k, name, v]) =>
-        h('div', { class: k }, h('dt', {}, name), h('dd', {}, money(v), h('span', {}, share(v / pay)))),
+        h(
+          'li',
+          { class: k },
+          h(
+            'button',
+            { type: 'button', onclick: () => open(k) },
+            h('span', {}, name),
+            h('b', {}, money(v)),
+            h('i', {}, share(v / pay)),
+          ),
+        ),
       ),
     ),
   );
@@ -127,8 +137,8 @@ export function monthBars({ rows, current, choose }) {
   );
 }
 
-/** rows: [{ name, value, usual }], the largest first. The mark on each bar is what that category usually takes. */
-export function againstUsual(rows) {
+/** rows: [{ name, value, usual }], the largest first. The mark on each bar is what that category usually takes. Pressing one opens it. */
+export function againstUsual(rows, open) {
   const most = Math.max(1, ...rows.flatMap((r) => [r.value, r.usual ?? 0]));
   return h(
     'ul',
@@ -137,23 +147,27 @@ export function againstUsual(rows) {
       h(
         'li',
         {},
-        h('span', {}, r.name),
-        h('b', {}, money(r.value)),
         h(
-          'span',
-          { class: 'rail', 'aria-hidden': 'true' },
-          h('span', { style: `width:${Math.max(0, (r.value / most) * 100)}%` }),
-          r.usual !== null &&
-            h('i', { style: `left:${Math.min(100, Math.max(0, (r.usual / most) * 100))}%` }),
+          'button',
+          { type: 'button', onclick: () => open(r) },
+          h('span', {}, r.name),
+          h('b', {}, money(r.value)),
+          h(
+            'span',
+            { class: 'rail', 'aria-hidden': 'true' },
+            h('span', { style: `width:${Math.max(0, (r.value / most) * 100)}%` }),
+            r.usual !== null &&
+              h('i', { style: `left:${Math.min(100, Math.max(0, (r.usual / most) * 100))}%` }),
+          ),
+          r.usual !== null && h('span', { class: 'quiet' }, `usually ${money(r.usual)}`),
         ),
-        r.usual !== null && h('span', { class: 'quiet' }, `usually ${money(r.usual)}`),
       ),
     ),
   );
 }
 
 /** Spending as the month went by. `days` is { day: amount }; `usual` a running total for each day, or null. */
-export function pace({ days, length, usual, name }) {
+export function pace({ days, length, usual, name, open }) {
   let sum = 0;
   const line = Array.from({ length }, (_, i) => (sum += days[i + 1] ?? 0));
   const axis = scale(Math.max(1, ...line, ...(usual ?? [])));
@@ -169,7 +183,11 @@ export function pace({ days, length, usual, name }) {
   const end = length - 1;
   const say = (i) => `By day ${i + 1}: ${money(line[i])}${usual ? `, usually ${money(usual[i])}` : ''}`;
   const note = h('p', { class: 'readout', role: 'status' }, say(end));
+  let day = end + 1;
+  const see = h('button', { type: 'button', class: 'see', onclick: () => open(day) }, `See day ${day}`);
   const at = (i) => {
+    day = i + 1;
+    see.textContent = `See day ${day}`;
     note.textContent = say(i);
     cursor.hidden = false;
     cursor.style.left = `${(x(i) / W) * 100}%`;
@@ -189,12 +207,14 @@ export function pace({ days, length, usual, name }) {
     range.value = i + 1;
     at(i);
   });
+  area.addEventListener('click', () => open(day));
   return h(
     'div',
     { class: 'pace' },
     note,
     h('div', { class: 'plot' }, grid(axis), area),
     range,
+    see,
     h(
       'p',
       { class: 'legend' },
@@ -214,7 +234,7 @@ export function usualPace(months, length) {
 }
 
 /** What you have less what you owe, as bars on one scale. */
-export function worthBars(rows) {
+export function worthBars(rows, open) {
   const most = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
   return h(
     'ul',
@@ -223,15 +243,19 @@ export function worthBars(rows) {
       h(
         'li',
         {},
-        h('span', {}, r.name),
-        h('b', {}, money(r.value)),
         h(
-          'span',
-          { class: 'rail', 'aria-hidden': 'true' },
-          h('span', {
-            class: r.value < 0 ? 'owed' : '',
-            style: `width:${(Math.abs(r.value) / most) * 100}%`,
-          }),
+          'button',
+          { type: 'button', onclick: () => open(r) },
+          h('span', {}, r.name),
+          h('b', {}, money(r.value)),
+          h(
+            'span',
+            { class: 'rail', 'aria-hidden': 'true' },
+            h('span', {
+              class: r.value < 0 ? 'owed' : '',
+              style: `width:${(Math.abs(r.value) / most) * 100}%`,
+            }),
+          ),
         ),
       ),
     ),
