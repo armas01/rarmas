@@ -320,3 +320,22 @@ class Pdf(unittest.TestCase):
             read_lines(make_pdf('hola', pages=61), '')
         with self.assertRaises(Unreadable):  # an image, without text
             read_lines(make_pdf(''), '')
+
+
+class Fintual(unittest.TestCase):
+    def test_the_investment_certificate(self):
+        s = read('hola@fintual.com', layouts.FINTUAL_VALUE, when=D(1, 1, 2027), subject='Certificado de Inversión')
+        self.assertEqual((s.bank, s.type, s.end, s.closing, s.adds_up, s.rows), ('fintual', 'investment', D(30, 12), 1260600, True, []))
+
+    def test_a_certificate_whose_funds_do_not_reach_its_total(self):
+        wrong = layouts.FINTUAL_VALUE.replace('$50.000', '$51.000')
+        self.assertIs(read('hola@fintual.com', wrong, when=D(1, 1, 2027), subject='Certificado de Inversión').adds_up, False)
+
+    def test_the_transactions_certificate(self):
+        s = read('hola@fintual.com', layouts.FINTUAL_MOVES, when=D(1, 1, 2027), subject='Certificado de Transacciones')
+        self.assertEqual((s.closing, s.end, s.adds_up), (None, D(31, 12), True))
+        self.assertEqual([(r.day, r.kind, r.amount) for r in s.rows], [(D(28, 12), 'invest', 100000), (D(15, 11), 'divest', -50000), (D(11, 8, 2024), 'invest', 860000)])
+
+    def test_an_unknown_kind_of_movement_is_not_guessed(self):
+        odd = layouts.FINTUAL_MOVES.replace('          Retiro', '  Canje de serie')
+        self.assertIs(read('hola@fintual.com', odd, when=D(1, 1, 2027), subject='Certificado de Transacciones').adds_up, False)

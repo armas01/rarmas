@@ -29,7 +29,7 @@ export function newValue(before, day, text) {
 }
 export function basis(a) {
   if (a.basis === 'typed') return `Your entry, ${shortDay(a.as_of)}`;
-  if (a.basis === 'emailed') return `Fintual’s email, ${shortDay(a.as_of)}`;
+  if (a.basis === 'emailed') return `Certificate, ${shortDay(a.as_of)}`;
   if (a.type === 'investment' && a.basis === 'none') return 'Open it to enter its value';
   if (a.basis === 'none')
     return isCard(a) && a.limit !== null ? 'No statement yet' : 'Waiting for its first statement';
@@ -46,7 +46,7 @@ export const ending = (a) =>
 function why(a) {
   if (a.type === 'investment') {
     if (a.bank === 'fintual')
-      return 'What went in comes from your bank. What it is worth comes from Fintual’s emails, or from you while there are none. Later deposits and withdrawals are added once your bank’s statement shows them.';
+      return 'What went in comes from your bank. What it is worth comes from the Certificado de Inversión you ask for in its app, or from you, whichever is newer. The Certificado de Transacciones gives the gain since you started. Later deposits and withdrawals are added once your bank’s statement shows them.';
     return `The value on the statement that closed on ${shortDay(a.as_of, true)}.`;
   }
   if (a.basis === 'none')

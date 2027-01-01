@@ -30,7 +30,7 @@ class Movement:
     type: str  # checking, sight, savings, prepaid, card, line, investment, or '' when the email does not say
     last4: str
     day: int
-    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, limit, invest, divest, value
+    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, limit, invest, divest
     amount: int
     currency: str = 'CLP'
     shop: str = ''

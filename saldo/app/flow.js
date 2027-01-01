@@ -47,7 +47,10 @@ export function todo({ ledger, report, every, cover, money, today }) {
   const asksPay =
     !money.payers && !every.months.some((m) => m.pay > 0) && payCandidates(ledger.movements).length > 0;
   const fintual = ledger.accounts.find((a) => a.bank === 'fintual');
-  const typed = Number(/(\d+)=\d+$/.exec(ledger.links?.['value:fintual'] ?? '')?.[1] ?? 0);
+  const valued = Math.max(
+    Number(/(\d+)=\d+$/.exec(ledger.links?.['value:fintual'] ?? '')?.[1] ?? 0),
+    ...ledger.facts.statements.filter((s) => s.bank === 'fintual' && s.closing != null).map((s) => s.end),
+  );
   return [
     ['changed', changedSince({ every, money }).length],
     ['locked', ledger.waiting?.length ?? 0],
@@ -61,7 +64,7 @@ export function todo({ ledger, report, every, cover, money, today }) {
     ['back', back.rows.length, back.month],
     ['unclear', shopsToName(report).length],
     ['missing', cover.gaps.length],
-    ['value', +(!!fintual && today - typed > STALE)],
+    ['value', +(!!fintual && today - valued > STALE)],
   ]
     .filter(([, count]) => count > 0)
     .map(([kind, count, month]) => ({ kind, count, ...(month && { month }) }));

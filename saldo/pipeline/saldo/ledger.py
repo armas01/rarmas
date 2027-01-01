@@ -3,13 +3,14 @@ from collections import Counter
 from .match import SPENDING, Accounts, join_key, join_notices, join_rows, mark_invested, mark_own, shape
 
 RENEWAL_DAYS = 7
+ON_ITS_WAY = 4  # days money sent to Fintual can take to be invested
 SAME_VALUE = 1000  # pesos of rounding between one statement's end and the next one's start
 
 
 def _latest_copies(statements):
     kept = {}
     for s in sorted(statements, key=lambda s: (s.received, s.ref)):
-        kept[(s.bank, s.type, s.last4, s.end)] = s
+        kept[(s.bank, s.type, s.last4, s.end, s.closing is None)] = s
     return sorted(kept.values(), key=lambda s: (-s.end, s.bank, s.type, s.last4))
 
 
@@ -96,17 +97,31 @@ def _typed(text):
     return sorted(out)
 
 
-def _fintual(a, movements, typed, emailed):
-    """What went in comes from your bank. What it is worth, from Fintual's emails or from you, whichever is newer."""
-    flows = [(m['day'], -m['amount']) for m in movements]
-    put_in = sum(v for _, v in flows)
-    known = sorted({**dict(emailed), **dict(typed)}.items())
+def _fintual(a, movements, typed, papers):
+    """What it is worth, from its certificate or from you, whichever is newer. What went in, from its list of movements or else from your bank."""
+    values, lists = [(s.end, s.closing) for s in papers if s.closing is not None], [s for s in papers if s.closing is None]
+    sent = [(m['day'], -m['amount'], m['source'] == 'statement') for m in movements]
+    known = sorted({**dict(values), **dict(typed)}.items())
+    told = lists[0] if lists else None  # the newest
+    flows = [(r.day, r.amount) for r in told.rows] + [(d, v) for d, v, _ in sent if d > told.end] if told else [(d, v) for d, v, _ in sent]
+    way = 0
+    if told:  # on your bank's statement, and not yet in the list
+        since = told.end - ON_ITS_WAY
+        way = max(0, sum(v for d, v, sure in sent if sure and since < d <= told.end) - sum(r.amount for r in told.rows if r.day > since))
+    put_in = sum(v for _, v in flows) + way
     if not known:
         return _worth(a, None, put_in, None, min(d for d, _ in flows), 'none', None)
-    (first_day, first), (day, value) = known[0], known[-1]
+    day, value = known[-1]
     # Only what a bank statement shows leaving: until then that money still counts in the bank's balance.
-    later = [(m['day'], -m['amount']) for m in movements if m['day'] > day and m['source'] == 'statement']
-    gain = value - first - sum(v for d, v in flows if first_day < d <= day) if len(known) > 1 else None
+    later = [(d, v) for d, v, sure in sent if sure and d > day]
+    if told and told.end == day and way:
+        later.append((day, way))
+    if told and told.end >= day:
+        first_day = told.start
+        gain = value - sum(v for d, v in flows if d <= day)
+    else:
+        first_day, first = known[0]
+        gain = value - first - sum(v for d, v in flows if first_day < d <= day) if len(known) > 1 else None
     _worth(a, value + sum(v for _, v in later), put_in, gain, first_day, 'estimated' if later else 'typed' if day in dict(typed) else 'emailed', max([day, *(d for d, _ in later)]))
 
 
@@ -133,8 +148,8 @@ def build(movements, statements, links=None):
     statements = _latest_copies(statements)
     accounts = Accounts(movements, statements, links)
     review, mails, limits, products, seen, keys = [], [], {}, {}, {}, set()
-    emailed = [(m.day, m.amount) for m in movements if m.kind == 'value']
-    movements = [m for m in movements if m.kind != 'value']
+    papers = [s for s in statements if s.bank == 'fintual' and s.adds_up]
+    statements = [s for s in statements if s.bank != 'fintual']
 
     for s in statements:
         key = accounts.of_statement(s)
@@ -184,9 +199,9 @@ def build(movements, statements, links=None):
             mine = [s for s in statements if s.type == 'investment' and accounts.of_statement(s) == a['key']]
             _bice_funds(a, mine)
     sent, typed = [m for m in items if m['other'] == 'fintual' and m['currency'] == 'CLP'], _typed(links.get('value:fintual'))
-    if sent or typed or emailed:
+    if sent or typed or papers:
         a = _figures('fintual:investment:', None, [], [], [(0, 'Fintual')])
-        _fintual(a, sent, typed, emailed)
+        _fintual(a, sent, typed, papers)
         book.append(a)
     review += [{'why': 'sum', 'key': '', 'account': k} for k, s in sorted(newest.items()) if s.adds_up is False]
     moved = {join_key(*old): accounts.follow(join_key(*new)) for old, new in accounts.renamed.items()}

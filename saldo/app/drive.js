@@ -14,6 +14,7 @@ const FOLDERS = {
   bice: 'BICE',
   tenpo: 'Tenpo',
   falabella: 'CMR Falabella',
+  fintual: 'Fintual',
 };
 
 const same = (a, b) => a.trim().toLowerCase() === b.toLowerCase();
@@ -24,7 +25,7 @@ export const bankOfFolder = (name) =>
     ? 'bice'
     : (Object.entries(FOLDERS).find(([, f]) => same(name, f))?.[0] ?? '');
 export const fileName = (s) =>
-  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[bankName(s.bank), typeName(s.type).toLowerCase(), s.last4].filter(Boolean).join(' ')}.pdf`;
+  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[bankName(s.bank), typeName(s.type).toLowerCase(), s.last4, s.bank === 'fintual' && s.closing === null && 'movements'].filter(Boolean).join(' ')}.pdf`;
 
 /** `without` marks the refusals an update can go on without: Drive is turned off, or was not allowed. */
 function problem(status, body) {

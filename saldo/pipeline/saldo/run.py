@@ -16,7 +16,9 @@ MADE = 2  # raise it when the book is worked out differently from the same facts
 VERSION = 3  # raise it when reading improves: the next update then starts over
 FIRST_DAYS, OVERLAP = 396, 7  # thirteen months, so that a month can be compared with the same one a year ago
 SUBJECTS = 'cartola cartolas cuenta tarjeta tarjetas transferencia pago compra comprobante cupo aviso aporte rescate informacion información facturacion facturación'.split()
-STATEMENT = r'cartola|estado de cuenta|cuenta corriente persona|tarjetas? (?:de )?credito nacional|informacion cmr'
+STATEMENT = r'cartola|estado de cuenta|cuenta corriente persona|tarjetas? (?:de )?credito nacional|informacion cmr|certificado de (?:inversion|transacciones)'
+# Your bank already tells about the money these mention.
+NOTICES = r'recibimos tu deposito|inverti(?:mos|remos) tu plata|generaron intereses'
 
 
 class Run:
@@ -67,8 +69,9 @@ class Run:
             for f in m.files:
                 self.files[f'{m.id}:{f.index}'] = {'bank': m.bank, 'domain': m.domain, 'subject': m.subject, 'day': m.day, 'rule': which}
             return json.dumps({'is': 'statement', 'bank': m.bank, 'day': m.day, 'files': [{'index': f.index, 'attachment': f.attachment, 'size': f.size} for f in m.files]})
-        # A bank whose emails had never been seen: saying so is how the page learns there is something to teach it.
-        return json.dumps({'is': 'alert' if made else 'new' if m.bank == 'fintual' else 'other', 'bank': m.bank, 'files': []})
+        # Few of Fintual's emails have been seen, so one of another kind is pointed out.
+        unseen = m.bank == 'fintual' and not re.search(NOTICES, clean(m.subject))
+        return json.dumps({'is': 'alert' if made else 'new' if unseen else 'other', 'bank': m.bank, 'files': []})
 
     def know(self, ref, bank, day, by_hand=False):
         """A PDF saved in an earlier update, or added by hand. If it is locked, it is with one of the passwords banks make from the RUT."""

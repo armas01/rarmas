@@ -155,14 +155,6 @@ def bice_deposit(r):
         r.add('bice', 'investment', '', 'invest', value, other='bice')
 
 
-def fintual_value(r):
-    """No email from Fintual had been seen when this was written. It takes one total in pesos, clearly named, or nothing."""
-    label = r'(?:saldo (?:total|actual)|(?:valor|total)(?: total| actual)? (?:de|en) (?:tus? inversi\w+|fintual)|patrimonio(?: total)?)'
-    found = {pesos(m[1]) for m in re.finditer(label + r'[^\d$.]{0,40}?(?<!us)(?<!us )\$\s*(\d{1,3}(?:\.\d{3})+)(?![\d,])', r.low)}
-    if len(found) == 1:
-        r.add('fintual', 'investment', '', 'value', found.pop())
-
-
 def bice_withdrawal(r):
     value, currency = r.money(r'rescataste|monto(?: del)? rescate|rescate por')
     if value and currency == 'CLP':
@@ -233,7 +225,6 @@ KINDS = (
     ('bice', r'^hicimos la transferencia', sent),
     ('bice', r'^confirmacion del pago de tarjeta', bice_card_payment),
     ('bice', r'^aviso de transferencia', bice_notice),
-    ('fintual', r'resumen|cartola|estado de cuenta|informe|saldo', fintual_value),
     ('security', r'^aviso de transferencia', received),
     *((b, r'^(?:aviso de compra|compra con tarjeta|comprobante de compra)', generic_purchase) for b in ('estado', 'bci', 'itau', 'scotia', 'security', 'falabella', 'santander')),
     *((b, r'^(?:recibiste una transferencia|aviso de transferencia)', received) for b in ('estado', 'bci', 'itau', 'scotia', 'falabella')),

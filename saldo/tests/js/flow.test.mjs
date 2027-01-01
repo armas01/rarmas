@@ -130,6 +130,25 @@ test('a value you typed long ago is asked again, and a missing statement is name
       ['value', 1],
     ],
   );
+  const paper = {
+    ref: 'f',
+    bank: 'fintual',
+    type: 'investment',
+    last4: '',
+    end: TODAY - 3,
+    start: TODAY - 3,
+    closing: 5,
+    rows: [],
+  };
+  const fresh = {
+    ...s.ledger,
+    facts: { ...s.ledger.facts, statements: [...s.ledger.facts.statements, paper] },
+  };
+  assert.equal(
+    todo({ ...s, ledger: fresh }).some((t) => t.kind === 'value'),
+    false,
+    'its certificate is as good',
+  );
   assert.equal(
     todo({ ...s, today: TODAY - 20 }).some((t) => t.kind === 'value'),
     false,

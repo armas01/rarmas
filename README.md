@@ -110,7 +110,7 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **Closed months only.** `coverage` in `report.js` closes a month once the statements of every account in use reach its last day and add up; an account you use without any statement keeps it open. Only closed months enter the figures. You can close one as it is, and Saldo then says what it lacks. Balances are those printed on the last statement: a movement known only from an email is listed, and counts with the next statement. When the book is worked out differently, raise `MADE` in `run.py` and `app.js`: the page then redoes it without reading email.
 
-**Fintual.** Its emails had not been seen when `fintual_value` in `alerts.py` was written. It takes one clearly named total in pesos or nothing, and the update says when one could not be read.
+**Fintual.** It emails two certificates when asked for in its app, and `fintual.py` reads both: one gives the value, the other every deposit and withdrawal, so the gain counts from the first one. They cover its funds only, not dollars or shares. The newest of the certificate and the value you typed is used. An email of a kind not seen before is pointed out in the update.
 
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 

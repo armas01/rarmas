@@ -312,3 +312,41 @@ BICE_FUNDS_OLD = '\n'.join([
     'DETALLE DE INVERSIONES EN US$',
     at((-0, 'Valor inicial al 31-05-2026   (A)'), (-45, '900,50')),
 ])
+
+
+def _fund(name, series, units, price, balance):
+    return f' FM {name:<40}{series:^24}{units:>20}{price:>26}{balance:>30}'
+
+
+_FUNDS = '                        Fondo                                      Serie                      Cuotas                Valor cuota (CLP)             Balance (CLP)'
+FINTUAL_VALUE = '\n'.join([
+    'CERTIFICADO DE INVERSIÓN',
+    'Con fecha 31 de diciembre del 2026, Fondo Inventado Administradora S.A., RUT 76.000.000-0, certifica que el 30',
+    'de diciembre del 2026 Ana Soto Prueba, RUT 12.345.678-5 mantiene los siguientes saldos de cuotas de fondos',
+    'Inversiones', _FUNDS,
+    _fund('Inventado Uno 500', 'A', '1.000,5000', '$1.200,0000', '$1.200.600'),
+    _fund('Inventado Dos', 'A', '0,0000', '$0', '$0'),
+    _fund('Inventado Tres 401', 'A', '50,0000', '$1.000,0000', '$50.000'),
+    ' Total' + ' ' * 134 + '$1.250.600',
+    'Ahorro Previsional Voluntario (APV)', _FUNDS,
+    _fund('Inventado Uno 500', 'APV', '10,0000', '$1.000,0000', '$10.000'),
+    ' Total' + ' ' * 139 + '$10.000',
+    'Bonificación del Estado', _FUNDS,
+    ' Total' + ' ' * 145 + '$0',
+])
+
+
+def _moved(day, name, put, taken, price, left, pesos_in, pesos_out, kind, balance):
+    return f'{day}    {name:<22}Inventado Tres 401        A{put:>13}{taken:>12}{price:>13}{left:>13}{pesos_in:>14}{pesos_out:>14}{kind:>32}{balance:>14}'
+
+
+FINTUAL_MOVES = '\n'.join([
+    ' ' * 60 + 'CERTIFICADO DE TRANSACCIONES DE', ' ' * 60 + 'ANA SOTO PRUEBA', ' ' * 60 + '12.345.678-5', ' ' * 60 + '31 de diciembre del 2026',
+    '   Fecha      Nombre Inversión            Nombre Fondo             Serie     Aporte       Rescate         Valor       Cuotas         Pesos        Pesos            Tipo de transacción               Pesos',
+    _moved('28/12/2026', 'Viaje (57B)', '100,0000', '0', '1.000,0000', '900,0000', '$100.000', '0', 'Depósito', '$900.000'),
+    _moved('15/11/2026', 'Viaje (57B)', '0', '50,0000', '1.000,0000', '800,0000', '0', '$50.000', 'Retiro', '$800.000'),
+    _moved('02/10/2026', 'Casa', '10,0000', '0', '1.000,0000', '10,0000', '$10.000', '0', 'Movimiento desde otra inversión', '$10.000'),
+    _moved('02/10/2026', 'Viaje (57B)', '0', '10,0000', '1.000,0000', '850,0000', '0', '$10.000', 'Movimiento a otra inversión', '$850.000'),
+    '=== page 2',
+    _moved('11/08/2024', 'Inversión anual', '860,0000', '0', '1.000,0000', '860,0000', '$860.000', '0', 'Depósito', '$860.000'),
+])

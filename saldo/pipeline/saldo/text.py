@@ -101,7 +101,7 @@ def find_days(s):
         day = to_day(m[1], m[2], m[3]) if m[1] else to_day(m[6], m[5], m[4])
         if day is not None:
             found.append((m.start(), day))
-    for m in re.finditer(r'(?<!\d)(\d{1,2}) (?:de )?([a-z]{3})[a-z]*\.? (?:de )?(\d{4})', clean(s)):
+    for m in re.finditer(r'(?<!\d)(\d{1,2}) (?:de )?([a-z]{3})[a-z]*\.? (?:del? )?(\d{4})', clean(s)):
         if m[2] in MONTHS and (day := to_day(m[3], MONTHS[m[2]], m[1])) is not None:
             found.append((m.start(), day))
     return [day for _, day in sorted(found)]

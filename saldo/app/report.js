@@ -420,7 +420,12 @@ export function coverage({ ledger, money = {}, today, from }) {
     const k = moved[key] ?? key;
     byAccount.set(k, [...(byAccount.get(k) ?? []), s]);
   }
-  const earliest = Math.min(...[...byAccount.values()].flat().map((s) => s.start ?? s.end - 30));
+  const earliest = Math.min(
+    ...[...byAccount.values()]
+      .flat()
+      .filter((s) => s.bank !== 'fintual')
+      .map((s) => s.start ?? s.end - 30),
+  );
   const needs = Object.fromEntries(months.map((m) => [m, []]));
   const gaps = [];
   const seen = new Set();

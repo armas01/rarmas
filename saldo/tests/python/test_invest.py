@@ -67,11 +67,26 @@ class Fintual(unittest.TestCase):
         a = one(build(self.out, [st(BANK, D(11), rows=rows, closing=0)], typed), FINTUAL)
         self.assertEqual((a['balance'], a['basis'], a['as_of']), (1350, 'estimated', D(10)))
 
-    def test_a_value_it_emails_counts_like_one_typed_in(self):
-        told = mv(FINTUAL, D(8), 1400, 'value')
-        a = one(build([told], [], {'value:fintual': f'{D(5)}=1050'}), FINTUAL)
-        self.assertEqual((a['balance'], a['basis'], a['as_of'], a['gain']), (1400, 'emailed', D(8), 350))
-        self.assertEqual(build([told], [])['movements'], [])
+    def test_its_certificates_give_the_value_and_the_gain(self):
+        value = st(FINTUAL, D(20), closing=1400)
+        flows = [row(FINTUAL, D(1, 3), 900, 'invest'), row(FINTUAL, D(1), 1000, 'invest'), row(FINTUAL, D(9), -800, 'divest')]
+        book = build([], [value, st(FINTUAL, D(20), D(1, 3), rows=flows)], {'value:fintual': f'{D(5)}=1050'})
+        a = one(book, FINTUAL)
+        self.assertEqual((a['balance'], a['basis'], a['as_of'], a['put_in'], a['gain'], a['since']), (1400, 'emailed', D(20), 1100, 300, D(1, 3)))
+        self.assertEqual((len(book['accounts']), book['movements'], book['review']), (1, [], []))
+
+    def test_money_still_on_its_way_to_be_invested_is_not_lost(self):
+        bank = [st(BANK, D(25), rows=[row(BANK, D(19), -750, 'invest', shop='FINTUAL', other='fintual')], closing=0)]
+        flows = [row(FINTUAL, D(1), 1000, 'invest')]
+        a = one(build([], bank + [st(FINTUAL, D(20), closing=1400), st(FINTUAL, D(20), D(1), rows=flows)]), FINTUAL)
+        self.assertEqual((a['balance'], a['put_in'], a['gain'], a['basis']), (2150, 1750, 400, 'estimated'))
+        # Already invested when the certificate was made: nothing to add.
+        flows.append(row(FINTUAL, D(20), 750, 'invest'))
+        a = one(build([], bank + [st(FINTUAL, D(20), closing=2150), st(FINTUAL, D(20), D(1), rows=flows)]), FINTUAL)
+        self.assertEqual((a['balance'], a['put_in'], a['basis']), (2150, 1750, 'emailed'))
+
+    def test_a_certificate_that_does_not_add_up_is_not_used(self):
+        self.assertEqual(build([], [st(FINTUAL, D(20), closing=1400, adds_up=False)])['accounts'], [])
 
     def test_a_second_value_shows_the_gain(self):
         a = one(build(self.out, [], {'value:fintual': f'{D(5)}=1050;{D(20)}=1250'}), FINTUAL)

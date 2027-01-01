@@ -161,7 +161,11 @@ export function todoPage(app) {
       h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
     ],
     value: () => [
-      h('p', {}, 'Fintual has not emailed its value, so it comes from you about once a month.'),
+      h(
+        'p',
+        {},
+        'Ask for a “Certificado de Inversión” in Fintual’s app and update: Saldo reads it from your email. Or type the value here.',
+      ),
       h('button', { type: 'button', class: 'primary', onclick: app.openFintual }, 'Enter today’s value'),
     ],
   };

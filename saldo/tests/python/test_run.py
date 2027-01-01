@@ -71,13 +71,16 @@ class TheRun(unittest.TestCase):
 
 
 class Fintual(unittest.TestCase):
-    def test_every_email_it_sends_is_looked_at_and_an_unknown_one_is_said(self):
+    def test_its_certificates_are_read_and_an_unknown_email_is_said(self):
         run = Run('{}', TODAY, RUT)
         self.assertRegex(run.query(), r'\{[^}]*subject:cartola[^}]*from:fintual\.cl from:fintual\.com\}')
-        say = lambda *m: json.loads(run.message(json.dumps(mail(*m, when=TODAY))))['is']
-        self.assertEqual(say('hola@fintual.com', 'Tu resumen de noviembre', 'Saldo total $ 1.250.000'), 'alert')
-        self.assertEqual(say('hola@fintual.com', 'Tu resumen', 'Algo distinto'), 'new')
-        self.assertEqual(json.loads(run.finish('{}'))['accounts'][0]['balance'], 1250000)
+        say = lambda subject: json.loads(run.message(json.dumps(mail('hola@fintual.com', subject, 'Hola', when=TODAY))))['is']
+        self.assertEqual([say(x) for x in ('Recibimos tu depósito', 'Invertimos tu plata en Viaje', 'Tus dólares generaron intereses', 'Algo distinto')], ['other', 'other', 'other', 'new'])
+        raws = [mail('hola@fintual.com', f'Certificado de {x}', 'Te envío el certificado que pediste.', when=TODAY, id=id, files=['c.pdf']) for id, x in (('c1', 'Inversión'), ('c2', 'Transacciones'))]
+        answers, book = go(Run('{}', TODAY, RUT), raws, {'c1': make_pdf(layouts.FINTUAL_VALUE), 'c2': make_pdf(layouts.FINTUAL_MOVES)})
+        self.assertEqual([a['files'][0]['result']['state'] for a in answers], ['opened', 'opened'])
+        [a] = book['accounts']
+        self.assertEqual((a['key'], a['balance'], a['put_in'], a['gain']), ('fintual:investment:', 1260600, 910000, 350600))
 
 
 class Files(unittest.TestCase):

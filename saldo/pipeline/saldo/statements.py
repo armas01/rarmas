@@ -1,6 +1,7 @@
 """Chooses how to read a statement. Returns None for a layout it does not know: no figures are better than wrong ones."""
 import re
 from .card import read_card
+from .fintual import fintual
 from .model import Statement
 from .table import ROW, after, maker, numbers, phrases, read_table, total
 from .text import cents, clean, find_day, find_days, near_day, pesos, to_date, to_day
@@ -229,7 +230,7 @@ def falabella(lines, m):
     return _finish(Statement('falabella', 'checking', last4, end, start), rows, summary[0][2], summary[1][2])
 
 
-READERS = {'falabella': falabella, 'santander': santander, 'chile': chile, 'bice': bice, 'tenpo': prepaid, 'prex': prepaid, 'copec': prepaid}
+READERS = {'fintual': fintual, 'falabella': falabella, 'santander': santander, 'chile': chile, 'bice': bice, 'tenpo': prepaid, 'prex': prepaid, 'copec': prepaid}
 
 
 def read_statement(lines, m):
