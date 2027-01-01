@@ -5,6 +5,7 @@ import { againstUsual, monthBars, pace, splitOfPay, usualPace, worthBars } from 
 import {
   addsUpView,
   backView,
+  blindNote,
   dayView,
   drill,
   haveView,
@@ -545,6 +546,7 @@ export function monthPage(app) {
             {},
             h('h2', {}, all ? 'Where it went' : `Where ${monthName(month).split(' ')[0]} went`),
             row.spend ? againstUsual(parts, openPart) : h('p', { class: 'quiet' }, 'Nothing was spent.'),
+            blindNote(one),
             h('button', { type: 'button', onclick: go(addsUpView(month)) }, 'How own spend adds up'),
           ),
           mine &&

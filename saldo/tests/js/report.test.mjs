@@ -442,13 +442,34 @@ test('what a statement does not itemise still counts, so the month adds up to it
   assert.deepEqual([r.total.spend, r.total.fees, Object.values(r.months[0].days)], [125, 25, [100, 25]]);
 });
 
-test('paying a card whose statements are not here counts as what you spent with it', () => {
-  const pay = m('2026-11-27', 'payment', -500, { shop: 'Visa' });
-  const r = make([pay]);
-  assert.deepEqual([r.total.spend, r.rows[0].category, r.open.length], [500, 'Card without statements', 0]);
-  // Once its statements are here, their purchases count and the payment does not.
-  assert.equal(make([pay], {}, { accounts: [{ key: 'a:card:7', bank: 'a', type: 'card' }] }).total.spend, 0);
-  assert.equal(make([{ ...pay, own: true }]).total.spend, 0);
+test('paying a card is never spending, whether or not its statements are here', () => {
+  const pay = m('2026-11-27', 'payment', -500000, { shop: 'Visa' });
+  const bought = m('2026-10-30', 'purchase', -500000, { ...card, shop: 'TIENDA' });
+  for (const r of [make([pay]), make([{ ...pay, own: true }]), make([pay], {}, { accounts: [] })]) {
+    assert.deepEqual([r.total.spend, r.rows.length, r.total.sent, r.total.fees], [0, 0, 0, 0]);
+    assert.deepEqual([r.total.cards, r.items.cards.length], [500000, 1]);
+  }
+  // What counts is the purchase, in the month it was made and not in the one it was paid.
+  const both = make([pay, bought]);
+  assert.deepEqual(
+    both.months.map((x) => [x.month, x.spend]),
+    [
+      ['2026-11', 0],
+      ['2026-10', 500000],
+    ],
+  );
+  assert.equal(both.total.spend, 500000);
+  // On the card itself it is the same payment, seen from the other side.
+  assert.equal(make([{ ...pay, ...card, amount: 500000 }]).total.cards, 0);
+});
+
+test('a card whose statements are not here is named, because its purchases are missing', () => {
+  const pay = (shop, account) => m('2026-11-27', 'payment', -500, { shop, ...(account && { account }) });
+  const has = { accounts: [{ key: 'a:card:7', bank: 'a', type: 'card' }] };
+  assert.equal(make([pay('Visa')], {}, { accounts: [] }).blind.total, 500);
+  assert.equal(make([pay('Visa')], {}, has).blind.total, 0);
+  // Money that reached one of your cards here was for that card.
+  assert.equal(make([{ ...pay('Visa'), own: true }], {}, { accounts: [] }).blind.total, 0);
 });
 
 test('a transfer to an account you said is yours is not spending, nor is what comes back from it', () => {

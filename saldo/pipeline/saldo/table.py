@@ -22,11 +22,21 @@ def money(text):
     return [pesos(x) for x in re.findall(MONEY, text)]
 
 
+CHARGED = r'comision|mantencion|impuesto|seguro|\bprima\b|\binteres'
+CARD = r'(?:tarjeta|\btc\b|\bvisa\b|mastercard|\bcmr\b)'
+DEBT = re.compile(rf'(?:pago|abono|cargo).{{0,30}}{CARD}|{CARD}.{{0,12}}pago|\ba (?:la )?tarjeta|(?:pago|abono|amortiza|traspaso|transf).{{0,24}}linea (?:de )?cred')
+
+
+def pays_debt(s):
+    """Money that goes to a card or a credit line, or comes from the line. What it bought is in the card's own statement."""
+    return bool(DEBT.search(s)) and not re.search(CHARGED + r'|debito|\bcon tarjeta', s)
+
+
 def kind_of(text, amount):
     s = clean(text)
     if re.search(r'fintual|\bfondos? mutuos?\b|\baporte\b.{0,20}\bfondo|\brescate\b', s):
         return 'invest' if amount < 0 else 'divest'
-    if re.search(r'pago.{0,12}(?:tarjeta|\btc\b)|(?:tarjeta|\btc\b).{0,12}pago|\ba (?:la )?tarjeta de credito', s):
+    if pays_debt(s):
         return 'card_payment'
     if re.search(r'transf|traspaso|\btef\b|\bgiro\b|cajero', s):
         return 'transfer'

@@ -19,6 +19,7 @@ const TERMS = [
   'spend',
   'saved',
   'invested',
+  'cards',
 ];
 
 export const monthOf = (day) => new Date(day * 86400000).toISOString().slice(0, 7);
@@ -28,8 +29,6 @@ export function nextMonth(month) {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 const isCard = (account) => /:(card|line|loan):/.test(account);
-/** A card you pay and whose statements Saldo does not have: the payment is all that is known of what you bought. */
-export const UNSEEN = 'Card without statements';
 const decided = (m, answers) => m.keys.map((k) => answers?.[k]).find((v) => v !== undefined);
 
 /** A payer's name without the words banks add around it. */
@@ -167,11 +166,11 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     months.get(month) ?? months.set(month, { month, ...zero(), rows: [], days: {} }).get(month);
   const sent = [];
   /** The movements behind the figures that have no purchases of their own. */
-  const items = { pay: [], invested: [], fees: [], refunds: [] };
+  const items = { pay: [], invested: [], fees: [], refunds: [], cards: [] };
   const put = (kind, m, value) =>
     items[kind].push({ key: m.key, day: m.day, shop: m.shop, account: m.account, value });
   const categories = new Map(
-    [...CATEGORIES, UNSEEN].map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
+    CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
   );
   let approximate = false;
   let unconverted = 0;
@@ -183,20 +182,19 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         .map((k) => k.split(':')[0]),
     ),
   ];
+  /** Paying a card is never spending: what it bought is in its own statement. Without that statement its purchases are missing, and only this tells. */
+  const paysCard = (m) => m.kind === 'payment' && m.amount < 0 && !isCard(m.account);
   const unseen = (m) =>
-    m.kind === 'payment' &&
-    m.amount < 0 &&
-    !m.own &&
-    !isCard(m.account) &&
-    !issuers.some((b) => m.account.startsWith(`${b}:`) || plain(m.shop).includes(b.split('-')[0]));
+    !m.own && !issuers.some((b) => m.account.startsWith(`${b}:`) || plain(m.shop).includes(b.split('-')[0]));
+  const blind = { total: 0, rows: [] };
   const isPurchase = (m) =>
-    unseen(m) || m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
+    m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
   // What you said of a purchase is kept under the name it has in every statement that prints one of its instalments.
   const whole = wholePurchases(ledger.movements).map((m) => ({ ...m, key: m.keys[0] }));
   // Settled over everything, whatever the period shown, so that one month says the same alone and among others.
   const { back, unmatched } = settle(
     whole
-      .filter((m) => isPurchase(m) && !unseen(m) && !m.own && !decided(m, money.notSpending))
+      .filter((m) => isPurchase(m) && !m.own && !decided(m, money.notSpending))
       .map((m) => ({
         key: m.key,
         keys: m.keys,
@@ -256,6 +254,16 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       } else received.push({ key: m.key, day: m.day, shop: m.shop, account: m.account, amount: m.amount });
       continue;
     }
+    if (paysCard(m)) {
+      if (m.currency !== 'CLP') continue;
+      month.cards -= m.amount;
+      put('cards', m, -m.amount);
+      if (unseen(m)) {
+        blind.total -= m.amount;
+        blind.rows.push({ key: m.key, day: m.day, shop: m.shop, account: m.account, value: -m.amount });
+      }
+      continue;
+    }
     if (m.kind === 'invest' || m.kind === 'divest') {
       month.invested -= m.amount;
       put('invested', m, -m.amount);
@@ -293,7 +301,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       put('fees', m, gap);
       spent(gap);
     } else if (purchase) {
-      const name = unseen(m) ? UNSEEN : categoryOf(m, money);
+      const name = categoryOf(m, money);
       const settled = back.get(m.key);
       const paid = settled?.amount ?? 0;
       month.gross += value;
@@ -401,6 +409,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
   for (const list of Object.values(items)) list.sort((a, b) => b.day - a.day);
   return {
     items,
+    blind,
     owed: { rows: owed, total: owed.reduce((n, r) => n + r.due, 0) },
     back: {
       rows: everything.filter((r) => r.paidBack > 0).sort((a, b) => b.paidBack - a.paidBack || b.day - a.day),
@@ -408,7 +417,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       unmatched: [...unmatched].reduce((n, [month, left]) => n + (months.has(month) ? left : 0), 0),
     },
     /** Purchases you have not said anything about, the dearest first. */
-    open: everything.filter((r) => !r.why && r.category !== 'Fees' && r.category !== UNSEEN).sort(byCost),
+    open: everything.filter((r) => !r.why && r.category !== 'Fees').sort(byCost),
     rows: everything,
     received: received.sort((a, b) => b.amount - a.amount),
     months: list,

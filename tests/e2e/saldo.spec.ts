@@ -503,7 +503,7 @@ test('your pay gives the savings rate, and what you correct changes every figure
   await need(page, 'Find your pay');
   await expect(page.getByText('Which of these deposits is your pay?')).toBeVisible();
   await page.click('nav a[href="#home"]');
-  await expect(month(page, 'Nov 2026')).toContainText('$1.955.256');
+  await expect(month(page, 'Nov 2026')).toContainText('$1.704.756');
   await need(page, 'Find your pay');
   await page.getByRole('button', { name: /JUAN ROJAS .*1\.250\.000/ }).click();
   await expect(page.locator('.queue')).not.toContainText('Find your pay');
@@ -514,18 +514,20 @@ test('your pay gives the savings rate, and what you correct changes every figure
   await page.getByRole('button', { name: 'This was not spending' }).click();
   await expect(deep(page).locator('.purchase', { hasText: 'HOTEL LEJANO' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(month(page, 'Nov 2026')).toContainText('$412.131');
-  await expect(month(page, 'Nov 2026')).toContainText('-106,1%');
+  await expect(month(page, 'Nov 2026')).toContainText('$161.631');
+  await expect(month(page, 'Nov 2026')).toContainText('19,2%');
 
   // It survives a new update, and can be taken back.
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await page.click('nav a[href="#home"]');
-  await expect(month(page, 'Nov 2026')).toContainText('$412.131');
+  await expect(month(page, 'Nov 2026')).toContainText('$161.631');
   await expect(month(page, 'Nov 2026')).toContainText('$200.000');
   await page.locator('.columns [data-month="2026-11"]').click();
   await page.getByRole('button', { name: 'How own spend adds up' }).click();
+  // The three card payments of that month are shown apart, outside the total.
+  await expect(deep(page).getByRole('button', { name: /^Paid to your cards/ })).toContainText('$280.500');
   await deep(page)
     .getByRole('button', { name: /Sent to other people/ })
     .click();
@@ -969,7 +971,7 @@ test('a book from an older Saldo waits for one update, which reads everything ag
     const body = await (await route.fetch()).text();
     return route.fulfill({
       contentType: 'application/json',
-      body: old ? body.replace('VERSION = 6', 'VERSION = 5') : body,
+      body: old ? body.replace('VERSION = 7', 'VERSION = 6') : body,
     });
   });
   await open(page, undefined, true);

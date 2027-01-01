@@ -11,6 +11,7 @@ from saldo.pdf import Locked, Unreadable, unlock
 from saldo.reading import adds_up, slug, statements
 from saldo.run import Run as TheirRun
 from saldo.run import a_statement
+from saldo.table import kind_of
 from saldo.templates import find
 
 D = lambda d, m=12, y=2026: day(y, m, d)
@@ -170,6 +171,17 @@ class Templates(unittest.TestCase):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
 
 
+class Debt(unittest.TestCase):
+    def test_paying_a_debt_is_never_a_purchase_or_a_transfer_to_someone(self):
+        for text in ('Transf a TARJETA DE CREDITO VISA', 'Cargo por abono/pago de tarjeta de crédito terminada en 0000', 'CARGO POR PAGO TC', 'PAGO TC NACIONAL', 'PAGO AUTOMATICO TARJETA CREDITO', 'Pago Visa Internet',
+                     'PAGO MASTERCARD', 'Pago tarjeta CMR', 'Abono a tarjeta', 'TRASPASO A LINEA DE CREDITO', 'Pago Linea de Credito', 'AMORTIZACION LINEA CREDITO', 'Abono a Linea Cred.'):
+            self.assertEqual(kind_of(text, -1000), 'card_payment', text)
+        self.assertEqual(kind_of('TRASPASO DESDE LINEA DE CREDITO', 1000), 'card_payment')  # borrowed, not earned
+        for text, kind in (('COMPRA CON TARJETA DE DEBITO JUMBO', 'purchase'), ('PAGO CON TARJETA DEBITO', 'purchase'), ('COMISION MANTENCION TARJETA DE CREDITO', 'fee'), ('Cargos Seguro por Linea Cred. Cta.', 'fee'),
+                           ('IMPUESTO LINEA DE CREDITO', 'fee'), ('INTERESES LINEA DE CREDITO', 'interest'), ('PAGO SERVIPAG LUZ', 'purchase'), ('Transf a Juan Rojas', 'transfer')):
+            self.assertEqual(kind_of(text, -1000), kind, text)
+
+
 class Arithmetic(unittest.TestCase):
     def test_both_add_up(self):
         for text in (CARD, ACCOUNT):
@@ -319,4 +331,4 @@ class TheRun(unittest.TestCase):
         run = Run(json.dumps({'version': 4, 'read': TODAY, 'facts': {'statements': [{'odd': 1}], 'payslips': {}, 'others': ['x:0']}}), TODAY, '[]')
         run.begin()
         book = json.loads(run.finish())
-        self.assertEqual((book['version'], book['facts']['statements'], book['facts']['others']), (6, [], []))
+        self.assertEqual((book['version'], book['facts']['statements'], book['facts']['others']), (7, [], []))

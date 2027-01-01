@@ -247,7 +247,7 @@ const firstDay = () => {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - MONTHS + 1, 1) / 86400000;
 };
 /** The book was made by this version, from statements alone. An older one waits for the next update. */
-const VERSION = 6;
+const VERSION = 7;
 const current = () => state.ledger?.version === VERSION;
 /** Saves one of your decisions about the money, and shows the figures again. */
 async function decide(message, change, key) {
@@ -1204,7 +1204,7 @@ function addPdfs() {
   sheet.showModal();
 }
 /** The way this version works out the book. MADE in run.py says the same. */
-const MADE = 6;
+const MADE = 7;
 /** An earlier version worked the book out differently. The same facts give the new one. */
 async function bringUpToDate() {
   if (!current() || state.ledger.made === MADE || updating) return;

@@ -184,6 +184,15 @@ export const spentView = (month) => (app) => {
   };
 };
 
+/** Cards paid without a statement to read: their purchases are in no figure, and it has to be said. */
+export const blindNote = ({ blind }) =>
+  blind.total > 0 &&
+  h(
+    'p',
+    { class: 'hint' },
+    `${money(blind.total)} went to a card whose statements Saldo does not have. What you bought with it is missing here.`,
+  );
+
 export const addsUpView = (month) => (app) => {
   const { total } = app.now.of(month);
   const line = (label, value, view) =>
@@ -198,6 +207,16 @@ export const addsUpView = (month) => (app) => {
       line('Sent to other people', total.sent, sentView(month)),
       line('Account fees', total.fees, itemsView('fees', month)),
       sumLine('Own spend', total.spend, true),
+      total.cards > 0 && [
+        h('h3', { class: 'minor' }, 'Not part of it'),
+        drill(
+          'Paid to your cards',
+          total.cards,
+          () => app.open(itemsView('cards', month)),
+          'Debt, not spending',
+        ),
+      ],
+      blindNote(app.now.of(month)),
       total.espp + total.wellbeing > 0 &&
         h(
           'p',
@@ -349,6 +368,10 @@ const ITEMS = {
   refunds: ['Refunds', 'Money shops gave back. It is taken out of what you spent.'],
   invested: ['Invested', 'Money put into investments, less what came out. It is never spending.'],
   pay: ['Your pay', 'The deposits that are your pay.'],
+  cards: [
+    'Paid to your cards',
+    'Never part of what you spent: the purchases are, in the month you made them.',
+  ],
 };
 export const itemsView = (kind, month) => (app) => {
   const r = app.now.of(month);
