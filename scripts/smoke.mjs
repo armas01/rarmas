@@ -18,7 +18,6 @@ const checks = [
   ['/saldo/', html, 'Saldo'],
   // GitHub Pages says text/x-vcard, the local server text/vcard.
   ['/rodo-armas.vcf', /^text\/(x-)?vcard/, 'BEGIN:VCARD'],
-  ['/cv/Rodo-Armas-CV.pdf', /^application\/pdf/, '%PDF-'],
   ['/robots.txt', /^text\/plain/, 'User-agent'],
   ['/sitemap-index.xml', /^(application|text)\/xml/, '<sitemapindex'],
   ['/og/pro.png', /^image\/png/, 'PNG'],

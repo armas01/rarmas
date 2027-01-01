@@ -63,7 +63,7 @@ The frames crop to fill, so keep the subject near the middle. No code change is 
 
 **A project that is not public yet.** While signed in, press Add project in the checklist on AI Designing and give it a name and, if it has one, a link (`https://…`, or a path on this site). It is stored only in the database; do not write its name in this repository. Its card on the Professional page is marked Private; a summary and status show only if set on its row in `sitio_proyectos`.
 
-**CV.** To update it, replace `public/cv/Rodo-Armas-CV.pdf` with the new PDF, keeping the file name so existing links work. It is served exactly as supplied.
+**CV.** Private for now: no PDF in `public/`, and `links.cvUrl` in `src/data/site.json` is `null`, which hides every CV button. Anything under `public/` can be downloaded by anyone.
 
 **Link previews.** After changing headlines or the card, run `npm run og`.
 

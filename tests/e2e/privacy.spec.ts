@@ -74,9 +74,7 @@ for (const p of pages) {
   });
 }
 
-test('the local server names the type of the PDF and the contact file', async ({ request }) => {
-  const pdf = await request.get('/cv/Rodo-Armas-CV.pdf');
-  expect(pdf.headers()['content-type']).toBe('application/pdf');
+test('the local server names the type of the contact file', async ({ request }) => {
   const vcf = await request.get('/rodo-armas.vcf');
   expect(vcf.headers()['content-type']).toContain('text/vcard');
 });
@@ -109,7 +107,6 @@ const fixtures: Record<string, string> = {
   'privacy/index.html': '<p>Do Not Track</p>',
   'saldo/index.html': '<title>Saldo</title>',
   'rodo-armas.vcf': 'BEGIN:VCARD',
-  'cv/Rodo-Armas-CV.pdf': '%PDF-1.4',
   'robots.txt': 'User-agent: *',
   'sitemap-index.xml': '<sitemapindex/>',
   'og/pro.png': 'PNG',
@@ -161,7 +158,7 @@ test.describe('smoke test', () => {
 
   test('passes when every file is served', async () => {
     const run = await smokeFolder(await folder(fixtures));
-    expect(run.out).toContain('All 12 checks passed');
+    expect(run.out).toContain('All 11 checks passed');
     expect(run.code).toBe(0);
   });
 
@@ -174,17 +171,17 @@ test.describe('smoke test', () => {
       await writeFile(join(root, 'ai-designing/index.html'), fixtures['ai-designing/index.html']);
     }
     const run = await smokeFolder(root);
-    expect(run.out).toContain('All 12 checks passed');
+    expect(run.out).toContain('All 11 checks passed');
     expect(run.code).toBe(0);
   });
 
   test('fails when a file comes with the wrong type', async () => {
     // same bytes under a name the server has no type for
     const root = await folder(fixtures);
-    const { url, server } = await serve(root, { '.pdf': 'application/octet-stream' });
+    const { url, server } = await serve(root, { '.vcf': 'application/octet-stream' });
     try {
       const run = await smoke(url);
-      expect(run.out).toContain('/cv/Rodo-Armas-CV.pdf: content type');
+      expect(run.out).toContain('/rodo-armas.vcf: content type');
       expect(run.code).toBe(1);
     } finally {
       server.close();
