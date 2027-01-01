@@ -12,20 +12,25 @@ def _first(lines, label, find):
 
 
 def checking(lines):
-    where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte peso', clean(l))), None)
+    """The design of October 2026 and the one before it, which names the plan where the new one says PESO."""
+    where = next((i for i, l in enumerate(lines) if re.search(r'\bcta cte \S', clean(l))), None)
     period = next((d for l in lines[:20] if len(d := find_days(l)) == 2), None)
-    summary = next((numbers(lines[i + 1]) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), [])
-    if where is None or not period or len(summary) < 2:
+    totals = next((lines[i + 1] for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial.*saldo final', clean(l))), '')
+    summary = numbers(totals)
+    if where is None or not period or len(summary) < 2 or re.search(r',\d\d\b', totals):
         return None
     number = re.search(r'(?<!\d)\d-\d{3}-\d\d-\d{5}-\d(?!\d)', ' '.join(lines[where:where + 3]))
-    moved = table(lines, period[1])
+    # The fees are in the detail, and once more in a summary below it.
+    below = next((i for i, l in enumerate(lines) if 'resumen de comisiones' in clean(l)), len(lines))
+    moved = table(lines[:below], period[1])
     if not number or moved is None:
         return None
     rows = []
     for day, amount, text in moved:
-        # The branch and a document number come first; everything else is the description.
-        document = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
-        text = text[document.end():] if document else re.split(r'\s{3,}', text)[0]
+        # The branch and, mostly, an operation number come first. Another number may come last.
+        text = re.sub(r'\s{3,}\d+$', '', text)
+        operation = re.match(r'(?:\S+(?: \S+)?\s{2,})?\d{8,}\s', text)
+        text = text[operation.end():] if operation else re.split(r'\s{3,}', text, maxsplit=1)[-1]
         rows.append((day, amount, ' '.join(text.split()), kind_of(text, amount), amount))
     return account('checking', re.sub(r'\D', '', number[0])[-4:], *period, summary[0][2], summary[-1][2], rows)
 

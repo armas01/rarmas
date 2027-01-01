@@ -48,6 +48,16 @@ class SantanderAccount(unittest.TestCase):
         self.assertEqual((a['type'], a['ending'], a['start'], a['end'], a['opening'], a['closing']), ('checking', '3344', D(1), D(9), 10000, 60000))
         self.assertEqual(rows(a), [(D(2), 'transfer', 1250000, 'TRANSFERENCIA DE JUAN ROJAS'), (D(5), 'transfer', -1200000, 'Transf a cuenta otro banco')])
 
+    def test_the_design_until_september_2026(self):
+        a = read(layouts.SANTANDER_ACCOUNT_OLD)
+        self.assertEqual((a['ending'], a['start'], a['end'], a['opening'], a['closing']), ('3344', D(31, 7), D(31, 8), 200000, 32500))
+        self.assertEqual(rows(a), [(D(3, 8), 'invest', -150000, 'Transf a Fintual Adm ge'), (D(10, 8), 'card_payment', -45000, 'Transf a TARJETA DE CREDITO VISA'),
+                                   (D(12, 8), 'transfer', 30000, 'Transf. Juan Rojas Uno'), (D(31, 8), 'fee', -2500, 'COM.MANTENCION PLAN')])
+        self.assertTrue(adds_up(statements(find(layouts.SANTANDER_ACCOUNT_OLD.splitlines(), 'Santander'), 'x', TODAY)))
+
+    def test_an_account_with_cents_is_not_in_pesos(self):
+        self.assertIsNone(read(layouts.SANTANDER_ACCOUNT_OLD.replace('32.500', '32.500,00')))
+
     def test_a_name_with_an_x_does_not_hide_the_number(self):
         self.assertEqual(read(ACCOUNT.replace('ANA SOTO', 'ALEXA XU'))['ending'], '3344')
 
@@ -69,7 +79,7 @@ class Templates(unittest.TestCase):
 
     def test_only_these_two_are_supported(self):
         got = [n for n, t in vars(layouts).items() if n.isupper() and isinstance(t, str) and any(read(t, s) for s in ('', 'Santander', 'BICE'))]
-        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_CARD'])
+        self.assertEqual([n for n in got if n.startswith('SANTANDER')], ['SANTANDER_ACCOUNT', 'SANTANDER_ACCOUNT_OLD', 'SANTANDER_CARD'])
         for name, sender in (('CHILE_ACCOUNT', 'Banco de Chile'), ('BICE_ACCOUNT', 'BICE'), ('TENPO_CARD', 'Tenpo'), ('CMR_CARD', 'Falabella'), ('FINTUAL_VALUE', 'Fintual')):
             self.assertIsNone(read(getattr(layouts, name), sender), name)
 

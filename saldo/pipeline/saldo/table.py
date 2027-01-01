@@ -4,7 +4,6 @@ from .text import clean, near_day, pesos, to_day
 
 NUMBER = re.compile(r'\$?\s*-?\s*\$?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d\d)?')
 ROW = re.compile(r'^\s{0,12}(\d\d)[/-](\d\d)(?:[/-](\d{4}|\d\d))?(?!\d)\s*')
-REACH = 12
 MONEY = r'-?\d{1,3}(?:\.\d{3})+|-?\d+'
 
 
@@ -27,7 +26,7 @@ def kind_of(text, amount):
     s = clean(text)
     if re.search(r'fintual|\bfondos? mutuos?\b|\baporte\b.{0,20}\bfondo|\brescate\b', s):
         return 'invest' if amount < 0 else 'divest'
-    if re.search(r'pago.{0,12}(?:tarjeta|\btc\b)|(?:tarjeta|\btc\b).{0,12}pago', s):
+    if re.search(r'pago.{0,12}(?:tarjeta|\btc\b)|(?:tarjeta|\btc\b).{0,12}pago|\ba (?:la )?tarjeta de credito', s):
         return 'card_payment'
     if re.search(r'transf|traspaso|\btef\b|\bgiro\b|cajero', s):
         return 'transfer'
@@ -41,7 +40,7 @@ def kind_of(text, amount):
 
 
 def columns(lines):
-    """The header line, and where the columns of money out, money in and balance end."""
+    """The header line, and where the columns of money out, money in and balance start."""
     for i, line in enumerate(lines):
         cells = phrases(line)
         names = [clean(t) for _, _, t in cells]
@@ -49,8 +48,8 @@ def columns(lines):
             continue
         ins = next((k for k, n in enumerate(names) if re.search(r'\babonos?\b|deposito', n)), None)
         if ins:
-            balance = next((cells[k][1] for k in range(ins + 1, len(cells)) if re.match(r'saldo', names[k])), None)
-            return i, {'out': cells[ins - 1][1], 'in': cells[ins][1], **({'balance': balance} if balance else {})}
+            balance = next((cells[k][0] for k in range(ins + 1, len(cells)) if re.match(r'saldo', names[k])), None)
+            return i, {'out': cells[ins - 1][0], 'in': cells[ins][0], **({'balance': balance} if balance else {})}
     return None
 
 
@@ -59,7 +58,7 @@ def table(lines, end):
     head = columns(lines)
     if not head:
         return None
-    at, ends = head
+    at, starts = head
     rows = []
     for line in lines[at + 1:]:
         m = ROW.match(line)
@@ -68,8 +67,9 @@ def table(lines, end):
             continue
         found, first = {}, len(line)
         for a, b, amount in numbers(line):
-            name = min(ends, key=lambda k: abs(ends[k] - b))
-            if a > m.end() and abs(ends[name] - b) <= REACH:
+            # Figures are not aligned with their heading, but they stay before the next one.
+            name = next((k for k in reversed(starts) if (a + b) / 2 >= starts[k]), None)
+            if name and a > m.end():
                 found[name], first = amount, min(first, a)
         if 'out' in found or 'in' in found:
             rows.append((day, found.get('in', 0) - found.get('out', 0), line[m.end():first].strip()))

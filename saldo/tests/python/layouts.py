@@ -27,6 +27,30 @@ SANTANDER_ACCOUNT = '\n'.join([
     '  INFORMACION DE LINEA DE CREDITO',
 ])
 
+# Until September 2026: the plan's name instead of PESO, rows without a document number, and the fees printed twice.
+SANTANDER_ACCOUNT_OLD = '\n'.join([
+    at((-8, 'SU EJECUTIVO DE CUENTA ES EJECUTIVOS DIGITALES 1 RUT BANCO')),
+    at((-8, 'SUCURSAL: SUCURSAL DIGITAL     WWW.EJEMPLO.CL')),
+    at((-98, 'CTA CTE PLAN')),
+    at((-6, 'ANA SOTO PRUEBA'), (-101, '0-000-11-22334-4'), (-120, '012 12345678')),
+    at((-64, '0123-A-B-45'), (-92, 'CARTOLA'), (-113, 'DESDE'), (-132, 'HASTA'), (-151, 'PAGINA')),
+    at((-96, '39'), (-111, '31/07/2026'), (-130, '31/08/2026'), (-151, '1 DE  1')),
+    at((-25, 'DETALLE DE MOVIMIENTOS'), (-116, 'SALDOS DIARIOS')),
+    at((-1, 'FECHA'), (-12, 'SUCURSAL'), (-48, 'DESCRIPCION'), (94, 'N° DCTO'), (116, 'CHEQUES Y OTROS'), (139, 'DEPOSITOS Y OTROS'), (158, 'SALDO')),
+    at((-105, 'CARGOS'), (-128, 'ABONOS')),
+    at((-0, '03/08'), (-10, 'O.Gerencia'), (-26, '0123456789 Transf a Fintual Adm ge'), (116, '150.000')),
+    at((-0, '10/08'), (-10, 'Agustinas'), (-26, '0123456789 Transf a TARJETA DE CREDITO VISA'), (116, '45.000'), (174, '5.000')),
+    at((-0, '12/08'), (-10, 'Agustinas'), (-26, '0123456789 Transf. Juan Rojas Uno'), (93, '1234567'), (152, '30.000'), (168, '35.000')),
+    at((-0, '31/08'), (-10, 'Agustinas'), (-26, 'COM.MANTENCION PLAN'), (116, '2.500')),
+    at((-26, 'Resumen de Comisiones')),
+    at((-26, '*********************')),
+    at((-0, '31/08'), (-10, 'Agustinas'), (-26, 'COM.MANTENCION PLAN'), (116, '2.500')),
+    '    INFORMACION DE CUENTA CORRIENTE',
+    at((-5, 'SALDO INICIAL'), (-30, 'DEPOSITOS'), (-51, 'OTROS ABONOS'), (-78, 'CHEQUES'), (-100, 'OTROS CARGOS'), (-126, 'IMPUESTOS'), (-149, 'SALDO FINAL')),
+    at((16, '200.000'), (37, '0'), (62, '30.000'), (83, '0'), (110, '197.500'), (132, '0'), (158, '32.500')),
+    '    INFORMACION DE LA LINEA DE CREDITO',
+])
+
 SANTANDER_FOREIGN = '\n'.join([
     at((-8, 'SU EJECUTIVO DE CUENTA ES EJECUTIVO SANTANDER RUT BANCO')),
     at((-99, 'CUENTA CORRIENTE MX')),
