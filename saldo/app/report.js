@@ -271,7 +271,7 @@ export function report({ ledger, money = {}, today, from = -Infinity }) {
     } else if (m.kind === 'refund' && m.amount > 0) {
       month.refunds += value;
       categories.get(categoryOf({ ...m, kind: 'purchase' }, money)).refunded += value;
-    } else if (m.kind === 'fee' || m.kind === 'interest') month.fees += value;
+    } else if (m.kind === 'fee' || m.kind === 'interest') month.fees += m.amount < 0 ? value : 0;
     else if (m.kind === 'transfer' && m.amount < 0 && !m.other) {
       month.sent += value;
       sent.push({ key: m.key, keys: m.keys, day: m.day, shop: m.shop, account: m.account, own: value });

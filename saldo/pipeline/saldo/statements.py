@@ -2,7 +2,7 @@
 import re
 from .card import read_card
 from .model import Statement
-from .table import after, maker, numbers, phrases, read_table, total
+from .table import ROW, after, maker, numbers, phrases, read_table, total
 from .text import cents, clean, find_day, find_days, near_day, pesos, to_date, to_day
 
 
@@ -207,7 +207,29 @@ def prepaid(lines, m):
     return s
 
 
-READERS = {'santander': santander, 'chile': chile, 'bice': bice, 'tenpo': prepaid, 'prex': prepaid, 'copec': prepaid}
+def falabella(lines, m):
+    """Banco Falabella's checking account. The office and a document number come before the description."""
+    last4 = _number(lines, r'numero de cuenta')
+    start, end = after(lines, r'\bdesde\b'), after(lines, r'\bhasta\b')
+    summary = next((numbers(lines[i + 1]) for i, l in enumerate(lines[:-1]) if re.search(r'saldo inicial\s+saldo final', clean(l))), None)
+    if not last4 or end is None or not summary or len(summary) < 2:
+        return None
+    make, rows = maker('falabella', 'checking', last4), []
+    for line in lines:
+        row = ROW.match(line)
+        printed = numbers(line[row.end():]) if row and row[3] else []
+        if len(printed) < 3:
+            continue
+        # Money out, money in and balance are always there, in this order, but not under their headings.
+        first = row.end() + printed[-3][0]
+        words = [t for _, _, t in phrases(line[row.end():first]) if re.search(r'[^\W\d]', t)]
+        day = to_day(row[3], row[2], row[1])
+        if day is not None:
+            rows.append(make(day, printed[-2][2] - abs(printed[-3][2]), words[-1] if words else ''))
+    return _finish(Statement('falabella', 'checking', last4, end, start), rows, summary[0][2], summary[1][2])
+
+
+READERS = {'falabella': falabella, 'santander': santander, 'chile': chile, 'bice': bice, 'tenpo': prepaid, 'prex': prepaid, 'copec': prepaid}
 
 
 def read_statement(lines, m):

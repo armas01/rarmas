@@ -83,5 +83,6 @@ def read_lines(data, password):
         raise Unreadable('no text')
     lines = []
     for i, text in enumerate(texts):
-        lines += [f'=== page {i + 1}'] * (i > 0) + text.splitlines()
+        # Some banks put a tab or a hard space between words. Same length, so the columns stay.
+        lines += [f'=== page {i + 1}'] * (i > 0) + text.replace('\t', ' ').replace('\xa0', ' ').splitlines()
     return lines

@@ -35,7 +35,7 @@ def kind_of(text, amount):
         return 'payment'
     if re.search(r'transf|traspaso|\btef\b|\bgiro\b|cajero', s):
         return 'transfer'
-    if re.search(r'\binteres', s):
+    if re.search(r'\binteres|^ganancia\b', s):
         return 'interest'
     if re.search(r'comision|mantencion|impuesto|seguro|\bprima\b', s):
         return 'fee' if amount < 0 else 'refund'
@@ -51,7 +51,7 @@ def columns(lines):
         names = [clean(t) for _, _, t in cells]
         if not names or 'fecha' not in names[0]:
             continue
-        ins = next((k for k, n in enumerate(names) if re.search(r'abonos|deposito', n)), None)
+        ins = next((k for k, n in enumerate(names) if re.search(r'\babonos?\b|deposito', n)), None)
         if ins:
             balance = next((cells[k][1] for k in range(ins + 1, len(cells)) if re.match(r'saldo', names[k])), None)
             return i, cells[ins - 1][1], cells[ins][1], balance

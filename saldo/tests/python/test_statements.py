@@ -95,6 +95,22 @@ class Accounts(unittest.TestCase):
         self.check(read('no-reply@tenpo.cl', layouts.TENPO_ACCOUNT), ('tenpo', 'prepaid', '4321'), (D(1, 11), D(30, 11)), 600, 7100,
                    [(D(5, 11), 'transfer', 9000), (D(9, 11), 'purchase', -2500)])
 
+    def test_the_older_tenpo_with_tabs(self):
+        lines = '\n'.join(read_lines(make_pdf(layouts.TENPO_ACCOUNT_OLD), ''))
+        for name, text in (('as text', layouts.TENPO_ACCOUNT_OLD.replace('\t', ' ')), ('as a pdf', lines)):
+            with self.subTest(name):
+                s = read('no-reply@tenpo.cl', text)
+                self.check(s, ('tenpo', 'prepaid', '4321'), (D(1, 11), D(30, 11)), 1000, 21005,
+                           [(D(2, 11), 'transfer', 50000), (D(3, 11), 'interest', 5), (D(4, 11), 'transfer', -10000), (D(5, 11), 'payment', -20000)])
+                self.assertEqual(s.rows[0].shop, 'Transferencia de Luis Prueba')
+
+    def test_falabella(self):
+        s = read('cartoladigital@bancofalabella.cl', layouts.FALABELLA_ACCOUNT)
+        self.check(s, ('falabella', 'checking', '8901'), (D(1, 11), D(30, 11)), 9500, 12000,
+                   [(D(3, 11), 'purchase', -2500), (D(20, 11), 'transfer', 5000)])
+        self.assertEqual(s.rows[0].shop, 'COMPRA. KIOSCO CUATRO')
+        self.assertIs(read('cartoladigital@bancofalabella.cl', layouts.FALABELLA_ACCOUNT.replace('$2.500', '$2.600')).adds_up, False)
+
     def test_copec(self):
         self.check(read('cartola@copecpay.cl', layouts.COPEC_ACCOUNT), ('copec', 'prepaid', '7788'), (D(1, 11), D(30, 11)), 1000, 6000,
                    [(D(3, 11), 'credit', 20000), (D(4, 11), 'purchase', -15000)])
@@ -224,7 +240,7 @@ def make_pdf(text, password=None, algorithm='RC4-40', pages=1):
         page[NameObject('/Resources')] = DictionaryObject({NameObject('/Font'): DictionaryObject({NameObject('/F1'): font})})
         out = []
         for i, line in enumerate(text.splitlines()):
-            for start, piece in ((m.start(), m.group()) for m in __import__('re').finditer(r'\S+(?: \S+)*', line)):
+            for start, piece in ((m.start(), m.group()) for m in __import__('re').finditer(r'\S+(?:[ \t]\S+)*', line)):
                 safe = piece.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
                 out.append(f'BT /F1 8 Tf {20 + start * 4.8:.1f} {970 - i * 12} Td ({safe}) Tj ET')
         stream = DecodedStreamObject()

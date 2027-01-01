@@ -117,6 +117,40 @@ TENPO_ACCOUNT = '\n'.join([
     at((-40, '$ 2.500'), (-65, '$ 9.000'), (-90, '$ 7.100')),
 ])
 
+# Until March 2026 Tenpo put a tab between words, and a daily gain for the money kept there.
+TENPO_ACCOUNT_OLD = '\n'.join([
+    at((-40, 'CARTOLA\tMENSUAL\tDE\tMOVIMIENTOS')),
+    at((-0, 'Emisión'), (-43, '01/12/2026'), (-113, 'Cartola'), (-132, '9')),
+    at((-0, 'Tarjeta\tMastercard'), (-43, '512345XXXXXX4321'), (-113, 'Desde'), (-132, '01/11/2026')),
+    at((-0, 'Moneda'), (-43, 'Pesos\tchilenos'), (-113, 'Hasta'), (-132, '30/11/2026')),
+    at((-0, 'Fecha'), (-15, 'Descripción'), (-87, 'Tipo'), (120, 'Cargos'), (138, 'Abonos')),
+    at((-0, '02/11'), (-15, 'Transferencia\tde\tLuis\tPrueba'), (-87, 'Carga\tde\tsaldo'), (138, '$\t50.000')),
+    at((-0, '03/11'), (-15, 'Ganancia\tdiaria\tal\t02/11/2026'), (-87, 'Carga\tde\tsaldo'), (138, '$\t5')),
+    at((-0, '04/11'), (-15, 'Transferencia\ta\tAna\tSoto'), (-87, 'Inversión'), (122, '$\t10.000')),
+    at((-0, '05/11'), (-15, 'Pago\ttarjeta\tde\tcrédito'), (-87, 'Inversión'), (122, '$\t20.000')),
+    '=== page 2',
+    at((-15, 'Total\tcargos'), (-57, 'Total\tabonos'), (-103, 'Saldo\tdisponible\t(*)')),
+    at((-18, '$\t30.000'), (-65, '$\t50.005'), (-112, '$\t21.005')),
+])
+
+FALABELLA_ACCOUNT = '\n'.join([
+    at((-137, 'SR (A)')),
+    at((-136, 'Numero de Cuenta                           :  01-234-567890-1')),
+    at((-136, 'Oficina                                               :  001SUCURSAL UNO')),
+    at((-136, 'Fecha  desde                                   :  01/11/2026   Hasta : 30/11/2026')),
+    'RESUMEN DEL PERIODO',
+    'Resumen de Saldos',
+    at((-21, 'Saldo Inicial'), (-82, 'Saldo Final'), (-141, 'Retenciones'), (-185, 'Saldo Disponible')),
+    at((-27, '$9.500'), (-102, '$12.000'), (-178, '$0'), (-250, '$12.000')),
+    at((-24, 'Depósitos'), (-81, 'Otros Abonos'), (-142, 'Cheques')),
+    at((-31, '$0'), (-107, '$5.000'), (-183, '$0')),
+    'MOVIMIENTOS',
+    at((-4, 'Fecha'), (-26, 'Oficina'), (-48, 'N° Documento'), (-86, 'Descripción'), (-132, 'Cargo'), (-161, 'Abono'), (-191, 'Saldo')),
+    at((-2, '03/11/2026'), (-17, 'SUCURSAL CENTRO'), (-79, '0'), (-85, 'COMPRA. KIOSCO CUATRO'), (163, '$2.500'), (207, '$0'), (252, '$7.000')),
+    at((-2, '20/11/2026'), (-17, 'SUCURSAL CENTRO'), (-79, '7'), (-85, 'TRANSFERENCIA DE LUIS PRUEBA'), (163, '$0'), (207, '$5.000'), (252, '$12.000')),
+    'Entenderemos   aprobado   este   estado   de   cuenta',
+])
+
 COPEC_ACCOUNT = '\n'.join([
     at((-40, 'CARTOLA MENSUAL DE MOVIMIENTOS')),
     at((-5, 'Correo'), (-30, 'ana@example.cl'), (-70, 'Periodo Cartola         Desde      01-11-2026')),

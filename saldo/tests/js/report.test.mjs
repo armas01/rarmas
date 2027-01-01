@@ -318,6 +318,11 @@ test('a category needs evidence', () => {
   );
 });
 
+test('interest the bank pays you is neither a fee nor pay', () => {
+  const r = make([m('2026-11-02', 'interest', 500), m('2026-11-03', 'interest', -300)]);
+  assert.deepEqual([r.total.fees, r.total.pay, r.total.spend, r.received], [300, 0, 300, []]);
+});
+
 const buy = (iso, amount, shop) => m(iso, 'purchase', -amount, { ...card, shop });
 
 test('what was paid back, by whom and in which month', () => {
