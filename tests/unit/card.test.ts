@@ -17,7 +17,7 @@ describe('card', () => {
     const v = buildVCard();
     expect(v.startsWith('BEGIN:VCARD\r\nVERSION:3.0\r\n')).toBe(true);
     expect(v.trimEnd().endsWith('END:VCARD')).toBe(true);
-    expect(v).toContain('EMAIL;TYPE=INTERNET,PREF:rodoarmas@gmail.com');
+    expect(v).toContain('EMAIL;TYPE=INTERNET,PREF:contact@rarmas.cl');
     expect(v).toContain('instagram.com/rodo_armass');
     expect(v).not.toMatch(/^TEL/m);
   });

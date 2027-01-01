@@ -36,6 +36,9 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     </div>
     <div class="copy">
       <p>© {year} Rodo Armas</p>
+      <button type="button" class="privacy" data-cookie-preferences hidden>
+        {content.ui.visitor.preferences}
+      </button>
       <a class="privacy" href={privacyHref}>
         {content.ui.privacy}
       </a>
@@ -97,6 +100,17 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     justify-content: center;
     min-width: 44px;
     min-height: 44px;
+  }
+  button.privacy {
+    padding: 0 var(--space-4) 0 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button[hidden] {
+    display: none;
   }
   .privacy:hover {
     color: var(--text);

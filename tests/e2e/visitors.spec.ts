@@ -10,7 +10,15 @@ test.use({ serviceWorkers: 'block' });
 const SITE = 'https://rarmas.cl';
 interface Call {
   name: string;
-  args: { token: string; pasos?: string[]; nombre?: string; origen?: string | null; evento?: string | null };
+  args: {
+    token: string;
+    utm?: object | null;
+    entrada?: string;
+    pasos?: string[];
+    nombre?: string;
+    origen?: string | null;
+    evento?: string | null;
+  };
 }
 
 async function live(page: Page, baseURL: string, opts: { fail?: string[] } = {}): Promise<Call[]> {
@@ -37,7 +45,7 @@ test('accepting creates the token and saves the name', async ({ page, baseURL })
   expect(await token(page)).toBeUndefined();
   expect(calls).toEqual([]);
 
-  await box(page).getByRole('button', { name: 'Accept' }).click();
+  await box(page).getByRole('button', { name: 'Accept cookies' }).click();
   const cookie = (await token(page))!;
   expect(cookie.value).toMatch(/^[0-9a-f-]{36}$/);
   expect(cookie.secure).toBe(true);
@@ -53,6 +61,72 @@ test('accepting creates the token and saves the name', async ({ page, baseURL })
   await expect(page.getByText('Good to meet you, Ana.')).toBeVisible();
   expect(calls[1]).toEqual({ name: 'visita_nombre', args: { token: cookie.value, nombre: 'Ana' } });
   await expect(box(page)).toBeHidden();
+});
+
+const byHand = (page: Page) => box(page).getByRole('checkbox', { name: /^Analytics/ });
+
+test('reviewing by hand and leaving analytics off creates nothing, for good', async ({ page, baseURL }) => {
+  const calls = await live(page, baseURL!);
+  await page.goto(`${SITE}/card/`);
+  await box(page).getByRole('button', { name: 'Review manually' }).click();
+  await expect(box(page).getByRole('checkbox', { name: /^Necessary/ })).toBeDisabled();
+  await expect(byHand(page)).not.toBeChecked();
+  await box(page).getByRole('button', { name: 'Save selection' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(box(page)).toBeHidden({ timeout: 6000 });
+  expect(await token(page)).toBeUndefined();
+  expect(calls).toEqual([]);
+  await page.evaluate(() => localStorage.removeItem('visitor:closed'));
+  await page.reload();
+  await page.waitForTimeout(2500);
+  await expect(box(page)).toBeHidden();
+});
+
+test('the choice can be changed from the foot of the page, and turning it off deletes', async ({
+  page,
+  baseURL,
+}) => {
+  const calls = await live(page, baseURL!);
+  await page.goto(`${SITE}/`);
+  await box(page).getByRole('button', { name: 'Close' }).click();
+  await expect(box(page)).toBeHidden();
+  const open = page.getByRole('button', { name: 'Cookie preferences' });
+  await open.click();
+  await byHand(page).check();
+  await box(page).getByRole('button', { name: 'Save selection' }).click();
+  const id = (await token(page))!.value;
+  await expect(page.getByLabel("Thanks! What's your name?")).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(box(page)).toBeHidden();
+  await open.click();
+  await expect(byHand(page)).toBeChecked();
+  await byHand(page).uncheck();
+  await box(page).getByRole('button', { name: 'Save selection' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  expect(calls.at(-1)).toEqual({ name: 'visita_borrar', args: { token: id } });
+  expect(await token(page)).toBeUndefined();
+});
+
+test('nobody else hears about the visit, before or after accepting', async ({ page, baseURL }) => {
+  const others = new Set<string>();
+  page.on('request', (r) => {
+    const { host, protocol } = new URL(r.url());
+    if (protocol.startsWith('http') && host !== 'rarmas.cl') others.add(host);
+  });
+  const calls = await live(page, baseURL!);
+  await page.goto(`${SITE}/?utm_source=linkedin&utm_campaign=Strategy+post&utm_other=x&met=Sample+Hack`);
+  await expect(box(page)).toBeVisible();
+  expect(calls).toEqual([]);
+  await box(page).getByRole('button', { name: 'Accept cookies' }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0].args).toMatchObject({
+    entrada: '/',
+    utm: { source: 'linkedin', campaign: 'Strategy post' },
+    evento: 'Sample Hack',
+  });
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await expect.poll(() => calls.flatMap((c) => c.args.pasos), { timeout: 15_000 }).toContain('scroll:90');
+  expect([...others]).toEqual([new URL(cfg.url).host]);
 });
 
 test('closing it creates nothing and it stays closed', async ({ page, baseURL }) => {
@@ -103,7 +177,7 @@ for (const [device, width, height, keyboard] of [
       await context.clearCookies();
       await page.goto(path);
       await page.evaluate(() => window.scrollTo(0, 400));
-      await box(page).getByRole('button', { name: 'Accept' }).tap();
+      await box(page).getByRole('button', { name: 'Accept cookies' }).tap();
       await expect(page.getByLabel("Thanks! What's your name?")).toBeFocused();
       await page.waitForTimeout(600);
       const at = (await box(page).boundingBox())!;
@@ -119,7 +193,7 @@ for (const [device, width, height, keyboard] of [
 test('a name that cannot be saved says so and can be tried again', async ({ page, baseURL }) => {
   await live(page, baseURL!, { fail: ['visita_nombre'] });
   await page.goto(`${SITE}/card/`);
-  await box(page).getByRole('button', { name: 'Accept' }).click();
+  await box(page).getByRole('button', { name: 'Accept cookies' }).click();
   await page.getByLabel("Thanks! What's your name?").fill('Ana');
   await box(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText("That didn't save. Try again.")).toBeVisible();
@@ -171,8 +245,14 @@ for (const width of [320, 1280])
     const at = (await box(page).boundingBox())!;
     expect(at.x).toBeGreaterThanOrEqual(0);
     expect(at.x + at.width).toBeLessThanOrEqual(width);
-    const results = await new AxeBuilder({ page }).include('[data-ask-visitor]').analyze();
-    expect(results.violations.map((v) => v.id)).toEqual([]);
+    const problems = async () =>
+      (await new AxeBuilder({ page }).include('[data-ask-visitor]').analyze()).violations.map((v) => v.id);
+    expect(await problems()).toEqual([]);
+    await box(page).getByRole('button', { name: 'Review manually' }).click();
+    const open = (await box(page).boundingBox())!;
+    expect(open.y).toBeGreaterThanOrEqual(0);
+    expect(open.y + open.height).toBeLessThanOrEqual(700);
+    expect(await problems()).toEqual([]);
   });
 
 test.describe('dashboard', () => {

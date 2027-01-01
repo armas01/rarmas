@@ -1,6 +1,7 @@
 // Draws the dashboard from its data and the current filters.
 import {
   LANES,
+  campaigns,
   change,
   fillDays,
   filterName,
@@ -14,6 +15,7 @@ import {
   opened,
   origins,
   plural,
+  scrolled,
   shortDay,
   stepText,
   summary,
@@ -434,6 +436,22 @@ export function draw(v: View, act: Actions): HTMLElement[] {
       bars(v, act, 'How far they get', 'Of those who opened the Professional page', journey(shown), readers),
       bars(v, act, 'Where they came from', 'The site before yours', origins(shown).slice(0, 7), shown.length),
       bars(v, act, 'What they opened', 'Links and projects', opened(shown).slice(0, 7), shown.length),
+      bars(
+        v,
+        act,
+        'How much they scroll',
+        'Of those who opened the Professional page',
+        scrolled(shown),
+        readers,
+      ),
+      bars(
+        v,
+        act,
+        'What the link was for',
+        'The campaign or event in it',
+        campaigns(shown).slice(0, 7),
+        shown.length,
+      ),
     ),
     peopleList(v, shown, act),
     stats,

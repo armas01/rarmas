@@ -241,6 +241,9 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
           </a>
         )}
       </nav>
+      <button type="button" class="hit privacy" data-cookie-preferences hidden>
+        {content.ui.visitor.preferences}
+      </button>
       <a class="hit privacy" href={privacyHref}>
         {content.ui.privacy}
       </a>
@@ -514,6 +517,15 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     font-weight: 500;
     border-radius: 8px;
     padding: 4px;
+  }
+  button.privacy {
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button[hidden] {
+    display: none;
   }
   .privacy:hover {
     color: var(--text);

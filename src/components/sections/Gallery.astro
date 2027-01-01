@@ -90,6 +90,8 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
   /* Full-width daylight, after all that night. */
   :global(#photos) {
     padding-block: 0;
+    /* Prints on their way in, and the range on phones, reach past the sides. */
+    overflow-x: clip;
   }
   .horizon {
     display: block;

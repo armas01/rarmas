@@ -690,15 +690,15 @@ test('email links open a chooser with mail app, Gmail, Outlook and copy', async 
   await expect(menu).toBeVisible();
   await expect(menu.locator('[data-email-opt="gmail"]')).toHaveAttribute(
     'href',
-    /mail\.google\.com.*rodoarmas%40gmail\.com/,
+    /mail\.google\.com.*contact%40rarmas\.cl/,
   );
   await expect(menu.locator('[data-email-opt="outlook"]')).toHaveAttribute(
     'href',
-    /outlook\.live\.com.*rodoarmas%40gmail\.com/,
+    /outlook\.live\.com.*contact%40rarmas\.cl/,
   );
   await menu.getByRole('button', { name: 'Copy address' }).click();
   await expect(menu.locator('[data-email-status]')).toHaveText('Address copied');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('rodoarmas@gmail.com');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('contact@rarmas.cl');
 });
 
 test.describe('card language', () => {
