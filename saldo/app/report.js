@@ -167,9 +167,18 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     months.get(month) ?? months.set(month, { month, ...zero(), rows: [], days: {} }).get(month);
   const sent = [];
   /** The movements behind the figures that have no purchases of their own. */
-  const items = { pay: [], invested: [], fees: [], refunds: [], cards: [] };
-  const put = (kind, m, value) =>
-    items[kind].push({ key: m.key, day: m.day, shop: m.shop, account: m.account, value });
+  const items = { pay: [], interest: [], invested: [], fees: [], refunds: [], cards: [] };
+  const put = (kind, m, value, more) =>
+    items[kind].push({
+      key: m.key,
+      keys: m.keys,
+      day: m.day,
+      month: monthOf(m.day),
+      shop: m.shop,
+      account: m.account,
+      value,
+      ...more,
+    });
   const categories = new Map(
     CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
   );
@@ -233,6 +242,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
           shop: m.shop,
           account: m.account,
           value: m.currency === 'CLP' ? Math.abs(m.amount) : 0,
+          amount: m.currency === 'CLP' ? m.amount : 0,
           ownTo,
         });
       continue;
@@ -250,9 +260,18 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         const of = slip?.month ?? monthOf(m.day);
         if (!only || only.has(of)) {
           at(of).pay += m.amount;
-          put('pay', m, m.amount);
+          put('pay', m, m.amount, { month: of, who: slip?.employer });
         }
-      } else received.push({ key: m.key, day: m.day, shop: m.shop, account: m.account, amount: m.amount });
+      } else
+        received.push({
+          key: m.key,
+          keys: m.keys,
+          day: m.day,
+          shop: m.shop,
+          account: m.account,
+          amount: m.amount,
+          kind: m.kind,
+        });
       continue;
     }
     if (paysCard(m)) {
@@ -281,6 +300,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         shop: m.shop,
         account: m.account,
         value: m.currency === 'CLP' ? Math.abs(m.amount) : 0,
+        amount: m.currency === 'CLP' ? m.amount : 0,
       });
       continue;
     }
@@ -299,7 +319,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       // What the statement does not itemise, so that the month still adds up to it.
       const gap = m.amount < 0 ? value : -value;
       month.fees += gap;
-      put('fees', m, gap);
+      put('fees', m, gap, { gap: true });
       spent(gap);
     } else if (purchase) {
       const name = categoryOf(m, money);
@@ -329,11 +349,15 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       c.paidBack += paid;
     } else if (m.kind === 'refund' && m.amount > 0) {
       month.refunds += value;
-      put('refunds', m, value);
+      const category = categoryOf({ ...m, kind: 'purchase' }, money);
+      put('refunds', m, value, { category });
       spent(-value);
-      categories.get(categoryOf({ ...m, kind: 'purchase' }, money)).refunded += value;
+      categories.get(category).refunded += value;
     } else if (m.kind === 'fee' || m.kind === 'interest') {
-      if (m.amount >= 0) continue;
+      if (m.amount >= 0) {
+        if (m.kind === 'interest' && !isCard(m.account)) put('interest', m, m.amount);
+        continue;
+      }
       month.fees += value;
       put('fees', m, value);
       spent(value);
@@ -353,10 +377,11 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     month.pay += p.espp - p.wellbeing;
     month.invested += p.espp;
     const day = dayOf(nextMonth(p.month)) - 1;
-    const slip = (kind, shop, value) =>
-      value && items[kind].push({ key: `${p.month}:${shop}`, day, shop, account: '', value });
-    slip('pay', 'ESPP, before your pay reached the bank', p.espp);
-    slip('pay', 'Wellbeing, paid back with your pay', -p.wellbeing);
+    const slip = (kind, shop, value, more) =>
+      value &&
+      items[kind].push({ key: `${p.month}:${shop}`, day, month: p.month, shop, account: '', value, ...more });
+    slip('pay', 'ESPP, before your pay reached the bank', p.espp, { who: 'ESPP shares' });
+    slip('pay', 'Wellbeing, paid back with your pay', -p.wellbeing, { who: p.employer, wellbeing: true });
     slip('invested', 'ESPP, from your payslip', p.espp);
   }
 

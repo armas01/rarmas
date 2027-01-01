@@ -269,6 +269,33 @@ class Pension(unittest.TestCase):
         self.assertEqual((a['balance'], a['gain'], a['until']), (1300000, None, None))
 
 
+class Payslips(unittest.TestCase):
+    def add(self, run, text, ref):
+        run.know(ref, '', 0)
+        self.assertEqual(json.loads(run.file(ref, make_pdf(text)))['state'], 'opened')
+        return json.loads(run.read(ref))
+
+    def test_what_was_paid_what_was_invested_before_and_what_was_paid_back(self):
+        run = Run('{}', TODAY, '[]')
+        said = self.add(run, layouts.PAYSLIP, 'a:0')
+        self.assertEqual((said['state'], said['kind'], said['day']), ('read', 'payslip', D(30, 11)))
+        [slip] = json.loads(run.finish())['facts']['payslips'].values()
+        # Of 300.000 of wellbeing, taxed like the rest, 240.000 reached the bank.
+        self.assertEqual(slip, {'month': '2026-11', 'net': 1800000, 'espp': 250000, 'wellbeing': 240000, 'employer': 'Empresa Inventada SpA', 'refs': ['a:0']})
+
+    def test_a_month_without_either_and_the_same_one_twice(self):
+        plain = '\n'.join(l for l in layouts.PAYSLIP.splitlines() if 'Espp' not in l and 'Wellbeing' not in l).replace('$ 1.800.000', '$ 2.050.000').replace('$ 750.000', '$ 500.000')
+        run = Run('{}', TODAY, '[]')
+        self.add(run, plain, 'a:0'), self.add(run, plain, 'b:0')
+        [slip] = json.loads(run.finish())['facts']['payslips'].values()
+        self.assertEqual((slip['net'], slip['espp'], slip['wellbeing'], slip['refs']), (2050000, 0, 0, ['a:0', 'b:0']))
+
+    def test_one_that_does_not_add_up_gives_no_figures(self):
+        run = Run('{}', TODAY, '[]')
+        self.assertEqual(self.add(run, layouts.PAYSLIP.replace('$ 750.000', '$ 700.000'), 'a:0')['state'], 'mismatch')
+        self.assertEqual(json.loads(run.finish())['facts']['payslips'], {})
+
+
 class Debt(unittest.TestCase):
     def test_paying_a_debt_is_never_a_purchase_or_a_transfer_to_someone(self):
         for text in ('Transf a TARJETA DE CREDITO VISA', 'Cargo por abono/pago de tarjeta de crédito terminada en 0000', 'CARGO POR PAGO TC', 'PAGO TC NACIONAL', 'PAGO AUTOMATICO TARJETA CREDITO', 'Pago Visa Internet',
@@ -278,6 +305,11 @@ class Debt(unittest.TestCase):
         for text, kind in (('COMPRA CON TARJETA DE DEBITO JUMBO', 'purchase'), ('PAGO CON TARJETA DEBITO', 'purchase'), ('COMISION MANTENCION TARJETA DE CREDITO', 'fee'), ('Cargos Seguro por Linea Cred. Cta.', 'fee'),
                            ('IMPUESTO LINEA DE CREDITO', 'fee'), ('INTERESES LINEA DE CREDITO', 'interest'), ('PAGO SERVIPAG LUZ', 'purchase'), ('Transf a Juan Rojas', 'transfer')):
             self.assertEqual(kind_of(text, -1000), kind, text)
+
+
+class TimeDeposit(unittest.TestCase):
+    def test_money_set_aside_is_invested_and_comes_back_as_yours(self):
+        self.assertEqual([kind_of(t, a) for t, a in (('DEPOSITO A PLAZO RENOVABLE', -1), ('VENCIMIENTO DEPOSITO A PLAZO', 1), ('Toma DAP 30 dias', -1), ('DEPOSITO EN EFECTIVO', 1))], ['invest', 'divest', 'invest', 'credit'])
 
 
 class Arithmetic(unittest.TestCase):

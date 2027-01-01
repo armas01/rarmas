@@ -610,12 +610,13 @@ test('today it reads Santander, BICE and Tenpo, and says the rest is not support
   await expect(page.locator('.scope')).toContainText('BICE: checking account, credit card and investments');
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
-  await expect(step(page, 'Read them')).toContainText('6 read and adding up, 7 not supported yet');
+  await expect(step(page, 'Read them')).toContainText('7 read and adding up, 6 not supported yet');
   const row = (name: string) => page.locator('.bank', { has: page.getByText(name, { exact: true }) });
   await expect(row('Santander')).toContainText('3 of 3');
   await expect(row('BICE')).toContainText('2 of 2');
   await expect(row('Tenpo')).toContainText('1 of 3'); // one is locked and another has no template
   await expect(row('Falabella')).toContainText('Not yet');
+  await expect(row('Payslips')).toContainText('1 of 1');
   await expect(row('BICE').locator('[data-look="left"]')).toHaveCount(1); // the market report
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(page.locator('.tile')).toHaveCount(6);

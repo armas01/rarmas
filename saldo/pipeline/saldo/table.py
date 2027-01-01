@@ -34,7 +34,7 @@ def pays_debt(s):
 
 def kind_of(text, amount):
     s = clean(text)
-    if re.search(r'fintual|\bfondos? mutuos?\b|\baporte\b.{0,20}\bfondo|\brescate\b', s):
+    if re.search(r'fintual|\bdeposito a plazo|\bdap\b|\bfondos? mutuos?\b|\baporte\b.{0,20}\bfondo|\brescate\b', s):
         return 'invest' if amount < 0 else 'divest'
     if pays_debt(s):
         return 'card_payment'
