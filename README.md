@@ -102,6 +102,10 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **PDFs added by hand** (payslips, statements that are not emailed) are kept with `byHand` and read again when the reader improves.
 
+**One update for Google.** `run.js` goes through nine steps: Gmail, Drive (`drive.js`), reading, saving, filing. Drive needs the Google Drive API turned on in the Google Cloud project and two permissions: `drive.readonly`, and `drive.file`, which lets Saldo add files but not change or delete any it did not make. It opens only `Personal/payslips` and `Personal/statements`. Without Drive the update goes on with Gmail. `tray.js` shows each statement found, while it happens.
+
+**What was paid back.** In order: what you said of a purchase, your rules, the wellbeing on your payslips (against gym purchases). `answers.js` reads answers such as “1,2,4 reimbursed”. All of it is in `state.money`.
+
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 
 To go back to an earlier version, revert the commit. An older Saldo opens the same vault and ignores what it does not know.

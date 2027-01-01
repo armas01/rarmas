@@ -405,7 +405,11 @@ export function accountsPage({
             : 'Saldo reads the statements and notices your banks already email you, on this device, and works out each balance.',
         ),
         button,
-        h('p', { class: 'quiet' }, 'Read-only access to Gmail. Nothing leaves this browser unencrypted.'),
+        h(
+          'p',
+          { class: 'quiet' },
+          'Saldo reads your bank emails and two folders in Drive, and files each statement there as your bank sent it.',
+        ),
       ),
     group('Cards', found.filter(isCard).sort(order)),
     group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),

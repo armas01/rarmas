@@ -3,7 +3,7 @@ import { bankName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { dollars, h, money, shortDay } from './dom.js';
 
-const monthName = (month, style = 'long') =>
+export const monthName = (month, style = 'long') =>
   new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-GB', {
     month: style,
     year: 'numeric',
@@ -11,10 +11,10 @@ const monthName = (month, style = 'long') =>
   });
 const percent = (rate) =>
   rate === null ? '–' : `${(rate * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const nameOf = (r) => r.shop || `${bankName(r.account.split(':')[0])} · no name given`;
 
-function table(head, rows, foot, caption) {
+export function table(head, rows, foot, caption) {
   const row = (cells, tag, over = {}) =>
     h(
       'tr',
@@ -240,7 +240,7 @@ export function overviewPage({ report, thisMonth, worth, unknown, missing, candi
   );
 }
 
-const purchase = (r, open, rank) =>
+export const purchase = (r, open, rank) =>
   h(
     'li',
     {},
@@ -268,8 +268,21 @@ const purchase = (r, open, rank) =>
       h('b', {}, money(r.own)),
     ),
   );
-const sumLine = (label, value, total) =>
+export const sumLine = (label, value, total) =>
   h('div', { class: `row line${total ? ' total' : ''}` }, h('span', {}, label), h('b', {}, money(value)));
+
+export const periodPicker = (months, period, setPeriod) =>
+  h(
+    'label',
+    { class: 'period' },
+    h('span', { class: 'sr' }, 'Period'),
+    h(
+      'select',
+      { onchange: (e) => setPeriod(e.target.value) },
+      h('option', { value: '' }, `All ${plural(months.length, 'month')}`),
+      months.map((m) => h('option', { value: m, selected: m === period }, monthName(m))),
+    ),
+  );
 
 const TABS = [
   ['top', 'Top spends'],
@@ -364,22 +377,7 @@ export function spendingPage({ report, months, period, setPeriod, tab, setTab, o
   return h(
     'div',
     { class: 'wrap content spend' },
-    h(
-      'div',
-      { class: 'row topline' },
-      h('h1', {}, 'Spending'),
-      h(
-        'label',
-        { class: 'period' },
-        h('span', { class: 'sr' }, 'Period'),
-        h(
-          'select',
-          { onchange: (e) => setPeriod(e.target.value) },
-          h('option', { value: '' }, `All ${plural(months.length, 'month')}`),
-          months.map((m) => h('option', { value: m, selected: m === period }, monthName(m))),
-        ),
-      ),
-    ),
+    h('div', { class: 'row topline' }, h('h1', {}, 'Spending'), periodPicker(months, period, setPeriod)),
     leftOut(report, accept),
     h(
       'div',
@@ -419,6 +417,13 @@ export function purchaseSheet(r, { save, close, sent }) {
     CATEGORIES.map((c) => h('option', { selected: c === r.category }, c)),
   );
   const always = h('input', { type: 'checkbox', id: 'always', checked: !!r.shop, disabled: !r.shop });
+  const by = h('input', {
+    id: 'paidBy',
+    autocomplete: 'off',
+    maxlength: 40,
+    value: r.by ?? '',
+    placeholder: 'Friends, work…',
+  });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = (e) => {
     e.preventDefault();
@@ -431,7 +436,9 @@ export function purchaseSheet(r, { save, close, sent }) {
     save({
       category: category.value === r.category ? null : category.value,
       always: always.checked,
-      paidBack: Number(digits || 0),
+      paidBack:
+        Number(digits || 0) === r.paidBack && by.value.trim() === (r.by ?? '') ? null : Number(digits || 0),
+      by: by.value.trim(),
     });
   };
   return h(
@@ -452,11 +459,9 @@ export function purchaseSheet(r, { save, close, sent }) {
         r.shop && h('label', { class: 'check', for: 'always' }, always, 'Every purchase from this shop'),
         h('label', { for: 'paidBack' }, 'How much was paid back to you?'),
         back,
-        h(
-          'p',
-          { class: 'quiet', id: 'paidBackHelp' },
-          'By a friend, or by work. It is taken out of your own spend.',
-        ),
+        h('p', { class: 'quiet', id: 'paidBackHelp' }, 'It is taken out of your own spend.'),
+        h('label', { for: 'paidBy' }, 'Who paid you back?'),
+        by,
       ],
       error,
       h(

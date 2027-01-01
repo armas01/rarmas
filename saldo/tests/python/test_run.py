@@ -149,6 +149,11 @@ class ByHand(unittest.TestCase):
         run, data = Run('{}', TODAY, RUT), make_pdf(layouts.PAYSLIP)
         self.assertEqual([self.add(run, data)['state'] for _ in range(2)], ['opened', 'skipped'])
 
+    def test_it_says_what_opened_each_one(self):
+        run = Run('{}', TODAY, RUT)
+        answers, _ = go(run, [statement_mail()], {'c1': CARD_PDF})
+        self.assertEqual((answers[0]['files'][0]['result']['with'], self.add(run, make_pdf(layouts.PAYSLIP))['with']), ('rut', 'nothing'))
+
     def test_something_else(self):
         self.assertEqual(self.add(Run('{}', TODAY, RUT), make_pdf('Una carta de BICE'))['state'], 'unknown')
 

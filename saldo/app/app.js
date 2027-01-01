@@ -30,6 +30,7 @@ import {
   repay,
   snapshot,
 } from './model.js';
+import { reimbursedPage } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
 import { coverageGrid, overviewPage, purchaseSheet, spendingPage } from './spend.js';
@@ -310,15 +311,21 @@ function openPurchase(r, sent) {
   const sheet = purchaseSheet(r, {
     sent,
     close: () => sheet.close(),
-    save({ category, always, paidBack, notSpending }) {
+    save({ category, always, paidBack, by, notSpending }) {
       sheet.close();
       decide(
         'Saved',
         (m) => {
           if (notSpending) return void ((m.notSpending ??= {})[r.key] = true);
-          m.paidBack ??= {};
-          for (const k of r.keys) delete m.paidBack[k];
-          if (paidBack) m.paidBack[r.key] = paidBack;
+          if (paidBack !== null) {
+            for (const part of ['paidBack', 'backBy', 'mine']) {
+              m[part] ??= {};
+              for (const k of r.keys) delete m[part][k];
+            }
+            if (paidBack) m.paidBack[r.key] = paidBack;
+            else m.mine[r.key] = true;
+            if (paidBack && by) m.backBy[r.key] = by;
+          }
           if (!category) return;
           m.category ??= {};
           for (const k of r.keys) delete m.category[k];
@@ -347,22 +354,62 @@ function drawOverview() {
     accept,
   });
 }
+/** The same figures for one month, or for all of them. */
+function shownPeriod(all, whole) {
+  const { period } = spendView;
+  if (!period) return whole;
+  const from = Date.parse(`${period}-01T00:00:00Z`) / 86400000;
+  let to = from + 27;
+  while (monthOf(to + 1) === period) to++;
+  return report({ ...all, from, today: Math.min(today, to) });
+}
+function again(change, focus) {
+  Object.assign(spendView, change);
+  render();
+  document.querySelector(focus)?.focus();
+}
+const answering = { says: '', before: null };
+function drawReimbursed() {
+  const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
+  const whole = report(all);
+  const decisions = state.money ?? {};
+  const change = async (next, says, before) => {
+    state.money = next;
+    Object.assign(answering, { says, before });
+    await finish('Saved');
+    ($('#answer') ?? $('.said button'))?.focus();
+  };
+  return reimbursedPage({
+    report: shownPeriod(all, whole),
+    months: whole.months.map((m) => m.month),
+    period: spendView.period,
+    setPeriod: (value) => again({ period: value }, '.period select'),
+    decisions,
+    state: answering,
+    open: (r) => openPurchase(r),
+    decide(next, answer) {
+      const gained = report({ ...all, money: next });
+      const byRule =
+        gained.back.rows.filter((r) => r.why === 'rule').length -
+        whole.back.rows.filter((r) => r.why === 'rule').length;
+      const rule = answer.rules.length
+        ? `Rule saved: it covers ${byRule} ${byRule === 1 ? 'purchase' : 'purchases'} so far`
+        : '';
+      const says = [answer.says, rule, `Paid back in all: ${money(gained.total.paidBack)}`]
+        .filter(Boolean)
+        .join('. ');
+      change(next, `${says}.`, decisions);
+    },
+    undo: () => change(answering.before, '', null),
+    removeRule: (rule) =>
+      change({ ...decisions, rules: decisions.rules.filter((r) => r !== rule) }, 'Rule removed.', decisions),
+  });
+}
 function drawSpending() {
   const all = { ledger: state.ledger, money: state.money, today, from: firstDay() };
   const whole = report(all);
   const { period, tab } = spendView;
-  const again = (change, focus) => {
-    Object.assign(spendView, change);
-    render();
-    document.querySelector(focus)?.focus();
-  };
-  let shown = whole;
-  if (period) {
-    const from = Date.parse(`${period}-01T00:00:00Z`) / 86400000;
-    let to = from + 27;
-    while (monthOf(to + 1) === period) to++;
-    shown = report({ ...all, from, today: Math.min(today, to) });
-  }
+  const shown = shownPeriod(all, whole);
   return spendingPage({
     report: shown,
     months: whole.months.map((m) => m.month),
@@ -389,13 +436,19 @@ function render() {
       ? 'Payday reached. Edit your plan to set the next payday. Forecast temporarily uses one day.'
       : '';
 
-  const key = ['invest', 'activity', 'accounts', 'spending', 'upcoming'].includes(location.hash.slice(1))
+  const key = ['invest', 'activity', 'accounts', 'spending', 'reimbursed', 'upcoming'].includes(
+    location.hash.slice(1),
+  )
     ? location.hash.slice(1)
     : 'home';
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('active', a.hash === '#' + (key === 'invest' ? 'upcoming' : key)));
-  if ((key === 'home' && store.active === 'personal' && state.ledger) || key === 'spending') {
+  if (
+    (key === 'home' && store.active === 'personal' && state.ledger) ||
+    key === 'spending' ||
+    key === 'reimbursed'
+  ) {
     const end = h('div');
     end.innerHTML = footer;
     const page =
@@ -403,7 +456,7 @@ function render() {
         ? h(
             'div',
             { class: 'wrap content' },
-            h('h1', {}, 'Spending'),
+            h('h1', {}, key === 'spending' ? 'Spending' : 'Reimbursed'),
             h(
               'p',
               {},
@@ -415,7 +468,9 @@ function render() {
           )
         : key === 'home'
           ? drawOverview()
-          : drawSpending();
+          : key === 'spending'
+            ? drawSpending()
+            : drawReimbursed();
     $('main').replaceChildren(page, end.firstChild);
     return;
   }
@@ -848,7 +903,7 @@ async function commit(next) {
   );
   return run;
 }
-async function saveBook(book, files) {
+async function saveBook(book, files, byHand = false) {
   const next = applyLedger(store, book);
   const documents = (next.personal.state.documents ??= []);
   for (const f of files) {
@@ -874,7 +929,7 @@ async function saveBook(book, files) {
     if (f.state === 'opened') delete entry.problem;
     else entry.problem = f.state;
   }
-  if (!files.some((f) => f.byHand)) next.personal.state.updated = Date.now();
+  if (!byHand) next.personal.state.updated = Date.now();
   await commit(next);
 }
 function update() {
@@ -909,6 +964,17 @@ function update() {
         await save();
       },
       stored: storedBytes,
+      hash: hex,
+      known: async (ref) => !!(await findDocument(ref)),
+      toFile: (book) =>
+        (state.documents ?? [])
+          .filter((d) => !d.drive)
+          .map((d) => ({ ref: d.ref, statement: book.facts.statements.find((s) => s.ref === d.ref) }))
+          .filter((d) => d.statement),
+      filed: async (refs) => {
+        for (const d of state.documents) if (refs.includes(d.ref)) d.drive = true;
+        await save();
+      },
       save: saveBook,
       backup: downloadBackup,
       touch: resetIdle,
@@ -967,7 +1033,7 @@ function addPdfs() {
     engine,
     hash: hex,
     today: dayNumber(),
-    save: saveBook,
+    save: (book, files) => saveBook(book, files, true),
     touch: resetIdle,
     close: () => sheet.close(),
   });

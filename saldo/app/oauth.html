@@ -5,15 +5,20 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none';script-src 'self' https://accounts.google.com/gsi/client;frame-src https://accounts.google.com;connect-src https://accounts.google.com;font-src 'self';style-src 'self' https://accounts.google.com/gsi/style;base-uri 'none'"
   />
-  <title>Gmail · Saldo</title
+  <title>Google · Saldo</title
   ><link rel="stylesheet" href="style.css" />
   <body>
     <div class="wrap content">
       <article>
-        <h1>Read bank emails</h1>
+        <h1>Gmail and Drive</h1>
         <p>
-          Google grants read-only access to Gmail. Saldo looks only for emails from banks, on this device, and
-          changes nothing. This window closes by itself.
+          Tick every box Google shows. Saldo reads emails from your banks, and in Drive it opens only
+          <strong>Personal/payslips</strong> and <strong>Personal/statements</strong>, where it also files
+          your statements. Google’s permission covers reading your whole Drive, because it has none for a
+          single folder.
+        </p>
+        <p>
+          Saldo cannot change or delete an email, or a file it did not make. This window closes by itself.
         </p>
         <button class="primary" id="authorize" disabled>Continue with Google</button>
         <p id="info">Preparing Google sign-in…</p>

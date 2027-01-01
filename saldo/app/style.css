@@ -1506,3 +1506,192 @@ nav {
     font-weight: 500;
   }
 }
+
+/* The tray of statements, in the update */
+.tray {
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.tray .found {
+  color: var(--text);
+  font-size: 16px;
+}
+.tray .found strong {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.tray .found .quiet {
+  display: block;
+}
+.slips {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bank {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 20px;
+}
+.bank .n {
+  color: var(--muted);
+}
+.pile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0;
+}
+.slip {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 16px;
+  border-radius: 2px 5px 2px 2px;
+  border: 1.5px solid var(--muted);
+  background: var(--surface);
+  transition:
+    background-color 0.24s,
+    border-color 0.24s;
+}
+.slip[data-look='open'] {
+  background: var(--green);
+  border-color: var(--green);
+}
+.slip[data-look='locked'] {
+  border-color: var(--amber);
+  background: var(--surface);
+}
+.slip[data-look='locked']::after {
+  content: '';
+  position: absolute;
+  inset: 6px 1.5px 2px;
+  background: var(--amber);
+  border-radius: 1px;
+}
+.slip[data-look='odd'] {
+  border-style: dashed;
+  border-color: var(--amber);
+}
+.tally {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tally:empty {
+  display: none;
+}
+.tally li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.steps .bar {
+  height: 6px;
+  margin-top: 8px;
+}
+.steps .bar i {
+  transition: width 0.3s linear;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pile .slip {
+    animation: drop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+}
+
+/* Reimbursed */
+.headline {
+  margin-bottom: 24px;
+}
+.headline .big {
+  color: var(--green);
+  margin: 0;
+}
+.headline p:not(.big, .quiet) {
+  color: var(--text);
+  font-size: 16px;
+}
+.hint {
+  color: var(--amber);
+  font-size: 14px;
+  font-weight: 600;
+}
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--text);
+}
+.answer {
+  margin-top: 16px;
+}
+.answer label {
+  margin: 0;
+}
+.answer div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.answer input {
+  margin: 0;
+}
+.rest {
+  margin-top: 16px;
+}
+
+/* Nine steps and the tray fit in one view */
+.steps li {
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 0 12px;
+  min-height: 32px;
+  padding-bottom: 8px;
+}
+.steps li:not(:last-child)::before {
+  left: 11px;
+  top: 24px;
+}
+.steps strong {
+  line-height: 24px;
+}
+.steps .dot {
+  width: 24px;
+  height: 24px;
+}
+.steps :is([data-state='done'], [data-state='notes']) .dot::after {
+  width: 5px;
+  height: 10px;
+}
+.update footer {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  margin: 0 -24px -24px;
+  padding: 16px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { asOwner, mockSupabase, seedSession } from './helpers/owner';
 
@@ -13,11 +14,71 @@ const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
 const PASS = 'an invented passphrase';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
+interface DriveFile {
+  id: string;
+  name: string;
+  parents: string[];
+  mimeType?: string;
+  sha256Checksum?: string;
+  modifiedTime?: string;
+  appProperties?: Record<string, string>;
+  content?: string;
+}
+const FOLDER = 'application/vnd.google-apps.folder';
+/** A Drive in memory, with Personal, payslips and one bank folder. */
+async function fakeDrive(context: BrowserContext, files: DriveFile[]) {
+  const all: DriveFile[] = [
+    { id: 'personal', name: 'Personal', parents: ['root'], mimeType: FOLDER },
+    { id: 'payslips', name: 'payslips', parents: ['personal'], mimeType: FOLDER },
+    { id: 'statements', name: 'statements', parents: ['personal'], mimeType: FOLDER },
+    { id: 'bice', name: 'BICE', parents: ['statements'], mimeType: FOLDER },
+    ...files,
+  ];
+  const changed: string[] = [];
+  let ids = 0;
+  await context.route('https://www.googleapis.com/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const url = new URL(request.url());
+    if (!['GET', 'POST'].includes(request.method())) changed.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname.endsWith('/generateIds'))
+      return route.fulfill({ json: { ids: [`made${++ids}`] }, headers: cors });
+    if (request.method() === 'POST') {
+      const meta = JSON.parse(/\{.*?\}(?=\r\n--)/s.exec(request.postDataBuffer()!.toString('latin1'))![0]);
+      all.push(meta);
+      return route.fulfill({ json: { id: meta.id }, headers: cors });
+    }
+    if (url.searchParams.get('alt') === 'media') {
+      const file = all.find((f) => url.pathname.endsWith(`/${f.id}`));
+      return route.fulfill({ body: Buffer.from(file!.content!, 'base64url'), headers: cors });
+    }
+    const q = url.searchParams.get('q')!;
+    const parent = /'([^']+)' in parents/.exec(q)![1];
+    return route.fulfill({
+      json: {
+        files: all
+          .filter((f) => f.parents.includes(parent) && (f.mimeType === FOLDER) === q.includes(FOLDER))
+          .map((f) => ({ modifiedTime: '2026-12-20T10:00:00Z', ...f, content: undefined })),
+      },
+      headers: cors,
+    });
+  });
+  return { all, changed };
+}
+const inDrive = (id: string, name: string, parent: string): DriveFile => ({
+  id,
+  name,
+  parents: [parent],
+  sha256Checksum: createHash('sha256').update(Buffer.from(box.files[id], 'base64url')).digest('hex'),
+  content: box.files[id],
+});
+
 /** A Gmail that never leaves this machine. `answer` can replace the reply to any address. */
 async function fakeGmail(
   context: BrowserContext,
   answer: (path: string) => number | undefined = () => undefined,
   messages = box.messages,
+  { files = [], noDrive = false }: { files?: DriveFile[]; noDrive?: boolean } = {},
 ) {
   const asked: string[] = [];
   await context.route('https://gmail.googleapis.com/**', async (route) => {
@@ -34,15 +95,16 @@ async function fakeGmail(
         : messages.find((m) => m.id === id);
     return route.fulfill({ json, headers: cors });
   });
+  const drive = await fakeDrive(context, files);
   let signins = 0;
   await context.route('**/saldo/oauth.html*', (route) => {
     signins++;
     return route.fulfill({
       contentType: 'text/html',
-      body: '<script>new BroadcastChannel("saldo-"+location.hash.slice(1)).postMessage({token:"fake",seconds:3600});setTimeout(close,200)</script>',
+      body: `<script>new BroadcastChannel("saldo-"+location.hash.slice(1)).postMessage({token:"fake",seconds:3600,drive:${!noDrive}});setTimeout(close,200)</script>`,
     });
   });
-  return { asked, signins: () => signins };
+  return { asked, drive, signins: () => signins };
 }
 
 async function open(page: Page) {
@@ -230,7 +292,7 @@ test('if the reader cannot be downloaded it says so and can be retried', async (
   await context.route('**/saldo/pipeline-*.json', (route) => (broken ? route.abort() : route.continue()));
   await open(page);
   await page.click('#update');
-  await expect(step(page, 'Connect Gmail')).toContainText('could not be downloaded');
+  await expect(step(page, 'Connect Google')).toContainText('could not be downloaded');
   broken = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await giveRut(page);
@@ -568,4 +630,126 @@ for (const [name, width, dark] of [
     await page.getByRole('button', { name: 'Top spends' }).click();
     await page.locator('.purchase').first().click();
     await check();
+    await page.keyboard.press('Escape');
+    await page.click('nav a[href="#reimbursed"]');
+    await page.fill('#answer', '1,2 reimbursed by work; 3: 50k from friends');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.said')).toBeVisible();
+    await check();
   });
+
+test('Drive goes both ways: payslips come in, statements are filed once', async ({ page, context }) => {
+  const files = [inDrive('payslip', 'november.pdf', 'payslips'), inDrive('nameless', 'visa.pdf', 'bice')];
+  const { drive } = await fakeGmail(context, undefined, undefined, { files });
+  await open(page);
+  await fullRun(page);
+  await expect(step(page, 'Look in Drive')).toContainText('1 payslip and 1 statement of yours, 2 new');
+  await expect(step(page, 'File in Drive')).toContainText('11 statements filed in Personal/statements');
+  await expect(page.locator('.tray')).toContainText('13 statements in 22 emails read, and 1 payslip');
+  await expect(page.locator('.tray')).toContainText('11 opened with your RUT');
+  await expect(page.locator('.tray')).toContainText('1 still locked');
+  const filed = drive.all.filter((f) => f.appProperties?.saldo);
+  expect(filed).toHaveLength(11);
+  const folder = (name: string) => drive.all.find((f) => f.name === name)!.id;
+  expect(filed.filter((f) => f.parents[0] === folder('Santander')).length).toBe(3);
+  expect(filed.find((f) => f.parents[0] === folder('CMR Falabella'))?.name).toMatch(
+    /^2026-10-24 .*credit card 0000\.pdf$/,
+  );
+  expect(drive.changed).toEqual([]);
+
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#home"]');
+  await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
+  // Again: nothing new is read, and nothing is filed twice.
+  await page.click('nav a[href="#accounts"]');
+  await page.click('#update');
+  await page.getByRole('button', { name: 'See my accounts' }).waitFor();
+  expect(drive.all.filter((f) => f.appProperties?.saldo)).toHaveLength(11);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#home"]');
+  await expect(month(page, 'Nov 2026')).toContainText('$1.260.000');
+});
+
+test('without Drive the accounts are still updated', async ({ page, context }) => {
+  const { drive } = await fakeGmail(context, undefined, undefined, { noDrive: true });
+  await open(page);
+  await fullRun(page);
+  await expect(step(page, 'Look in Drive')).toContainText('Drive was not allowed');
+  await expect(step(page, 'Save encrypted')).toContainText('Saved on this device');
+  expect(drive.all.some((f) => f.appProperties)).toBe(false);
+});
+
+test('the review finds what was reimbursed, by whom, and can be undone', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#reimbursed"]');
+  const total = page.locator('.headline .big');
+  const answer = async (text: string) => {
+    await page.fill('#answer', text);
+    await page.keyboard.press('Enter');
+  };
+  await expect(total).toHaveText('$0');
+  const first = page.locator('.review .purchase');
+  await expect(first.first()).toContainText('HOTEL LEJANO');
+  await expect(first).toHaveCount(10);
+
+  await answer('44 reimbursed');
+  await expect(page.locator('#answerError')).toHaveText('There is no number 44 in this list.');
+  await expect(total).toHaveText('$0');
+
+  await answer('1,2 reimbursed by work; 3: 50k from friends');
+  await expect(total).toHaveText('$3.136.250');
+  await expect(page.locator('.said')).toContainText('1 and 2: paid back in full by work, $3.086.250');
+  await expect(page.locator('article', { hasText: 'Who paid you back' })).toContainText('work, 2 purchases');
+  await expect(page.locator('#answer')).toBeFocused();
+
+  await answer('fuel is always reimbursed');
+  await expect(page.locator('.said')).toContainText('Rule saved: it covers 1 purchase so far');
+  await expect(total).toHaveText('$3.248.750');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(total).toHaveText('$3.136.250');
+  await expect(first.first()).toContainText('COPEC');
+
+  await page.getByRole('button', { name: /All \d+ were mine$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Every purchase is settled' })).toBeVisible();
+  await expect(total).toHaveText('$3.136.250');
+  // The same figure everywhere, and still there after another update.
+  await page.click('nav a[href="#accounts"]');
+  await page.click('#update');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.click('nav a[href="#home"]');
+  await expect(page.locator('.line', { hasText: 'Paid back to you' })).toContainText('−$3.136.250');
+  await page.click('nav a[href="#reimbursed"]');
+  await page.locator('.period select').selectOption('2026-11');
+  await expect(total).toHaveText('$1.543.125');
+  expect(errors).toEqual([]);
+});
+
+test('the update shows what it has found while it is still reading', async ({ page, context }) => {
+  let release = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  await fakeGmail(context);
+  const last = box.messages.at(-1)!.id;
+  await context.route(`**/messages/${last}?**`, async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await open(page);
+  await page.click('#update');
+  const tray = page.locator('.tray');
+  await expect(tray).toContainText('12 statements in 21 emails read');
+  await expect(tray).toContainText('12 still to open');
+  await expect(step(page, 'Find bank emails').locator('.bar')).toBeVisible();
+  await expect(tray.locator('.pile .slip')).toHaveCount(12);
+  release();
+  await expect(page.locator('#rutInput')).toBeVisible();
+  await expect(tray).toContainText('12 statements in 22 emails read');
+  await giveRut(page);
+  await expect(tray).toContainText('opened with your RUT');
+  await expect(tray).toContainText('1 still locked');
+  await expect(tray).not.toContainText('still to open');
+});

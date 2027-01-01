@@ -42,37 +42,51 @@ function setup(over = {}) {
     askRut: async () => '',
     rut: () => '123456785',
     waiting: [],
+    drive: {
+      list: async () => (log.push('list'), { files: [] }),
+      download: async (id) => (log.push(`download:${id}`), new Uint8Array([1])),
+      file: async (f) => (log.push(`filed:${f.ref}`), 'filed'),
+    },
+    canDrive: () => true,
+    hash: async () => 'f'.repeat(64),
+    toFile: () => [{ ref: 'm1:0', statement: {} }],
+    filed: async (refs) => log.push(`mark:${refs}`),
     ...over,
   };
   const run = createRun({ ...deps, gmail: (...a) => deps.gmail(...a) });
   return { run, log, deps, states: () => run.steps.map((s) => s.state) };
 }
 
-test('goes once through the seven steps, in order', async () => {
+test('goes once through the nine steps, in order', async () => {
   const { run, log, states } = setup();
   assert.deepEqual(STEPS, [
-    'Connect Gmail',
+    'Connect Google',
     'Find bank emails',
+    'Look in Drive',
     'Open statements',
     'Read movements',
     'Match accounts',
     'Check balances',
     'Save encrypted',
+    'File in Drive',
   ]);
   assert.equal(await run.go(), true);
-  assert.deepEqual(states(), Array(7).fill('done'));
+  assert.deepEqual(states(), Array(9).fill('done'));
   assert.deepEqual(log, [
     'connect',
     'start',
     'messages',
     'messages/m1',
     'messages/m2',
+    'list',
     'messages/m1/attachments/x',
     'file:',
     'save',
+    'filed:m1:0',
+    'mark:m1:0',
   ]);
   assert.match(run.steps[1].text, /2 found/);
-  assert.match(run.steps[2].text, /1 of 1 opened/);
+  assert.match(run.steps[3].text, /1 of 1 opened/);
 });
 
 test('a failure stops there, saves nothing and continues from that step', async () => {
@@ -84,8 +98,18 @@ test('a failure stops there, saves nothing and continues from that step', async 
     return file(...a);
   };
   assert.equal(await s.run.go(), false);
-  assert.deepEqual(s.states(), ['done', 'done', 'failed', 'waiting', 'waiting', 'waiting', 'waiting']);
-  assert.equal(s.run.steps[2].error, 'Gmail is not answering. Try again in a moment.');
+  assert.deepEqual(s.states(), [
+    'done',
+    'done',
+    'done',
+    'failed',
+    'waiting',
+    'waiting',
+    'waiting',
+    'waiting',
+    'waiting',
+  ]);
+  assert.equal(s.run.steps[3].error, 'Gmail is not answering. Try again in a moment.');
   assert.ok(!s.log.includes('save'));
   broken = false;
   s.log.length = 0;
@@ -120,7 +144,7 @@ test('one bad file becomes a note and the rest goes on', async () => {
     const s = setup();
     s.deps.engine.file = async () => ({ state, bank: 'santander' });
     assert.equal(await s.run.go(), true);
-    assert.equal(s.run.steps[2].state, 'notes');
+    assert.equal(s.run.steps[3].state, 'notes');
     assert.equal(s.run.notes.length, 1);
     assert.match(s.run.notes[0].text, note);
     assert.equal(s.run.notes[0].locked, state === 'locked');
@@ -167,7 +191,7 @@ test('a password typed in later opens the file and saves again', async () => {
   assert.equal(await s.run.unlock('m1:0', 'wrong'), false);
   s.log.length = 0;
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
-  assert.deepEqual([s.run.notes, s.log], [[], ['save']]);
+  assert.deepEqual([s.run.notes, s.log], [[], ['save', 'filed:m1:0', 'mark:m1:0']]);
 });
 
 test('statements still locked from before are tried again', async () => {
@@ -176,7 +200,7 @@ test('statements still locked from before are tried again', async () => {
     stored: async (ref) => (ref === 'old:0' ? new Uint8Array([1]) : null),
   });
   await s.run.go();
-  assert.match(s.run.steps[2].text, /2 of 2 opened/);
+  assert.match(s.run.steps[3].text, /2 of 2 opened/);
 });
 
 test('cancelling saves nothing and stops Python', async () => {
@@ -197,8 +221,8 @@ test('what needs a look is said, not hidden', async () => {
   });
   await s.run.go();
   assert.match(s.run.steps[1].text, /2 rejected/);
-  assert.equal(s.run.steps[4].state, 'notes');
   assert.equal(s.run.steps[5].state, 'notes');
+  assert.equal(s.run.steps[6].state, 'notes');
 });
 
 test('if Python cannot start, trying again starts it', async () => {
@@ -238,11 +262,11 @@ test('a password typed after a failure does not save half a run', async () => {
   assert.equal(await s.run.go(), false);
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
   assert.ok(!s.log.includes('save'), 'the run is not finished yet');
-  assert.equal(s.run.steps[2].state, 'failed');
+  assert.equal(s.run.steps[3].state, 'failed');
   assert.equal(s.run.complete, false);
   broken = false;
   assert.equal(await s.run.go(), true);
-  assert.match(s.run.steps[2].text, /2 of 2 opened/);
+  assert.match(s.run.steps[3].text, /2 of 2 opened/);
   assert.equal(s.run.complete, true);
 });
 
@@ -270,7 +294,7 @@ test('statements that could not be checked are not called right', async () => {
     ],
   });
   await s.run.go();
-  assert.equal(s.run.steps[5].text, '2 balances, 1 could not be checked');
+  assert.equal(s.run.steps[6].text, '2 balances, 1 could not be checked');
 });
 
 test('a long mailbox says how long is left', async () => {
@@ -319,11 +343,11 @@ test('saved statements it could not read before are tried again, without repeati
   await still.run.go();
   assert.ok(still.log.includes('know:old:0'));
   assert.deepEqual(still.run.notes, []);
-  assert.equal(still.run.steps[2].state, 'done');
+  assert.equal(still.run.steps[3].state, 'done');
   reads = true;
   const now = make();
   await now.run.go();
-  assert.match(now.run.steps[2].text, /1 of 1 opened/);
+  assert.match(now.run.steps[3].text, /1 of 1 opened/);
 });
 
 test('a saved statement of an account left out is not counted or mentioned', async () => {
@@ -334,6 +358,81 @@ test('a saved statement of an account left out is not counted or mentioned', asy
   s.deps.engine.file = async (id) =>
     id === 'old' ? { state: 'skipped' } : { state: 'opened', bank: 'santander' };
   await s.run.go();
-  assert.match(s.run.steps[2].text, /1 of 1 opened/);
+  assert.match(s.run.steps[3].text, /1 of 1 opened/);
   assert.deepEqual(s.run.notes, []);
+});
+
+test('a payslip in Drive is read once, and your own filed copies are not', async () => {
+  const s = setup({ known: async (ref) => ref.startsWith('b') });
+  const f = (id, over) => ({
+    id,
+    name: `${id}.pdf`,
+    bank: '',
+    hash: id.repeat(64),
+    day: 1,
+    mine: false,
+    payslip: true,
+    ...over,
+  });
+  s.deps.drive.list = async () => ({
+    files: [f('a'), f('b'), f('c', { mine: true }), f('d', { payslip: false, bank: 'bice' })],
+  });
+  assert.equal(await s.run.go(), true);
+  assert.deepEqual(
+    s.log.filter((l) => /download|know/.test(l)),
+    ['download:a', `know:${'a'.repeat(24)}:0`, 'download:d', `know:${'d'.repeat(24)}:0`],
+  );
+  assert.deepEqual([s.run.counts.payslips, s.run.counts.inDrive, s.run.papers().length], [2, 1, 3]);
+});
+
+test('without Drive the update still finishes, and says so', async () => {
+  const refused = Object.assign(Error('The Google Drive API is turned off in Saldo’s Google project.'), {
+    without: true,
+  });
+  for (const over of [{ canDrive: () => false }, { drive: { list: async () => Promise.reject(refused) } }]) {
+    const s = setup(over);
+    assert.equal(await s.run.go(), true);
+    assert.deepEqual(
+      [s.run.steps[2].state, s.run.steps[7].state, s.run.steps[8].state],
+      ['notes', 'done', 'notes'],
+    );
+    assert.ok(!s.log.some((l) => l.startsWith('filed')));
+  }
+});
+
+test('if filing fails the accounts are saved, and trying again only files', async () => {
+  const s = setup({
+    toFile: () => [
+      { ref: 'm1:0', statement: {} },
+      { ref: 'x:0', statement: {} },
+    ],
+    stored: async () => new Uint8Array([1]),
+  });
+  const file = s.deps.drive.file;
+  let broken = true;
+  s.deps.drive.file = async (f) => {
+    if (broken && f.ref === 'x:0') throw Error('Google Drive is not answering.');
+    return file(f);
+  };
+  assert.equal(await s.run.go(), false);
+  assert.match(s.run.steps[8].error, /already saved/);
+  assert.ok(s.log.includes('save') && s.log.includes('mark:m1:0'));
+  broken = false;
+  s.log.length = 0;
+  assert.equal(await s.run.go(), true);
+  assert.ok(!s.log.includes('save'));
+});
+
+test('the counts grow while it works', async () => {
+  const s = setup();
+  const seen = [];
+  const run = createRun({
+    ...s.deps,
+    changed: (r) =>
+      seen.push(
+        [r.counts.scanned, r.papers().length, r.papers().filter((p) => p.state === 'opened').length].join(),
+      ),
+  });
+  await run.go();
+  assert.ok(seen.includes('1,1,0') && seen.includes('2,1,0') && seen.includes('2,1,1'), seen.join(' '));
 });

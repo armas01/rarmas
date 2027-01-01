@@ -1,5 +1,10 @@
 import { service } from './settings.js';
-const scope = 'https://www.googleapis.com/auth/gmail.readonly';
+const GMAIL = 'https://www.googleapis.com/auth/gmail.readonly';
+// Reading any file, and adding new ones. With these two Saldo cannot change or delete a file it did not make.
+const DRIVE = [
+  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive.file',
+];
 const info = document.getElementById('info'),
   button = document.getElementById('authorize');
 const nonce = location.hash.slice(1);
@@ -12,14 +17,18 @@ if (/^[0-9a-f-]{36}$/.test(nonce)) {
   sdk.onload = () => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: service.client,
-      scope,
+      scope: [GMAIL, ...DRIVE].join(' '),
       include_granted_scopes: false,
       callback: (r) => {
-        if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, scope)) {
+        if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, GMAIL)) {
           info.textContent = 'Gmail read access was not granted.';
           return;
         }
-        channel.postMessage({ token: r.access_token, seconds: Number(r.expires_in) });
+        channel.postMessage({
+          token: r.access_token,
+          seconds: Number(r.expires_in),
+          drive: google.accounts.oauth2.hasGrantedAllScopes(r, ...DRIVE),
+        });
         info.textContent = 'Return to Saldo.';
         button.disabled = true;
         setTimeout(() => window.close(), 600);
@@ -27,7 +36,7 @@ if (/^[0-9a-f-]{36}$/.test(nonce)) {
       error_callback: () => (info.textContent = 'Google sign-in did not complete. Please retry.'),
     });
     button.disabled = false;
-    info.textContent = 'Access expires automatically. No mail is modified.';
+    info.textContent = 'Access ends by itself within an hour.';
     button.onclick = () => client.requestAccessToken();
   };
   document.head.append(sdk);

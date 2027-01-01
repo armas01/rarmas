@@ -317,3 +317,86 @@ test('a category needs evidence', () => {
     'Gym and supplements',
   );
 });
+
+const buy = (iso, amount, shop) => m(iso, 'purchase', -amount, { ...card, shop });
+
+test('what was paid back, by whom and in which month', () => {
+  const a = buy('2026-11-05', 90000, 'RESTAURANT'),
+    b = buy('2026-10-05', 50000, 'HOTEL SUR'),
+    c = buy('2026-10-06', 7000, 'X');
+  const r = make([a, b, c], {
+    paidBack: { [a.key]: 60000, [b.key]: 50000 },
+    backBy: { [a.key]: 'Friends', [b.key]: 'Work' },
+    mine: { [c.key]: true },
+  });
+  assert.deepEqual(r.back.people, [
+    { name: 'Friends', amount: 60000, times: 1 },
+    { name: 'Work', amount: 50000, times: 1 },
+  ]);
+  assert.deepEqual(
+    r.back.rows.map((x) => [x.key, x.paidBack, x.why]),
+    [
+      [a.key, 60000, 'you'],
+      [b.key, 50000, 'you'],
+    ],
+  );
+  assert.deepEqual(
+    r.months.map((x) => [x.month, x.gross, x.paidBack]),
+    [
+      ['2026-11', 90000, 60000],
+      ['2026-10', 57000, 50000],
+    ],
+  );
+  assert.equal(
+    r.back.rows.reduce((n, x) => n + x.paidBack, 0),
+    r.total.paidBack,
+  );
+  assert.deepEqual(r.open, []);
+});
+
+test('a rule covers every purchase it names, also one never shown, and your word wins over it', () => {
+  const fuel = [1, 2, 3].map((d) => buy(`2026-11-0${d}`, d * 1000, 'COPEC'));
+  const money = { rules: [{ category: 'Fuel', by: 'Work' }], mine: { [fuel[0].key]: true } };
+  const r = make([...fuel, buy('2026-11-09', 500, 'JUMBO')], money);
+  assert.deepEqual([r.total.paidBack, r.open.map((x) => x.shop)], [5000, ['JUMBO']]);
+  assert.equal(
+    make([buy('2026-11-09', 500, 'Gimnasio Uno 12')], { rules: [{ shop: 'gimnasio uno', by: '' }] }).total
+      .paidBack,
+    500,
+  );
+});
+
+test('wellbeing on a payslip pays back the gym, never more than was paid', () => {
+  const gym = buy('2026-11-10', 300000, 'GIMNASIO'),
+    old = buy('2026-07-10', 300000, 'GIMNASIO');
+  const slip = (wellbeing) => ({ p: { month: '2026-11', net: 1000000, espp: 0, wellbeing, employer: 'E' } });
+  const pay = m('2026-11-27', 'credit', 1000000, { shop: 'ABONO' });
+  const run = (w, money, over = {}) =>
+    report({
+      ledger: { movements: [gym, old, pay], accounts: [], facts: { statements: [], payslips: slip(w) } },
+      money,
+      today: TODAY,
+      ...over,
+    });
+  const r = run(240000);
+  assert.deepEqual(
+    [r.total.paidBack, r.back.rows[0].why, r.back.rows[0].key, r.back.unmatched],
+    [240000, 'payslip', gym.key, 0],
+  );
+  assert.equal(r.months.find((x) => x.month === '2026-11').saved, 1000000 - 240000 - 60000);
+  assert.deepEqual([run(400000).total.paidBack, run(400000).back.unmatched], [300000, 100000]);
+  assert.equal(run(240000, { mine: { [gym.key]: true } }).total.paidBack, 0);
+  // One month on its own says the same as that month among the others.
+  assert.equal(run(240000, {}, { from: day('2026-11-01'), today: day('2026-11-30') }).total.paidBack, 240000);
+});
+
+test('money others sent you is listed, never counted as pay', () => {
+  const r = make(
+    [
+      m('2026-11-02', 'credit', 30000, { shop: 'Ana' }),
+      m('2026-11-03', 'credit', 900000, { shop: 'EMPRESA' }),
+    ],
+    { payers: ['empresa'] },
+  );
+  assert.deepEqual([r.received.map((x) => [x.shop, x.amount]), r.total.pay], [[['Ana', 30000]], 900000]);
+});

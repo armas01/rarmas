@@ -106,10 +106,11 @@ class Run:
             self.pending.pop(ref, None)
             return json.dumps({'state': 'unreadable', 'bank': about['bank']})
         self.pending.pop(ref, None)
+        opened = {'state': 'opened', 'with': 'password' if typed else 'rut' if b'/Encrypt' in data else 'nothing'}
         if about.get('by_hand') and (slip := read_payslip(lines)):
             known = self.payslips.setdefault(f"{slip['month']}:{slip['net']}", {**slip, 'refs': []})
             known['refs'] = sorted({*known['refs'], ref})
-            return json.dumps({'state': 'opened', 'bank': '', 'type': 'payslip', 'month': slip['month']})
+            return json.dumps({**opened, 'bank': '', 'type': 'payslip', 'month': slip['month']})
         if about.get('by_hand') and not about['bank']:
             text = clean(' '.join(lines))
             said = sorted((m.start(), bank) for bank, words in WORDS.items() if (m := re.search(words, text)))
@@ -121,7 +122,7 @@ class Run:
             return json.dumps({'state': 'unknown', 'bank': about['bank']})
         s.ref = ref
         self.statements[ref] = s
-        return json.dumps({'state': 'opened', 'bank': s.bank, 'type': s.type, 'last4': s.last4, 'day': s.end, 'rows': len(s.rows)})
+        return json.dumps({**opened, 'bank': s.bank, 'type': s.type, 'last4': s.last4, 'day': s.end, 'rows': len(s.rows)})
 
     def finish(self, links='{}'):
         self.links = {**self.links, **json.loads(links)}

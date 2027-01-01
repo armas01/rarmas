@@ -1,9 +1,13 @@
-// The pop-up: one path, seven steps.
+// The pop-up: one path, nine steps, and a tray with one slip for each statement.
 import { bankName } from './banks.js';
 import { h, shortDay } from './dom.js';
+import { createDrive } from './drive.js';
 import { createEngine } from './engine.js';
 import { gmail } from './gmail.js';
-import { createRun } from './run.js';
+import { createRun, STEPS } from './run.js';
+import { createTray } from './tray.js';
+
+const RUT_STEP = STEPS.indexOf('Open statements');
 
 const SPOKEN = {
   waiting: 'waiting',
@@ -12,7 +16,7 @@ const SPOKEN = {
   notes: 'done, with notes',
   failed: 'failed',
 };
-const access = { token: '', until: 0 };
+const access = { token: '', until: 0, drive: false };
 export function forgetAccess() {
   access.token = '';
   access.until = 0;
@@ -28,6 +32,7 @@ function askGoogle(signal) {
     channel.onmessage = ({ data }) => {
       if (!data?.token) return;
       access.token = data.token;
+      access.drive = !!data.drive;
       access.until = Date.now() + Math.min(Number(data.seconds) || 3600, 3600) * 1000 - 60_000;
       resolve(data.token);
     };
@@ -46,6 +51,16 @@ export function openUpdate(app) {
   let google = null;
   let form = null;
 
+  const drive = createDrive({ token: () => access.token, signal: stop.signal });
+  async function driving(work) {
+    try {
+      return await work(drive);
+    } catch (error) {
+      if (error.reconnect) forgetAccess();
+      throw error;
+    }
+  }
+
   const run = createRun({
     connect() {
       if (access.token && access.until > Date.now()) return Promise.resolve(access.token);
@@ -60,6 +75,16 @@ export function openUpdate(app) {
         throw error;
       }
     },
+    drive: {
+      list: () => driving((d) => d.list()),
+      download: (id) => driving((d) => d.download(id)),
+      file: (f) => driving((d) => d.file(f)),
+    },
+    canDrive: () => access.drive,
+    hash: app.hash,
+    known: app.known,
+    toFile: app.toFile,
+    filed: app.filed,
     engine,
     stored: app.stored,
     save: app.save,
@@ -82,12 +107,20 @@ export function openUpdate(app) {
       'li',
       { 'data-state': 'waiting' },
       h('span', { class: 'dot', 'aria-hidden': 'true' }),
-      h('div', {}, h('strong', {}, s.name), h('span', { class: 'sr' }), h('p', {})),
+      h(
+        'div',
+        {},
+        h('strong', {}, s.name),
+        h('span', { class: 'sr' }),
+        h('p', {}),
+        h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i')),
+      ),
       h('div', { class: 'extra' }),
     );
     steps.append(li);
     return li;
   });
+  const tray = createTray();
   const title = h('h2', { id: 'updateTitle' }, 'Updating your accounts');
   const lead = h('p', { class: 'quiet' }, 'Everything is read on this device.');
   const live = h('p', { class: 'sr', role: 'status' });
@@ -98,6 +131,7 @@ export function openUpdate(app) {
     { class: 'update', 'aria-labelledby': 'updateTitle' },
     title,
     lead,
+    tray.el,
     steps,
     notes,
     live,
@@ -213,8 +247,21 @@ export function openUpdate(app) {
     );
   }
 
+  /** How far a step is: done and total. Nothing for steps that take a moment. */
+  function amount(name) {
+    const { counts } = run;
+    if (name === 'Find bank emails') return [counts.scanned, counts.emails];
+    if (name === 'File in Drive') return [counts.filed, counts.filing];
+    if (name === 'Open statements') {
+      const all = run.papers();
+      return [all.filter((p) => p.state).length, all.length];
+    }
+    return [0, 0];
+  }
+
   /** Repaints only what changed, so focus and what you are typing stay put. */
   function draw() {
+    tray.show(run.papers(), run.counts);
     run.steps.forEach((s, i) => {
       const li = items[i];
       const text = s.error || s.text;
@@ -229,6 +276,10 @@ export function openUpdate(app) {
       const p = li.querySelector('p');
       const shown = i === 0 && google && s.state === 'working' ? 'Continue in the Google window' : text;
       if (p.textContent !== shown) p.textContent = shown;
+      const [n, of] = s.state === 'working' ? amount(s.name) : [0, 0];
+      const bar = li.querySelector('.bar');
+      bar.hidden = !of;
+      if (of) bar.firstChild.style.width = `${(n / of) * 100}%`;
     });
     const extra = google ? 'google' : form ? 'rut' : '';
     if (extra !== shownExtra) {
@@ -236,8 +287,8 @@ export function openUpdate(app) {
       items[0]
         .querySelector('.extra')
         .replaceChildren(...(google ? [button('Open Google again', () => google?.open())] : []));
-      items[2].querySelector('.extra').replaceChildren(...(form ? [rutForm()] : []));
-      if (form) items[2].querySelector('input').focus();
+      items[RUT_STEP].querySelector('.extra').replaceChildren(...(form ? [rutForm()] : []));
+      if (form) items[RUT_STEP].querySelector('input').focus();
     }
     const list = JSON.stringify([run.notes, run.running, finished]);
     if (list !== shownNotes) {
@@ -271,7 +322,9 @@ export function openUpdate(app) {
                 button('Cancel', close),
               ].filter(Boolean)),
       );
-      if (state !== 'running') foot.querySelector('button').focus();
+      if (state !== 'running') foot.querySelector('button').focus({ preventScroll: true });
+      // What was found comes first; what needs a look is below.
+      if (state === 'finished') dialog.scrollTop = 0;
     }
   }
 
