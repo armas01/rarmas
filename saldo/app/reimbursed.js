@@ -1,6 +1,5 @@
 // What was paid back to you, and the ten-at-a-time review that finds the rest.
 import { applyAnswer, hintsFor, readAnswer } from './answers.js';
-import { bankName } from './banks.js';
 import { toReview } from './flow.js';
 import { h, money, shortDay } from './dom.js';
 import { monthName, plural, purchase, sumLine, table } from './spend.js';
@@ -99,11 +98,9 @@ export function review({ report, decisions, state, decide, undo, open }) {
   );
 }
 
-/** What was paid back, for the sheet behind This month. Finding more of it happens in To do. */
+/** What was paid back in a period. Finding more of it happens in To do. */
 export function paidBackView({ report, open, decisions, removeRule }) {
-  const { back, total, received, owed } = report;
-  const fromPeople = back.rows.filter((r) => r.why !== 'payslip').reduce((n, r) => n + r.paidBack, 0);
-  const sentToYou = received.reduce((n, r) => n + r.amount, 0);
+  const { back, total, owed } = report;
   const rules = decisions.rules ?? [];
   const ruleName = (r) => r.category ?? `Shops called “${r.shop}”`;
   return h(
@@ -216,30 +213,6 @@ export function paidBackView({ report, open, decisions, removeRule }) {
           )
         : h('p', { class: 'quiet' }, 'Nothing marked yet.'),
     ),
-    received.length > 0 &&
-      h(
-        'article',
-        {},
-        h('h2', {}, 'Money others sent you'),
-        h(
-          'p',
-          { class: 'quiet' },
-          `Deposits that are not your pay. They may be what you were paid back, so compare: ${money(sentToYou)} arrived, and you marked ${money(fromPeople)} as paid back outside your payslip.`,
-        ),
-        h(
-          'details',
-          {},
-          h('summary', {}, plural(received.length, 'deposit')),
-          received.map((r) =>
-            h(
-              'div',
-              { class: 'row line' },
-              h('span', {}, `${r.shop || bankName(r.account.split(':')[0])}, ${shortDay(r.day, true)}`),
-              h('b', {}, money(r.amount)),
-            ),
-          ),
-        ),
-      ),
     rules.length > 0 &&
       h(
         'article',

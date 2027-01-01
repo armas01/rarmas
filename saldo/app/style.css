@@ -2770,7 +2770,7 @@ body > header .tools {
     animation-duration: 0.01s !important;
   }
 }
-body > header .brand i {
+.brand i {
   background: var(--in);
   color: var(--on);
 }
@@ -2841,4 +2841,98 @@ body > header .menu summary {
 }
 .page .hero .drawn .end {
   display: none;
+}
+.brand i {
+  background: var(--in);
+  color: var(--on);
+}
+.page .purchase {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.page .purchase:not(:has(.rank)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.page .purchase:hover {
+  background: var(--bg);
+}
+.purchase .rank {
+  min-width: 2ch;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: right;
+}
+.purchase .about > * {
+  display: block;
+}
+.page .line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+}
+.page article + article {
+  margin-top: 30px;
+}
+.page .headline .big {
+  margin: 0;
+  color: var(--text);
+  font-size: 44px;
+  line-height: 52px;
+  font-weight: 750;
+  letter-spacing: -1.4px;
+}
+.page .sums .amount {
+  display: inline-block;
+}
+.page .sums .amount .bar {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: none;
+}
+.page .sums .amount .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--spend);
+}
+.sheet .buttons {
+  margin-top: 18px;
+}
+.sheet .check input {
+  accent-color: var(--green);
+}
+.page .empty {
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--text);
+}
+.page .empty :is(p, .quiet) {
+  color: var(--muted);
+}
+.page .grid > article {
+  margin-top: 26px;
+}
+.page > h1:not(.say) {
+  margin-top: 18px;
+}
+.page .headline button.link {
+  padding: 0;
+  border: 0;
+  text-align: left;
 }
