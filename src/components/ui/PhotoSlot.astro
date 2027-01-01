@@ -1,64 +1,62 @@
 ---
+import Frame from './Frame.astro';
+import { showFrames } from '../../content/frames';
+
 interface Props {
   /** A path under public/ (e.g. "/photos/andes.jpg"); null shows the drawing given as children. */
   src: string | null;
   alt: string;
   caption?: string;
-  /** CSS aspect-ratio of the frame; null when the layout around it gives the size. */
+  /** CSS aspect-ratio of the picture; null when the layout around it gives the size. */
   ratio?: string | null;
+  /** Which photo is missing, for the preview with frames. */
+  note?: string;
 }
-const { src, alt, caption, ratio = '4 / 3' } = Astro.props;
+const { src, alt, caption, ratio = '4 / 3', note } = Astro.props;
 ---
 
-<figure class="slot" style={ratio ? `aspect-ratio:${ratio}` : undefined}>
-  {src ? (
-    <img src={src} alt={alt} loading="lazy" decoding="async" />
-  ) : (
-    <div class="placeholder" role="img" aria-label={alt}>
-      <slot />
-    </div>
-  )}
+<figure class="slot">
+  <div class="pic" style={ratio ? `aspect-ratio:${ratio}` : undefined}>
+    {src ? (
+      <img src={src} alt={alt} loading="lazy" decoding="async" />
+    ) : note && showFrames ? (
+      <Frame note={note} />
+    ) : (
+      <div class="placeholder" role="img" aria-label={alt}>
+        <slot />
+      </div>
+    )}
+  </div>
   {caption && <figcaption>{caption}</figcaption>}
 </figure>
 
 <style>
   .slot {
-    position: relative;
+    display: flex;
+    flex-direction: column;
     margin: 0;
+  }
+  .pic {
+    position: relative;
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
-    border-radius: var(--radius-1);
-    background: var(--surface);
-    border: 1px solid var(--line);
+    border-radius: var(--radius-photo);
   }
   img,
   .placeholder {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
   .placeholder {
     position: relative;
-    background:
-      radial-gradient(120% 90% at 20% 0%, rgb(61 123 255 / 0.18), transparent 60%),
-      radial-gradient(100% 80% at 100% 100%, rgb(139 92 246 / 0.16), transparent 60%);
   }
-  /* A scrim keeps light text readable however bright what is behind it. */
   figcaption {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: var(--space-6) var(--space-5) var(--space-3);
-    background: linear-gradient(transparent, rgb(0 0 0 / 0.8) 55%);
-    color: #fff;
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-  /* Small frames: less of the picture goes under the scrim. */
-  @media (max-width: 599px) {
-    figcaption {
-      padding: var(--space-5) var(--space-4) var(--space-3);
-    }
+    padding-top: var(--space-2);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
   }
 </style>

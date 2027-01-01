@@ -15,6 +15,7 @@ export const modules: Record<string, MotionModule> = {
   backdrop: lazyVisual(() => import('../visuals/backdrop')),
   'night-sky': lazyVisual(() => import('../visuals/night-sky')),
   deck: lazyVisual(() => import('../visuals/deck')),
+  gather: lazyVisual(() => import('../visuals/gather')),
   expand: lazyVisual(() => import('../visuals/expand')),
   constellations: lazyVisual(() => import('../visuals/constellations')),
   lens: lazyVisual(() => import('../visuals/lens')),

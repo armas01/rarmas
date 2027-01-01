@@ -8,14 +8,23 @@ import Summit from '../drawings/Summit.astro';
 import Ski from '../drawings/Ski.astro';
 import Tennis from '../drawings/Tennis.astro';
 import Workbench from '../drawings/Workbench.astro';
+import { SPAN, ridge } from '../../motion/visuals/backdrop';
 import { getContent } from '../../content/schema';
 const { gallery } = getContent(Astro.currentLocale);
+// The day starts behind the same mountains the page has been riding past.
+const horizon = Array.from({ length: 131 }, (_, i) => {
+  const u = (i / 130) * SPAN;
+  return `${((i / 130) * 1000).toFixed(1)} ${(100 - ridge(1, u) * 100).toFixed(1)}`;
+}).join(' L');
 
 const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tennis, workbench: Workbench };
 ---
 
 <Section id="photos" scene="dawn" aliases={['beyond']} labelledby="photos-title">
-  <div class="shell">
+  <svg class="horizon" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+    <path d={`M0 101 L${horizon} L1000 101 Z`}></path>
+  </svg>
+  <div class="shell day" data-theme="light">
     <div class="head" data-motion="reveal-up">
       <div>
         <p class="eyebrow">{gallery.eyebrow}</p>
@@ -26,12 +35,12 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
         {gallery.cta.label}
       </Button>
     </div>
-    <ul class="grid" data-motion="reveal-up expand" data-motion-stagger="0.07">
+    <ul class="grid" data-motion="gather expand">
       {gallery.photos.map((photo) => {
         const Drawing = drawings[photo.drawing];
         return (
           <li>
-            <PhotoSlot src={photo.src} alt={photo.alt} caption={photo.caption} ratio={null}>
+            <PhotoSlot src={photo.src} alt={photo.alt} caption={photo.caption} note={photo.note} ratio={null}>
               <Drawing />
             </PhotoSlot>
             <button
@@ -78,45 +87,106 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
     text-wrap: pretty;
   }
 
-  /* A backing of its own against the dawn. */
-  .head :global(.btn) {
-    background: var(--surface);
+  /* Full-width daylight, after all that night. */
+  :global(#photos) {
+    padding-block: 0;
+    /* Prints on their way in, and the range on phones, reach past the sides. */
+    overflow-x: clip;
   }
-
-  /* Six frames that tile without holes: two columns, then four. */
+  .horizon {
+    display: block;
+    /* Phones get a stretch of the range, not all of it squeezed into spikes. */
+    width: max(100%, 900px);
+    max-width: none;
+    height: clamp(72px, 11vw, 168px);
+    margin-bottom: -1px;
+  }
+  .horizon path {
+    fill: var(--paper);
+  }
+  :global(#photos) {
+    --paper: #f3efe6;
+  }
+  .day {
+    max-width: none;
+    padding-block: var(--space-7) clamp(96px, 12vw, 160px);
+    padding-inline: max(clamp(20px, 4vw, 48px), (100% - 1144px) / 2);
+    background: var(--paper);
+    color: var(--text);
+    --muted: rgb(10 10 11 / 0.72);
+  }
+  /* Loose prints: each has its own size and place. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: clamp(160px, 34vw, 256px);
-    gap: var(--space-3);
-    margin: var(--space-7) 0 0;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-5) var(--space-4);
+    margin: var(--space-8) 0 0;
     padding: 0;
     list-style: none;
   }
-  li:first-child,
-  li:last-child {
-    grid-column: span 2;
+  li {
+    --shape: 3 / 2;
   }
-  @media (min-width: 900px) {
+  li:nth-child(1) {
+    grid-column: 1 / span 11;
+    --shape: 4 / 5;
+  }
+  li:nth-child(2) {
+    grid-column: 3 / span 10;
+  }
+  li:nth-child(3) {
+    grid-column: 1 / span 6;
+    --shape: 1;
+  }
+  li:nth-child(4) {
+    grid-column: 7 / span 6;
+    margin-top: var(--space-7);
+    --shape: 1;
+  }
+  li:nth-child(5) {
+    grid-column: 1 / span 10;
+  }
+  li:nth-child(6) {
+    grid-column: 4 / span 9;
+    --shape: 4 / 5;
+  }
+  @media (min-width: 760px) {
     .grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-auto-rows: clamp(192px, 19vw, 248px);
-      gap: var(--space-4);
+      gap: var(--space-7) var(--space-5);
     }
-    li:first-child {
-      grid-row: span 2;
+    li:nth-child(1) {
+      grid-column: 1 / span 5;
+      grid-row: 1 / span 2;
     }
-    li:nth-child(2),
-    li:nth-child(5),
-    li:last-child {
-      grid-column: span 2;
+    li:nth-child(2) {
+      grid-column: 6 / span 7;
+      margin-top: var(--space-8);
+    }
+    li:nth-child(3) {
+      grid-column: 6 / span 3;
+      margin-top: 0;
+    }
+    li:nth-child(4) {
+      grid-column: 9 / span 4;
+      margin-top: 0;
+      --shape: 4 / 3;
+    }
+    li:nth-child(5) {
+      grid-column: 2 / span 6;
+    }
+    li:nth-child(6) {
+      grid-column: 9 / span 3;
+      margin-top: calc(-1 * var(--space-4));
     }
   }
 
   li {
     position: relative;
-    border-radius: var(--radius-2);
-    box-shadow: var(--edge);
+    border-radius: var(--radius-photo);
+  }
+  li :global(.pic) {
+    aspect-ratio: var(--shape);
   }
   .open {
     position: absolute;
@@ -139,9 +209,9 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
     margin: auto;
     padding: 0;
     border: 0;
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-photo);
     overflow: hidden;
-    background: var(--bg);
+    background: var(--paper);
     color: var(--text);
   }
   .large::backdrop {
@@ -152,7 +222,12 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
   }
   .large :global(.slot) {
     height: 100%;
+  }
+  .large :global(.pic) {
     border-radius: 0;
+  }
+  .large :global(figcaption) {
+    padding: var(--space-3) var(--space-4);
   }
   .shut {
     position: absolute;
@@ -162,10 +237,10 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
     place-items: center;
     width: 44px;
     height: 44px;
-    border: 1px solid var(--line);
+    border: 0;
     border-radius: 50%;
     background: rgb(10 10 14 / 0.8);
-    color: var(--text);
+    color: #fff;
     cursor: pointer;
   }
   .shut svg {
@@ -175,37 +250,7 @@ const drawings = { sky: Sky, road: Road, summit: Summit, ski: Ski, tennis: Tenni
     stroke-width: 2;
     stroke-linecap: round;
   }
-  li :global(.slot) {
-    height: 100%;
-    border-radius: inherit;
-  }
-  /* The corners of a viewfinder. They close in on the frame being looked at. */
-  li::after {
-    --c: rgb(255 255 255 / 0.75);
-    content: '';
-    position: absolute;
-    inset: var(--space-3);
-    pointer-events: none;
-    opacity: 0.45;
-    background:
-      linear-gradient(var(--c), var(--c)) 0 0 / 16px 1.5px,
-      linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 16px,
-      linear-gradient(var(--c), var(--c)) 100% 0 / 16px 1.5px,
-      linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 16px,
-      linear-gradient(var(--c), var(--c)) 0 100% / 16px 1.5px,
-      linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 16px,
-      linear-gradient(var(--c), var(--c)) 100% 100% / 16px 1.5px,
-      linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 16px;
-    background-repeat: no-repeat;
-    transition:
-      opacity var(--dur-1) var(--ease-out),
-      transform var(--dur-1) var(--ease-out);
-  }
   @media (hover: hover) {
-    li:hover::after {
-      opacity: 1;
-      transform: scale(0.97);
-    }
     li:hover :global(.drawing svg),
     li:hover :global(img) {
       transform: scale(1.04);

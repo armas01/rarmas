@@ -7,6 +7,9 @@ export interface Person {
   seen: string;
   origin: string | null;
   event: string | null;
+  /** The first page they opened, and the campaign in its link. */
+  entry?: string | null;
+  utm?: Record<string, string> | null;
   lang: string | null;
   device: string | null;
   /** Within the period: steps such as "read:strategy", and the days they came. */
@@ -51,11 +54,15 @@ const NAMES: Record<string, string> = {
   'ai-designing': 'AI Designing',
   pro: 'Professional page',
   direct: 'Direct or unknown',
+  '25': 'A quarter of the page',
+  '50': 'Half of the page',
+  '75': 'Three quarters',
+  '90': 'The end',
 };
 
 /** "click:project-ai-designing" → "AI Designing" */
 export function label(what: string): string {
-  const name = what.replace(/^[a-z]+:/, '').replace(/^project-/, '');
+  const name = what.replace(/^[a-z]+:/, '').replace(/^(project|nav|cta)-/, '');
   if (NAMES[name]) return NAMES[name];
   return name.includes('.') || !name ? name : name[0].toUpperCase() + name.slice(1).replace(/-/g, ' ');
 }
@@ -78,10 +85,14 @@ export function fillDays(byDay: Panel['byDay'], days: number, today: string): Pa
   });
 }
 
+/** What the link they came by was for. */
+export const campaignOf = (p: Person): string | null => p.utm?.campaign ?? p.utm?.source ?? p.event ?? null;
+
 /** Filters look like "origin:linkedin.com", "read:strategy", "day:2026-12-30" or "is:back". */
 export function matches(p: Person, filter: string, now: string): boolean {
   const [kind, value] = [filter.slice(0, filter.indexOf(':')), filter.slice(filter.indexOf(':') + 1)];
   if (kind === 'origin') return (p.origin ?? 'direct') === value;
+  if (kind === 'campaign') return campaignOf(p) === value;
   if (kind === 'day') return p.days.includes(value);
   if (filter === 'is:back') return p.back;
   if (filter === 'is:named') return p.name !== null;
@@ -95,12 +106,15 @@ export function filterName(filter: string): string {
   if (filter === 'is:named') return 'Left their name';
   if (filter === 'is:live') return 'Here now';
   if (filter.startsWith('origin:')) return `From ${value === 'direct' ? 'direct or unknown' : label(value)}`;
+  if (filter.startsWith('campaign:')) return `Campaign ${value}`;
+  if (filter.startsWith('scroll:')) return `Scrolled ${value} %`;
+  if (filter.startsWith('time:')) return `Stayed ${Number(value) / 60} min`;
   if (filter.startsWith('day:')) return `On ${shortDay(value)}`;
   return `${filter.startsWith('read:') ? 'Read' : 'Opened'} ${label(filter)}`;
 }
 
 const isFilter = (f: string) =>
-  /^(origin:[a-z0-9.-]{1,60}|(read|click|view):[a-z0-9-]{1,30}|day:\d{4}-\d\d-\d\d|is:(back|named|live))$/.test(
+  /^(origin:[a-z0-9.-]{1,60}|(read|click|view|scroll|time):[a-z0-9-]{1,30}|campaign:[\w .+-]{1,60}|day:\d{4}-\d\d-\d\d|is:(back|named|live))$/.test(
     f,
   );
 
@@ -123,7 +137,15 @@ function tally(keys: string[]): Count[] {
 }
 export const origins = (people: Person[]) => tally(people.map((p) => `origin:${p.origin ?? 'direct'}`));
 export const opened = (people: Person[]) =>
-  tally(people.flatMap((p) => p.did.filter((d) => d.startsWith('click:'))));
+  tally(people.flatMap((p) => p.did.filter((d) => /^click:(?!nav-|cta-)/.test(d))));
+export const campaigns = (people: Person[]) =>
+  tally(people.flatMap((p) => campaignOf(p) ?? []).map((c) => `campaign:${c}`));
+/** How much of the page they saw: everyone at 25 %, fewer further down. */
+export const scrolled = (people: Person[]): Count[] =>
+  ['25', '50', '75', '90'].map((d) => ({
+    key: `scroll:${d}`,
+    n: people.filter((p) => p.did.includes(`scroll:${d}`)).length,
+  }));
 
 /** How far people get down the page, in its own order. */
 export const journey = (people: Person[]): Count[] =>
@@ -219,7 +241,16 @@ export function visitsOf(steps: Step[]): Step[][] {
   return visits.reverse();
 }
 
+const PLAIN: Record<string, string> = {
+  'click:save-contact': 'Saved your contact',
+  'time:60': 'Stayed a minute',
+  'time:180': 'Stayed three minutes',
+};
 export const stepText = (que: string) =>
-  que === 'click:save-contact'
-    ? 'Saved your contact'
-    : `${que.startsWith('read:') ? 'Read' : 'Opened'} ${que === 'view:card' ? 'your Card' : que === 'view:pro' ? 'the Professional page' : label(que)}`;
+  PLAIN[que]
+    ? PLAIN[que]
+    : que.startsWith('scroll:')
+      ? `Scrolled ${que.slice(7)} % of the page`
+      : /^click:(nav|cta)-/.test(que)
+        ? `Went to ${label(que)}`
+        : `${que.startsWith('read:') ? 'Read' : 'Opened'} ${que === 'view:card' ? 'your Card' : que === 'view:pro' ? 'the Professional page' : label(que)}`;

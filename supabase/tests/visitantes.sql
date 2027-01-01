@@ -10,6 +10,8 @@ grant execute on function pg_temp.debe_fallar(text) to anon, authenticated;
 set local role anon;
 select public.visita_anotar('11111111-1111-4111-8111-111111111111', '{view:pro,read:strategy}', 'linkedin.com', 'SQL test', 'es-CL', 'phone');
 select public.visita_anotar('11111111-1111-4111-8111-111111111111', '{click:cv}');
+select public.visita_anotar('11111111-1111-4111-8111-111111111111', '{scroll:50,time:60}', entrada => '/es/',
+  utm => '{"source":"linkedin","campaign":"<b>","secret":"x"}');
 select public.visita_anotar('22222222-2222-4222-8222-222222222222', '{view:card}');
 select public.visita_nombre('11111111-1111-4111-8111-111111111111', E'  Ana\n<b>  ');
 select public.visita_nombre('33333333-3333-4333-8333-333333333333', 'Nobody');
@@ -34,7 +36,8 @@ do $$ declare p jsonb := public.visitas_panel(30); ana jsonb; begin
   ana := (select x from jsonb_array_elements(p -> 'people') x where x ->> 'id' like '1111%');
   assert ana ->> 'name' = 'Ana <b>', 'name is kept, cleaned: ' || (ana ->> 'name');
   assert (ana ->> 'visits')::int = 1, 'same visit counted once';
-  assert ana -> 'did' = '["click:cv", "read:strategy", "view:pro"]', 'what they did';
+  assert ana -> 'did' = '["click:cv", "read:strategy", "scroll:50", "time:60", "view:pro"]', 'what they did';
+  assert ana ->> 'entry' = '/es/' and ana -> 'utm' = '{"source": "linkedin"}', 'first page, and only plain known campaign keys';
   assert jsonb_array_length(p -> 'people') >= 2, 'two visitors';
   assert jsonb_array_length(ana -> 'days') = 1 and not (ana ->> 'back')::boolean, 'one day so far';
   assert (p -> 'before' ->> 'visitors')::int = 0, 'nobody before';

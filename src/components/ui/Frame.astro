@@ -1,0 +1,30 @@
+---
+// An empty frame, at the final size of the photo that goes there. Never on the live site.
+interface Props {
+  note: string;
+}
+const { note } = Astro.props;
+---
+
+<div class="photo-frame">
+  <p>{note}</p>
+</div>
+
+<style>
+  .photo-frame {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    height: 100%;
+    padding: var(--space-4);
+    background: #3a3b40;
+    color: #f0eee9;
+  }
+  p {
+    max-width: 30ch;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+  }
+</style>

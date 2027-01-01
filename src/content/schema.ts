@@ -10,6 +10,8 @@ const Line = z.enum(['ski', 'tennis', 'hike']);
 const Effort = z.object({ label: Text, body: Text });
 
 const Meta = z.object({ title: Text, description: Text });
+/** A photo still to come: `note` says which one, and shows only in the preview with frames. */
+const Photo = z.object({ src: Text.nullable(), alt: Text, note: Text });
 const Hero = z.object({
   headline: Text,
   lede: Text,
@@ -17,6 +19,8 @@ const Hero = z.object({
   secondary: Link,
   starsLabel: Text,
   stars: z.array(Link).length(3),
+  // src: a photo, or a silent .mp4 with its still image as poster. null leaves the drawn sky.
+  media: Photo.extend({ poster: Text.nullable() }),
 });
 
 export const ContentSchema = z.object({
@@ -100,7 +104,7 @@ export const ContentSchema = z.object({
     title: Text,
     body: Text,
     hint: Text,
-    stops: z.array(z.object({ date: Text, title: Text, org: Text, body: Text })).length(7),
+    stops: z.array(z.object({ date: Text, title: Text, org: Text, body: Text, photo: Photo.optional() })).length(7),
   }),
   linkedin: z.object({ eyebrow: Text, title: Text, cta: Text, prev: Text, next: Text }),
   projects: z.object({
@@ -122,6 +126,7 @@ export const ContentSchema = z.object({
           line: Line,
           // src: a path under public/. Until there is a photo, the card shows its drawing.
           photo: z.object({ src: Text, alt: Text }).nullable(),
+          note: Text.optional(),
         }),
       )
       .min(4),
@@ -142,6 +147,7 @@ export const ContentSchema = z.object({
           alt: Text,
           // A path under public/ (e.g. "/photos/andes.jpg"); null shows the drawing.
           src: Text.nullable(),
+          note: Text,
         }),
       )
       .length(6),
@@ -157,6 +163,15 @@ export const ContentSchema = z.object({
       aria: Text,
       text: Text,
       accept: Text,
+      review: Text,
+      necessary: Text,
+      necessaryBody: Text,
+      analytics: Text,
+      analyticsBody: Text,
+      off: Text,
+      saveChoice: Text,
+      saved: Text,
+      preferences: Text,
       close: Text,
       privacy: Text,
       nameTitle: Text,

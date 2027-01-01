@@ -72,7 +72,13 @@
         "label": "Projects",
         "href": "#projects"
       }
-    ]
+    ],
+    "media": {
+      "src": null,
+      "poster": null,
+      "alt": "Mountains at night",
+      "note": "Silent video, 10 seconds, horizontal. You riding, or the Andes at dusk. A photo works too."
+    }
   },
   "card": {
     "name": "Rodo Armas",
@@ -232,25 +238,45 @@
         "date": "2024",
         "title": "Robots and stars",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "The robot arm and the stars on this page come from here: robotics with distinction, and a certificate in fundamental astronomy."
+        "body": "The robot arm and the stars on this page come from here: robotics with distinction, and a certificate in fundamental astronomy.",
+        "photo": {
+          "src": null,
+          "alt": "Rodo with a robot at the university",
+          "note": "You at the robotics lab, or the campus"
+        }
       },
       {
         "date": "2024 - 2025",
         "title": "A season in Big Sur",
         "org": "Big Sur Lodge, California",
-        "body": "An exchange job at the front desk, a long way from engineering."
+        "body": "An exchange job at the front desk, a long way from engineering.",
+        "photo": {
+          "src": null,
+          "alt": "Big Sur, California",
+          "note": "Big Sur: the coast, or you at the lodge"
+        }
       },
       {
         "date": "2025 - 2026",
         "title": "Competitions & hackathons",
         "org": "BCG · Itaú · Platanus Hack",
-        "body": "Thinking against the clock: finalist in BCG's case competition and Itaú's trading challenge, plus an AI prototype with a team in 36 hours."
+        "body": "Thinking against the clock: finalist in BCG's case competition and Itaú's trading challenge, plus an AI prototype with a team in 36 hours.",
+        "photo": {
+          "src": null,
+          "alt": "The team at Platanus Hack",
+          "note": "Your team at Platanus Hack"
+        }
       },
       {
         "date": "2026",
         "title": "Industrial Engineer, IT diploma",
         "org": "Pontificia Universidad Católica de Chile",
-        "body": "Part business, part code, and I still use both halves. Summa cum laude, top 1% of my class."
+        "body": "Part business, part code, and I still use both halves. Summa cum laude, top 1% of my class.",
+        "photo": {
+          "src": null,
+          "alt": "Rodo on graduation day",
+          "note": "Graduation day"
+        }
       },
       {
         "date": "2025 - Now",
@@ -280,37 +306,43 @@
         "drawing": "sky",
         "caption": "Night sky",
         "alt": "Drawing: night sky",
-        "src": null
+        "src": null,
+        "note": "Vertical. Stars over a place you know"
       },
       {
         "drawing": "road",
         "caption": "The road",
         "alt": "Drawing: the road",
-        "src": null
+        "src": null,
+        "note": "Horizontal. Your motorcycle on a trip"
       },
       {
         "drawing": "summit",
         "caption": "Summit",
         "alt": "Drawing: summit",
-        "src": null
+        "src": null,
+        "note": "Square. The top, with you in it"
       },
       {
         "drawing": "ski",
         "caption": "Ski",
         "alt": "Drawing: ski",
-        "src": null
+        "src": null,
+        "note": "Horizontal. You skiing, or the view from the lift"
       },
       {
         "drawing": "tennis",
         "caption": "Tennis",
         "alt": "Drawing: tennis",
-        "src": null
+        "src": null,
+        "note": "Horizontal. You on court"
       },
       {
         "drawing": "workbench",
         "caption": "3D printing",
         "alt": "Drawing: 3D printing",
-        "src": null
+        "src": null,
+        "note": "Vertical. Something you printed, up close"
       }
     ],
     "expand": "See it larger",
@@ -320,8 +352,8 @@
     "eyebrow": "Contact",
     "headline": "Bring me a hard question.",
     "cta": {
-      "label": "rodoarmas@gmail.com",
-      "href": "mailto:rodoarmas@gmail.com"
+      "label": "contact@rarmas.cl",
+      "href": "mailto:contact@rarmas.cl"
     },
     "footerNote": "Built in Santiago."
   },
@@ -355,15 +387,24 @@
     "privacy": "Privacy",
     "visitor": {
       "aria": "Cookies",
-      "text": "I use a cookie to see what's useful here and to recognise you when you come back.",
-      "accept": "Accept",
+      "text": "I use cookies to see what's useful here and recognise you when you come back. You decide.",
+      "accept": "Accept cookies",
       "close": "Close",
       "privacy": "What it saves",
       "nameTitle": "Thanks! What's your name?",
       "nameLabel": "Your name",
       "save": "Save",
       "thanks": "Good to meet you, {name}.",
-      "failed": "That didn't save. Try again."
+      "failed": "That didn't save. Try again.",
+      "review": "Review manually",
+      "necessary": "Necessary",
+      "necessaryBody": "Your language, this choice, and the Card without signal. Always on.",
+      "analytics": "Analytics",
+      "analyticsBody": "Your visits, how far you read, what you open and how you got here. Only I see it.",
+      "preferences": "Cookie preferences",
+      "saved": "Saved.",
+      "off": "Turning analytics off deletes what it recorded.",
+      "saveChoice": "Save selection"
     }
   },
   "projects": {
@@ -399,7 +440,8 @@
         "href": null,
         "ownerHref": "/agricultura/",
         "line": "hike",
-        "photo": null
+        "photo": null,
+        "note": "The Telegram chat or the panel, with invented data"
       },
       {
         "id": "saldo",
@@ -409,7 +451,10 @@
         "href": null,
         "ownerHref": "/saldo/",
         "line": "hike",
-        "photo": null
+        "photo": {
+          "src": "/projects/saldo.webp",
+          "alt": "Saldo's month screen, with invented figures"
+        }
       },
       {
         "id": "ai-designing",
@@ -419,7 +464,10 @@
         "href": "/ai-designing/",
         "ownerHref": null,
         "line": "tennis",
-        "photo": null
+        "photo": {
+          "src": "/projects/ai-designing.webp",
+          "alt": "The AI Designing library and its search"
+        }
       },
       {
         "id": "lucas",
@@ -429,7 +477,10 @@
         "href": "https://github.com/platanus-hack/platanus-hack-25-team-29",
         "ownerHref": null,
         "line": "ski",
-        "photo": null
+        "photo": {
+          "src": "/projects/lucas.webp",
+          "alt": "Lucas's first screen, in Spanish"
+        }
       },
       {
         "id": "macropad",
@@ -439,7 +490,10 @@
         "href": "https://github.com/armas01/macropad",
         "ownerHref": null,
         "line": "tennis",
-        "photo": null
+        "photo": {
+          "src": "/projects/macropad.webp",
+          "alt": "The screen where each key gets its shortcut"
+        }
       }
     ]
   },
@@ -452,20 +506,20 @@
         "body": "When you open the Professional page or the Card, or save my contact, the site records that it happened and when, which page it was, whether you came from a QR code or a link, the event name in the link if it has one, and your browser's language. Nothing in that count says who you are."
       },
       {
-        "title": "What the cookie adds if you accept",
-        "body": "A random code is kept in your browser, in a cookie called \"visitor\". With it the site records your visits, the sections you read, the links you use (email, social networks and projects), the site you came from, the event in the link, your language, and whether you are on a phone or a computer. If you write your name, it is saved with that. I use it to see what is useful here and to know who I met."
+        "title": "What analytics adds if you accept",
+        "body": "A random code is kept in your browser, in a cookie called \"visitor\". With it the site records your visits; the sections you read, how far down you get, and whether you stay one or three minutes; the menu, buttons and links you use (email, social networks and projects); the site you came from, the first page you opened, and the campaign or event in the link; your language; and whether you are on a phone or a computer. If you write your name, it is saved with that. I use it to see what is useful here and to know who I met."
       },
       {
         "title": "What is never saved",
-        "body": "This site does not save your IP address, your location or anything you type, except the name you choose to give. It shows no ads, and I don't sell or share what it records. The Card keeps a copy of itself in your browser so it opens without signal, and your language choice stays there too. Like any website, the services that host it keep their own technical logs of requests."
+        "body": "This site does not save your IP address, your location or anything you type, except the name you choose to give. It shows no ads, and I don't sell or share what it records. No advertising company gets anything from it: there is no Google, Meta or LinkedIn tracker here. The Card keeps a copy of itself in your browser so it opens without signal, and your language choice stays there too. Like any website, the services that host it keep their own technical logs of requests."
       },
       {
         "title": "How long it lasts",
         "body": "The cookie ends 90 days after your last visit. What it recorded is deleted 12 months after your last visit, or as soon as you ask."
       },
       {
-        "title": "How to say no",
-        "body": "Close the message without accepting and no cookie is created. With Do Not Track or Global Privacy Control turned on in your browser, this site doesn't ask and counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
+        "title": "How to say no, or change your mind",
+        "body": "Close the message, or press Review manually and leave Analytics off: no cookie is created. Cookie preferences, at the foot of every page, opens that choice again, and turning Analytics off there deletes what it recorded. With Do Not Track or Global Privacy Control turned on in your browser, this site doesn't ask and counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
       },
       {
         "title": "Signing in",
@@ -473,7 +527,7 @@
       },
       {
         "title": "Who runs this",
-        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and delivered by Cloudflare, which also measures page visits and loading speed, without cookies. What this site records is kept in Supabase, and only I can read it. To see, correct or delete your data: rodoarmas@gmail.com"
+        "body": "Rodo Armas, Santiago, Chile. Pages are hosted on GitHub Pages and delivered by Cloudflare, which also measures page visits and loading speed, without cookies. What this site records is kept in Supabase, and only I can read it. To see, correct or delete your data: contact@rarmas.cl"
       }
     ],
     "forget": {

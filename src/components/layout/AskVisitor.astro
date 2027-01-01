@@ -10,10 +10,35 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     <p>
       {t.text} <a href={privacyHref}>{t.privacy}</a>
     </p>
-    <button type="button" class="go" data-ask-accept>
-      {t.accept}
-    </button>
+    <div class="row">
+      <button type="button" class="go" data-ask-accept>
+        {t.accept}
+      </button>
+      <button type="button" class="go quiet" data-ask-review>
+        {t.review}
+      </button>
+    </div>
   </div>
+  <form class="part" data-part="review" hidden>
+    <label class="kind">
+      <input type="checkbox" checked disabled />
+      <span>
+        <b>{t.necessary}</b> {t.necessaryBody}
+      </span>
+    </label>
+    <label class="kind">
+      <input type="checkbox" name="analytics" />
+      <span>
+        <b>{t.analytics}</b> {t.analyticsBody} {t.off}
+      </span>
+    </label>
+    <div class="row">
+      <button class="go">{t.saveChoice}</button>
+      <button type="button" class="go quiet" data-ask-accept>
+        {t.accept}
+      </button>
+    </div>
+  </form>
   <form class="part" data-part="name" hidden>
     <label for="visitor-name">{t.nameTitle}</label>
     <div class="row">
@@ -21,7 +46,14 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
       <button class="go">{t.save}</button>
     </div>
   </form>
-  <p class="status" role="status" data-ask-status data-thanks={t.thanks} data-failed={t.failed}></p>
+  <p
+    class="status"
+    role="status"
+    data-ask-status
+    data-thanks={t.thanks}
+    data-failed={t.failed}
+    data-saved={t.saved}
+  ></p>
   <button type="button" class="x hit" data-ask-close aria-label={t.close}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M6 6l12 12M18 6 6 18"></path>
@@ -93,9 +125,27 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
-  input {
+  .kind {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: var(--space-3);
+    font-weight: 400;
+    font-size: 0.875rem;
+  }
+  .kind b {
+    display: block;
+    font-size: 0.9375rem;
+  }
+  .kind input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: #f5f5f7;
+  }
+  #visitor-name {
     flex: 1;
     min-width: 0;
     min-height: 44px;
@@ -122,6 +172,11 @@ const privacyHref = Astro.currentLocale === 'es' ? '/es/privacy/' : '/privacy/';
     font-weight: 700;
     cursor: pointer;
     transition: transform 0.2s var(--ease-out);
+  }
+  .go.quiet {
+    border: 1px solid rgb(255 255 255 / 0.4);
+    background: none;
+    color: inherit;
   }
   .go:active {
     transform: scale(0.96);

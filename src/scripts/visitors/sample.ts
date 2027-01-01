@@ -4,6 +4,12 @@ import type { Panel, Person, Step } from './model';
 const NAMES = ['Ana', 'Tom', 'Julia', 'Diego', 'Mei', 'Sofía', 'Omar', 'Elena', 'Lucas P.'];
 const ORIGINS = ['linkedin.com', null, 'linkedin.com', 'google.com', 'linkedin.com', null, 'github.com'];
 const READS = ['strategy', 'agents', 'path', 'projects', 'linkedin', 'photos', 'contact'];
+const UTM: (Record<string, string> | null)[] = [
+  { source: 'linkedin', medium: 'post', campaign: 'strategy-post' },
+  null,
+  null,
+  { source: 'cv', medium: 'pdf' },
+];
 const CLICKS = ['cv', 'save-contact', 'linkedin', 'project-lucas', 'email', 'project-ai-designing'];
 
 export function sample(days: number): Panel {
@@ -28,9 +34,17 @@ export function sample(days: number): Panel {
       seen: new Date(now - (i === 0 ? 40_000 : last * 86400_000 + 5_000_000 + i * 60_000)).toISOString(),
       origin: ORIGINS[i % ORIGINS.length],
       event: i % 6 === 0 ? 'Sample Hack' : null,
+      entry: i % 6 ? '/' : '/card/',
+      utm: UTM[i % UTM.length],
       lang: i % 4 ? 'es-CL' : 'en-US',
       device: i % 2 ? 'computer' : 'phone',
-      did: ['view:pro', ...READS.slice(0, far).map((r) => `read:${r}`), ...clicks.map((c) => `click:${c}`)],
+      did: [
+        'view:pro',
+        ...READS.slice(0, far).map((r) => `read:${r}`),
+        ...clicks.map((c) => `click:${c}`),
+        ...[25, 50, 75, 90].slice(0, Math.ceil(far / 2)).map((d) => `scroll:${d}`),
+        ...(far > 3 ? ['time:60'] : []),
+      ],
       days: came.map(day),
       back: again.length > 0,
       done: false,

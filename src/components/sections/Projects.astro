@@ -5,6 +5,7 @@ import Panorama from '../project-art/Panorama.astro';
 import Art from '../project-art/Art.astro';
 import LineMark from '../project-art/LineMark.astro';
 import { getContent } from '../../content/schema';
+import { showFrames } from '../../content/frames';
 const content = getContent(Astro.currentLocale);
 
 const { projects } = content;
@@ -58,14 +59,9 @@ const picks = ['ski', 'tennis', 'hike'] as const;
       {projects.items.map((p) => {
         const external = p.href?.startsWith('https:');
         return (
-          <li
-            class:list={['project', { linked: p.href }]}
-            data-project={p.id}
-            data-line={p.line}
-            data-motion={p.href ? 'tilt' : undefined}
-          >
-            {p.photo ? (
-              <PhotoSlot src={p.photo.src} alt={p.photo.alt} ratio="16 / 9" />
+          <li class:list={['project', { linked: p.href }]} data-project={p.id} data-line={p.line}>
+            {p.photo || (p.note && showFrames) ? (
+              <PhotoSlot src={p.photo?.src ?? null} alt={p.photo?.alt ?? ''} note={p.note} ratio={null} />
             ) : (
               <figure class="slot">
                 <Art id={p.id} />
@@ -292,8 +288,8 @@ const picks = ['ski', 'tennis', 'hike'] as const;
   .grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-    margin: var(--space-7) 0 0;
+    gap: var(--space-7) var(--space-6);
+    margin: var(--space-8) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -302,31 +298,15 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     flex-direction: column;
     gap: var(--space-4);
     min-width: 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-3);
-    border: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: var(--edge);
-    transition:
-      border-color var(--dur-1) var(--ease-out),
-      box-shadow var(--dur-1) var(--ease-out);
-  }
-  .grid :global(.linked:hover),
-  .grid :global(.linked:focus-within) {
-    border-color: rgb(255 255 255 / 0.32);
   }
   .grid :global(.project > *) {
     transition: opacity var(--dur-1) var(--ease-out);
   }
   /* A chosen line: its projects stand forward, the others step back but stay readable. */
-  :global(#projects[data-chosen='ski']) .grid :global([data-line='ski']),
-  :global(#projects[data-chosen='tennis']) .grid :global([data-line='tennis']),
-  :global(#projects[data-chosen='hike']) .grid :global([data-line='hike']) {
-    border-color: var(--accent-a);
-    box-shadow:
-      var(--edge),
-      0 0 0 1px var(--accent-a),
-      0 0 48px -12px var(--accent-a);
+  :global(#projects[data-chosen='ski']) .grid :global([data-line='ski'] .slot),
+  :global(#projects[data-chosen='tennis']) .grid :global([data-line='tennis'] .slot),
+  :global(#projects[data-chosen='hike']) .grid :global([data-line='hike'] .slot) {
+    box-shadow: 0 0 0 3px var(--accent-a);
   }
   :global(#projects[data-chosen='ski'])
     .grid
@@ -344,8 +324,11 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     aspect-ratio: 16 / 9;
     margin: 0;
     overflow: hidden;
-    border-radius: var(--radius-1);
-    background: radial-gradient(120% 100% at 20% 0%, hsl(170 45% 18% / 0.9), hsl(200 30% 8% / 0.92) 70%);
+    border-radius: var(--radius-photo);
+    background: hsl(168 22% 11%);
+  }
+  .grid :global(.slot img) {
+    object-position: top;
   }
   .grid :global(.slot img),
   .grid :global(.placeholder),
@@ -362,7 +345,6 @@ const picks = ['ski', 'tennis', 'hike'] as const;
     align-items: flex-start;
     gap: var(--space-3);
     min-width: 0;
-    padding: 0 var(--space-2) var(--space-2);
     overflow-wrap: anywhere;
   }
   .grid :global(.status) {
