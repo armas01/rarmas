@@ -289,7 +289,7 @@ test.describe('dashboard', () => {
   });
   const NASTY = '<img src=x onerror=alert(1)>';
   const people = [
-    person(1, { name: NASTY, origin: 'linkedin.com', did: ['view:pro', 'read:agents', 'click:cv'] }),
+    person(1, { name: NASTY, origin: 'linkedin.com', did: ['view:pro', 'read:agents', 'click:email'] }),
     person(2),
   ];
 
@@ -328,7 +328,7 @@ test.describe('dashboard', () => {
     });
     await page.route(`${cfg.url}/rest/v1/sitio_pasos*`, (route) =>
       reply(route, [
-        { que: 'click:cv', at: '2026-12-30T13:02:00Z' },
+        { que: 'click:email', at: '2026-12-30T13:02:00Z' },
         { que: 'view:pro', at: '2026-12-30T13:00:00Z' },
       ]),
     );
@@ -363,7 +363,7 @@ test.describe('dashboard', () => {
     const head = page.locator('.person .head').first();
     await head.click();
     await expect(head).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('.visits li')).toHaveText([/Opened the Professional page$/, /Opened CV$/]);
+    await expect(page.locator('.visits li')).toHaveText([/Opened the Professional page$/, /Opened Email$/]);
     await head.click();
     await expect(page.locator('.visits')).toHaveCount(0);
   });

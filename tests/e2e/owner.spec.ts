@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { AUTH_KEY } from '../../src/scripts/owner/session';
-import { asOwner, fakeSession, mockSupabase, reply, seedSession } from './helpers/owner';
+import { asOwner, fakeSession, mockSupabase, reply, seedSession, signOut } from './helpers/owner';
 import cfg from '../../src/data/privado.json' with { type: 'json' };
 
 const bar = (page: Page) => page.locator('[data-owner-bar]');
@@ -42,8 +42,8 @@ test('the owner sees the bar', async ({ page }) => {
     '/ai-designing/',
   );
   await expect(bar(page).getByRole('link', { name: 'Visitors' })).toHaveAttribute('href', '/visitors/');
-  await expect(bar(page).getByRole('link', { name: 'agricultura' })).toHaveAttribute('href', '/agricultura/');
-  await expect(bar(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(bar(page).getByRole('link', { name: 'Agricultura' })).toHaveAttribute('href', '/agricultura/');
+  await expect(bar(page).getByRole('button')).toHaveText('CV');
   await expect(page.locator('html')).toHaveAttribute('data-is-owner', '');
   await expect(account(page)).toHaveAccessibleName('Sign out');
   expect(await stored(page, 'card:owner:2')).toBe('1');
@@ -109,19 +109,89 @@ for (const [fault, verdict] of [
   });
 }
 
-for (const from of ['the bar', 'the account button']) {
-  test(`Sign out from ${from} clears the session and card:owner`, async ({ page }) => {
+test('Sign out clears the session and card:owner', async ({ page }) => {
+  await asOwner(page);
+  await page.goto('/');
+  await expect(bar(page)).toBeVisible();
+  const reloaded = page.waitForEvent('load');
+  await account(page).click();
+  await reloaded;
+  await expect(bar(page)).toHaveCount(0);
+  expect(await stored(page, AUTH_KEY)).toBeNull();
+  expect(await stored(page, 'card:owner:2')).toBeNull();
+});
+
+test.describe('the CV', () => {
+  const PDF = { name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') };
+  const note = (page: Page) => page.locator('[data-owner-note]');
+  /** Private storage as it answers: nothing until something is uploaded. */
+  async function storage(page: Page, state: { file: boolean; sent: string[] }) {
+    const answer = (route: Route) => {
+      const r = route.request();
+      const path = new URL(r.url()).pathname;
+      if (r.method() === 'OPTIONS')
+        return route.fulfill({
+          status: 204,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': r.headers()['access-control-request-headers'] ?? '*',
+            'access-control-allow-methods': '*',
+          },
+        });
+      if (r.method() === 'GET') return route.fulfill({ contentType: 'text/html', body: '<h1>The CV</h1>' });
+      if (path.includes('/object/sign/'))
+        return state.file
+          ? reply(route, { signedURL: '/object/sign/sitio-privado/cv.pdf?token=e2e' })
+          : reply(route, { statusCode: '404', error: 'not_found', message: 'Object not found' }, 400);
+      state.sent.push(path);
+      state.file = true;
+      return reply(route, { Key: 'sitio-privado/cv.pdf', Id: '1' });
+    };
+    // The page's own rule wins over the one that blocks the rest; the new tab needs the context's.
+    await page.route(`${cfg.url}/storage/v1/**`, answer);
+    await page.context().route(`${cfg.url}/storage/v1/**`, answer);
+  }
+
+  for (const width of [1280, 360])
+    test(`asks for the PDF once, then opens it in a new tab, ${width} px`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const state = { file: false, sent: [] as string[] };
+      await asOwner(page);
+      await storage(page, state);
+      await page.goto('/es/');
+      const cv = bar(page).getByRole('button', { name: 'CV' });
+      await cv.click();
+      await expect(note(page).getByRole('status')).toContainText('isn’t here yet');
+      await expect.poll(() => context.pages().length).toBe(1);
+
+      const input = note(page).locator('input[type=file]');
+      await input.setInputFiles({ ...PDF, name: 'x.png', mimeType: 'image/png' });
+      await expect(note(page).getByRole('status')).toContainText('PDF under 5 MB');
+      await input.setInputFiles(PDF);
+      await expect(note(page).getByRole('status')).toContainText('Saved');
+      expect(state.sent).toEqual(['/storage/v1/object/sitio-privado/cv.pdf']);
+
+      const opened = context.waitForEvent('page');
+      await cv.click();
+      await expect((await opened).getByRole('heading', { name: 'The CV' })).toBeVisible();
+      await expect(note(page).getByRole('button', { name: 'Replace it' })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page }).include('[data-owner-note]').analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await note(page).getByRole('button', { name: 'Close' }).click();
+      await expect(note(page)).toBeHidden();
+    });
+
+  test('without an answer it says so and leaves no empty tab', async ({ page, context }) => {
     await asOwner(page);
     await page.goto('/');
-    await expect(bar(page)).toBeVisible();
-    const reloaded = page.waitForEvent('load');
-    await (from === 'the bar' ? bar(page).getByRole('button') : account(page)).click();
-    await reloaded;
-    await expect(bar(page)).toHaveCount(0);
-    expect(await stored(page, AUTH_KEY)).toBeNull();
-    expect(await stored(page, 'card:owner:2')).toBeNull();
+    await bar(page).getByRole('button', { name: 'CV' }).click();
+    await expect(note(page).getByRole('status')).toContainText('Couldn’t open your CV');
+    await expect.poll(() => context.pages().length).toBe(1);
   });
-}
+});
 
 test('says so when Google cannot be opened', async ({ page, context }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
@@ -194,7 +264,7 @@ test('signing out in another tab takes the bar off this one, a token refresh doe
   await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key) + ' '), AUTH_KEY);
   await other.waitForTimeout(500);
   expect(await other.evaluate(() => 'same' in window)).toBe(true);
-  await bar(page).getByRole('button').click();
+  await signOut(page);
   await expect(bar(other)).toHaveCount(0);
   await expect(account(other)).not.toHaveAccessibleName('Sign out');
 });
@@ -287,19 +357,16 @@ for (const [outcome, status, code] of [
     expect(await page.evaluate(() => 'same' in window)).toBe(true);
   });
 
-for (const [width, target] of [
-  [1280, '.account-bar'],
-  [390, '.nav-toggle'],
-] as const)
-  test(`signing out offline from the bar keeps the focus, ${width} px`, async ({ page, context }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await asOwner(page);
-    await page.goto('/es/');
-    await expect(bar(page)).toBeVisible();
-    await expect(bar(page)).toHaveAttribute('lang', 'en');
-    await context.setOffline(true);
-    await bar(page).getByRole('button', { name: 'Sign out' }).click();
-    await expect(bar(page)).toHaveCount(0);
-    await expect(page.locator(target)).toBeFocused();
-    await expect(page.locator('.account-bar')).not.toHaveAttribute('lang', 'en');
-  });
+test('signing out offline takes the bar and its note away and keeps the focus', async ({ page, context }) => {
+  await asOwner(page);
+  await page.goto('/es/');
+  await expect(bar(page)).toHaveAttribute('lang', 'en');
+  await bar(page).getByRole('button', { name: 'CV' }).click();
+  await expect(page.locator('[data-owner-note]')).toBeVisible();
+  await context.setOffline(true);
+  await account(page).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.locator('[data-owner-note]')).toHaveCount(0);
+  await expect(page.locator('.account-bar')).toBeFocused();
+  await expect(page.locator('.account-bar')).not.toHaveAttribute('lang', 'en');
+});

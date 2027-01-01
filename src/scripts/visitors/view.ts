@@ -301,7 +301,7 @@ function follow(v: View, act: Actions): HTMLElement {
     'section',
     'box follow',
     h('h2', '', 'Worth a follow-up'),
-    h('p', 'sub', 'They left a name and saved your contact, opened your CV or reached out.'),
+    h('p', 'sub', 'They left a name and saved your contact or reached out.'),
     list.childElementCount ? list : h('p', 'none', 'Nobody is waiting for you.'),
   );
 }

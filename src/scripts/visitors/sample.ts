@@ -8,9 +8,9 @@ const UTM: (Record<string, string> | null)[] = [
   { source: 'linkedin', medium: 'post', campaign: 'strategy-post' },
   null,
   null,
-  { source: 'cv', medium: 'pdf' },
+  { source: 'newsletter', medium: 'email' },
 ];
-const CLICKS = ['cv', 'save-contact', 'linkedin', 'project-lucas', 'email', 'project-ai-designing'];
+const CLICKS = ['save-contact', 'linkedin', 'project-lucas', 'email', 'project-ai-designing'];
 
 export function sample(days: number): Panel {
   const now = Date.now();

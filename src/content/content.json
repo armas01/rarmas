@@ -52,7 +52,7 @@
     "lede": "I'm Rodo, an engineer who works in strategy. I look for what matters, leave out the rest, and build what's left.",
     "primary": {
       "label": "See my work",
-      "href": "#strategy"
+      "href": "#projects"
     },
     "secondary": {
       "label": "My path",
@@ -109,7 +109,6 @@
     "previewNone": "Your card, without a greeting",
     "ownerNote": "Owner view: only on this device.",
     "ownerExit": "See it as a visitor",
-    "cv": "CV",
     "askTitle": "Where I can help",
     "asks": [
       "Deciding where to grow next",
@@ -119,11 +118,7 @@
     "turn": "Turn the card over",
     "saved": "Contact ready",
     "sayHi": "Say hi on LinkedIn",
-    "hello": [
-      "Good morning",
-      "Good afternoon",
-      "Good evening"
-    ]
+    "hello": ["Good morning", "Good afternoon", "Good evening"]
   },
   "strategy": {
     "eyebrow": "Strategy",
@@ -171,40 +166,22 @@
     "body": "In most companies, the answers already exist. They sit in files, chats and people's heads, like stars nobody has connected. Agents draw the lines: you ask, and the right pieces come together.",
     "hint": "Ask a question to see what it connects",
     "hub": "Knowledge MCP",
-    "sources": [
-      "Queries",
-      "MCP servers",
-      "Docs & guides",
-      "Decks",
-      "Skills",
-      "Team knowledge"
-    ],
+    "sources": ["Queries", "MCP servers", "Docs & guides", "Decks", "Skills", "Team knowledge"],
     "questions": [
       {
         "ask": "Has anyone solved this before?",
         "answer": "You start from the deck, doc or query that already solved it, and spend the day on what's new.",
-        "links": [
-          0,
-          2,
-          3
-        ]
+        "links": [0, 2, 3]
       },
       {
         "ask": "Who would know about this?",
         "answer": "You can find what a few people know without knowing who they are, even in your first week.",
-        "links": [
-          5,
-          2
-        ]
+        "links": [5, 2]
       },
       {
         "ask": "How do we do this here?",
         "answer": "The agent follows the team's own guides and skills, so you spend less time fixing what it hands you.",
-        "links": [
-          4,
-          1,
-          2
-        ]
+        "links": [4, 1, 2]
       }
     ],
     "act": {
@@ -369,7 +346,6 @@
       "copyFailed": "Couldn't copy here.",
       "close": "Close"
     },
-    "downloadCv": "Download CV",
     "accountFailed": "Couldn't open Google. Try again.",
     "scrollNext": "Scroll to next section",
     "menu": "Menu",
@@ -446,7 +422,7 @@
       {
         "id": "saldo",
         "name": "Saldo",
-        "summary": "What you really have left before payday, with the bills already counted. It reads your bank's alert emails for you and keeps it all private.",
+        "summary": "Where your pay went, and how much of it you kept. It finds the statements in your email and does the adding up.",
         "status": "In progress",
         "href": null,
         "ownerHref": "/saldo/",
@@ -519,7 +495,7 @@
       },
       {
         "title": "How to say no, or change your mind",
-        "body": "Close the message, or press Review manually and leave Analytics off: no cookie is created. Cookie preferences, at the foot of every page, opens that choice again, and turning Analytics off there deletes what it recorded. With Do Not Track or Global Privacy Control turned on in your browser, this site doesn't ask and counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
+        "body": "Close the message, or press Review manually and leave Analytics off: no cookie is created. Cookie preferences, at the foot of the main page and the Card, opens that choice again, and turning Analytics off there deletes what it recorded. With Do Not Track or Global Privacy Control turned on in your browser, this site doesn't ask and counts nothing. Cloudflare's own measurements are separate; a content blocker stops them."
       },
       {
         "title": "Signing in",

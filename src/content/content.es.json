@@ -52,7 +52,7 @@
     "lede": "Soy Rodo, ingeniero, y trabajo en estrategia. Busco lo que importa, dejo fuera el resto y construyo lo que queda.",
     "primary": {
       "label": "Ver mi trabajo",
-      "href": "#strategy"
+      "href": "#projects"
     },
     "secondary": {
       "label": "Mi trayectoria",
@@ -109,7 +109,6 @@
     "previewNone": "Tu tarjeta, sin saludo",
     "ownerNote": "Vista de dueño: solo en este dispositivo.",
     "ownerExit": "Verla como visitante",
-    "cv": "CV",
     "askTitle": "En qué puedo ayudarte",
     "asks": [
       "Decidir dónde crecer",
@@ -119,11 +118,7 @@
     "turn": "Dar vuelta la tarjeta",
     "saved": "Contacto listo",
     "sayHi": "Salúdame en LinkedIn",
-    "hello": [
-      "Buenos días",
-      "Buenas tardes",
-      "Buenas noches"
-    ]
+    "hello": ["Buenos días", "Buenas tardes", "Buenas noches"]
   },
   "strategy": {
     "eyebrow": "Estrategia",
@@ -171,40 +166,22 @@
     "body": "En la mayoría de las empresas, las respuestas ya existen. Están en archivos, en chats y en la cabeza de la gente, como estrellas que nadie ha unido. Los agentes trazan las líneas: preguntas y las piezas correctas se juntan.",
     "hint": "Haz una pregunta para ver qué conecta",
     "hub": "MCP de conocimiento",
-    "sources": [
-      "Queries",
-      "Servidores MCP",
-      "Docs y guías",
-      "Presentaciones",
-      "Skills",
-      "Saber del equipo"
-    ],
+    "sources": ["Queries", "Servidores MCP", "Docs y guías", "Presentaciones", "Skills", "Saber del equipo"],
     "questions": [
       {
         "ask": "¿Alguien ya resolvió esto?",
         "answer": "Partes de la presentación, el documento o la query que ya lo resolvió, y dedicas el día a lo nuevo.",
-        "links": [
-          0,
-          2,
-          3
-        ]
+        "links": [0, 2, 3]
       },
       {
         "ask": "¿Quién sabe de esto?",
         "answer": "Encuentras lo que saben unos pocos sin saber quiénes son, aunque sea tu primera semana.",
-        "links": [
-          5,
-          2
-        ]
+        "links": [5, 2]
       },
       {
         "ask": "¿Cómo lo hacemos acá?",
         "answer": "El agente sigue las guías y skills del equipo, así que pierdes menos tiempo corrigiendo lo que te entrega.",
-        "links": [
-          4,
-          1,
-          2
-        ]
+        "links": [4, 1, 2]
       }
     ],
     "act": {
@@ -369,7 +346,6 @@
       "copyFailed": "No se pudo copiar aquí.",
       "close": "Cerrar"
     },
-    "downloadCv": "Descargar CV",
     "accountFailed": "No se pudo abrir Google. Prueba de nuevo.",
     "scrollNext": "Ir a la siguiente sección",
     "menu": "Menú",
@@ -446,7 +422,7 @@
       {
         "id": "saldo",
         "name": "Saldo",
-        "summary": "Cuánta plata te queda de verdad hasta el próximo sueldo, con las cuentas ya descontadas. Lee por ti los avisos del banco y todo queda en privado.",
+        "summary": "En qué se fue tu sueldo y cuánto lograste guardar. Encuentra las cartolas en tu correo y saca las cuentas por ti.",
         "status": "En desarrollo",
         "href": null,
         "ownerHref": "/saldo/",
@@ -519,7 +495,7 @@
       },
       {
         "title": "Cómo decir que no, o cambiar de opinión",
-        "body": "Cierra el mensaje, o presiona Revisar manualmente y deja la analítica apagada: no se crea ninguna cookie. Preferencias de cookies, al pie de cada página, vuelve a abrir esa elección, y apagar ahí la analítica borra lo que registró. Si tu navegador tiene activado Do Not Track o Global Privacy Control, este sitio no pregunta ni cuenta nada. Las mediciones propias de Cloudflare van aparte; un bloqueador de contenido las detiene."
+        "body": "Cierra el mensaje, o presiona Revisar manualmente y deja la analítica apagada: no se crea ninguna cookie. Preferencias de cookies, al pie de la página principal y de la tarjeta, vuelve a abrir esa elección, y apagar ahí la analítica borra lo que registró. Si tu navegador tiene activado Do Not Track o Global Privacy Control, este sitio no pregunta ni cuenta nada. Las mediciones propias de Cloudflare van aparte; un bloqueador de contenido las detiene."
       },
       {
         "title": "El inicio de sesión",
