@@ -412,18 +412,23 @@ function told(mine) {
 }
 
 /**
- * What the statements cover. For each account and month: found, empty (no movements), missing, later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
+ * What the statements cover. For each account and month: found, part, empty (no movements), missing, misread (found, but its figures could not be used), later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
  */
 export function coverage({ ledger, money = {}, today, from }) {
   const months = [];
   for (let m = monthOf(from); m <= monthOf(today); m = nextMonth(m)) months.push(m);
   const moved = ledger.moved ?? {};
-  const byAccount = new Map();
-  for (const s of ledger.facts?.statements ?? []) {
-    const key = [s.bank, s.type, s.last4].join(':');
-    const k = moved[key] ?? key;
-    byAccount.set(k, [...(byAccount.get(k) ?? []), s]);
-  }
+  const group = (list) => {
+    const out = new Map();
+    for (const s of list) {
+      const key = [s.bank, s.type, s.last4].join(':');
+      const k = moved[key] ?? key;
+      out.set(k, [...(out.get(k) ?? []), s]);
+    }
+    return out;
+  };
+  const byAccount = group(ledger.facts?.statements ?? []);
+  const unused = group(Object.values(ledger.facts?.misread ?? {}));
   const earliest = Math.min(
     ...[...byAccount.values()]
       .flat()
@@ -434,6 +439,7 @@ export function coverage({ ledger, money = {}, today, from }) {
   const gaps = [];
   const seen = new Set();
   let missing = 0;
+  let misread = 0;
   const rows = ledger.accounts
     .filter((a) => a.type !== 'investment')
     .map((a) => {
@@ -444,6 +450,8 @@ export function coverage({ ledger, money = {}, today, from }) {
         last4: a.last4,
       };
       const spans = told(mine);
+      const wrong = unused.get(a.key) ?? [];
+      const withWrong = told([...mine, ...wrong]);
       const first = spans[0]?.[0] ?? Infinity;
       const last = Math.max(...mine.map((s) => s.end));
       const final = mine.find((s) => s.end === last);
@@ -455,6 +463,8 @@ export function coverage({ ledger, money = {}, today, from }) {
         if (first > start + MEETS && first <= earliest + LATE) return 'before';
         if (spans.some(([x, y]) => x <= Math.max(start, first) && y >= end)) return '';
         if (over && Math.max(start, last) >= last && spans.at(-1)[0] <= Math.max(start, first)) return '';
+        const covered = wrong.length && withWrong.some(([x, y]) => x <= Math.max(start, first) && y >= end);
+        if (covered || wrong.some((s) => monthOf(s.end) === month)) return 'misread';
         return end > last && today <= last + LATE ? 'later' : 'missing';
       };
       const cells = months.map((month) => {
@@ -466,12 +476,16 @@ export function coverage({ ledger, money = {}, today, from }) {
         if (!mine.length || (over && month > monthOf(last)) || (lastOf(month) < first && !why)) return 'none';
         if (why === 'before') return 'none';
         if (!why) return 'empty';
-        if (why === 'missing') missing++;
         return why;
       });
-      const lost = months.filter(
-        (m) => m < monthOf(today) && needs[m].some((n) => n.key === a.key && n.why === 'missing'),
-      );
+      const open = (why) =>
+        months.filter((m) => m < monthOf(today) && needs[m].some((n) => n.key === a.key && n.why === why));
+      // A statement is asked for under the month it closes in. Only when each month has one, and days are still uncovered, is it the month itself.
+      let lost = months.filter((m, i) => cells[i] === 'missing' && m < monthOf(today));
+      if (!lost.length && (lost = open('missing')).length)
+        for (const m of lost) cells[months.indexOf(m)] = 'part';
+      missing += lost.length;
+      misread += wrong.length;
       if (lost.length) gaps.push({ ...who, months: lost });
       return { ...who, cells };
     });
@@ -484,5 +498,5 @@ export function coverage({ ledger, money = {}, today, from }) {
   const known = months.slice(
     months.findIndex((m) => closed.has(m) || needs[m].some((n) => n.why !== 'before')),
   );
-  return { months, known, rows, missing, needs, gaps, closed };
+  return { months, known, rows, missing, misread, needs, gaps, closed };
 }

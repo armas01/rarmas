@@ -250,6 +250,52 @@ test('coverage tells found, empty, missing and not issued yet apart', () => {
   assert.equal(c.missing, 1);
 });
 
+test('a statement Saldo misread is not called missing, and both pages name the same months', () => {
+  const at = (start, end, more) => ({
+    bank: 'x',
+    type: 'card',
+    last4: '1',
+    start: day(start),
+    end: day(end),
+    rows: [1],
+    ...more,
+  });
+  const cover = (misread) =>
+    coverage({
+      ledger: {
+        facts: {
+          statements: [
+            at('2026-07-24', '2026-08-25'),
+            at('2026-08-26', '2026-09-24'),
+            at('2026-11-25', '2026-12-22'),
+          ],
+          misread,
+        },
+        accounts: [{ key: 'x:card:1', bank: 'x', type: 'card', last4: '1', product: 'Visa' }],
+        movements: [],
+        moved: {},
+      },
+      today: day('2027-01-01'),
+      from: day('2026-08-01'),
+    });
+  // Really missing: September's own statement is here, so only the two that are not are asked for.
+  const lost = cover({});
+  assert.deepEqual(lost.rows[0].cells, ['found', 'found', 'missing', 'missing', 'found', 'later']);
+  assert.deepEqual([lost.gaps.map((g) => g.months), lost.missing], [[['2026-10', '2026-11']], 2]);
+  // Found and misread: nothing to ask for, and the month stays open saying why.
+  const found = cover({
+    a: at('2026-09-25', '2026-10-26'),
+    b: at('2026-10-27', '2026-11-24'),
+  });
+  assert.deepEqual(found.rows[0].cells, ['found', 'found', 'misread', 'misread', 'found', 'later']);
+  assert.deepEqual([found.gaps, found.missing, found.misread], [[], 0, 2]);
+  assert.deepEqual(
+    found.needs['2026-10'].map((n) => n.why),
+    ['misread'],
+  );
+  assert.ok(!found.closed.has('2026-10'));
+});
+
 test('interest the bank pays you is neither a fee nor pay', () => {
   const r = make([m('2026-11-02', 'interest', 500), m('2026-11-03', 'interest', -300)]);
   assert.deepEqual([r.total.fees, r.total.pay, r.total.spend, r.received], [300, 0, 300, []]);

@@ -2320,3 +2320,71 @@ body.dark {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* What Saldo can read */
+.canRead .card.wide {
+  width: 96px;
+  font-size: 9px;
+}
+.canRead .card.tall {
+  width: 60px;
+}
+.canRead .card {
+  flex: none;
+  box-shadow: none;
+}
+.supported {
+  margin-top: 40px;
+}
+.supported ul {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.canRead {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+.canRead li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.canRead .quiet {
+  display: block;
+}
+.supported h3 {
+  margin: 24px 0 4px;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.toCome {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.toCome li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 16px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.toCome .logo {
+  filter: grayscale(1);
+}
+.coverage .is-misread,
+.coverage .is-part {
+  color: var(--amber);
+  font-weight: 700;
+}

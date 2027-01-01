@@ -137,6 +137,9 @@ export function createDrive({
   const download = (id) =>
     ask(`${API}/${encodeURIComponent(id)}?alt=media`, {}, async (r) => new Uint8Array(await r.arrayBuffer()));
 
+  /** Whether Saldo's copy is there now. The folder is what counts: you may have moved or deleted it since. */
+  const has = (ref) => there.has(ref);
+
   async function file({ ref, bytes, hash, statement }) {
     if (there.has(hash) || there.has(ref)) return 'there';
     home ??= await create({ name: HOME, parents: ['root'] });
@@ -151,5 +154,5 @@ export function createDrive({
     there.add(hash).add(ref);
     return 'filed';
   }
-  return { list, download, file };
+  return { list, download, has, file };
 }

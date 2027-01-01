@@ -2,6 +2,7 @@
 import { art, logo } from './art.js';
 import { bankName, kindName, typeName } from './banks.js';
 import { dollars, h, money, shortDay } from './dom.js';
+import { INSTITUTIONS } from './institutions.js';
 import { accountName } from './ledger.js';
 
 export const isCard = (a) => a.type === 'card' || a.type === 'line';
@@ -276,8 +277,41 @@ export function accountsPage({
     group('Cards', found.filter(isCard).sort(order)),
     group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),
     group('Investments', found.filter((a) => a.type === 'investment').sort(order)),
+    supported(),
     coverage,
     statements,
+  );
+}
+/** What Saldo can read today, by its picture, and what is still to come. */
+export function supported() {
+  const later = new Map(INSTITUTIONS.filter((i) => !i.reads).map((i) => [i.group ?? i.name, i]));
+  return h(
+    'section',
+    { class: 'supported', id: 'supported' },
+    h('h2', {}, 'Supported banks and cards'),
+    h(
+      'ul',
+      { class: 'canRead' },
+      INSTITUTIONS.filter((i) => i.reads).flatMap((i) =>
+        i.reads.map((r) =>
+          h(
+            'li',
+            {},
+            art({ bank: i.key, type: r.type, product: r.product, last4: '' }),
+            h('div', {}, h('strong', {}, i.name), h('span', { class: 'quiet' }, r.name)),
+          ),
+        ),
+      ),
+    ),
+    h('h3', {}, 'Not supported yet'),
+    h('p', { class: 'quiet' }, 'Their statements are found and kept. They count once Saldo can read them.'),
+    h(
+      'ul',
+      { class: 'toCome' },
+      [...later].map(([name, i]) =>
+        h('li', {}, i.key ? logo(i.key) : h('span', { class: 'logo letter' }, name[0]), name),
+      ),
+    ),
   );
 }
 export { logo };

@@ -206,6 +206,7 @@ export function todoPage(app) {
 
 const WHY = {
   missing: 'its statement is missing',
+  misread: 'its statement was found, but Saldo misread it',
   later: 'its next statement has not arrived yet',
   before: 'the statement before its first one was not read',
 };

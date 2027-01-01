@@ -210,6 +210,10 @@ class TheRun(unittest.TestCase):
     def test_what_does_not_add_up_is_left_out(self):
         out, book = go(Run('{}', TODAY, '[]'), [STATEMENT], {'a1': make_pdf(CARD.replace('$45.990', '$44.990'))})
         self.assertEqual((out[0]['files'][0]['read']['state'], book['accounts']), ('mismatch', []))
+        # It is remembered as found, so nobody is told it is missing. Once it is read, that is forgotten.
+        self.assertEqual(book['facts']['misread'], {'a1:0': {'bank': 'santander', 'type': 'card', 'last4': '0000', 'start': D(21, 11), 'end': D(20)}})
+        _, then = go(Run(json.dumps(book), TODAY, '[]'), [STATEMENT], {'a1': make_pdf(CARD)})
+        self.assertEqual((then['facts']['misread'], len(then['accounts'])), ({}, 1))
 
     def test_pages_in_dollars_are_mentioned(self):
         out, _ = go(Run('{}', TODAY, '[]'), [STATEMENT], {'a1': make_pdf(CARD + '\nESTADO DE CUENTA INTERNACIONAL DE TARJETA DE CREDITO')})

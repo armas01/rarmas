@@ -38,6 +38,7 @@ class Run:
         self.statements = {} if self.old else {s['ref']: unpack_statement(s) for s in facts.get('statements', [])}
         self.payslips = {} if self.old else facts.get('payslips', {})
         self.pending, self.others = facts.get('pending', {}), set() if self.old else set(facts.get('others', []))
+        self.misread = {} if self.old else facts.get('misread', {})
         self.searched, self.files, self.pages = False, {}, {}
 
     def query(self):
@@ -110,7 +111,9 @@ class Run:
             self.others.add(ref)
             return json.dumps({'state': 'other'})
         made = statements(doc, ref, about['day'])
+        self.misread.pop(ref, None)
         if not adds_up(made):
+            self.misread[ref] = {k: getattr(made[0], k) for k in ('bank', 'type', 'last4', 'start', 'end')}
             return json.dumps({'state': 'mismatch', 'name': made[0].name, 'type': made[0].type, 'day': made[0].end})
         self.statements.update({s.ref: s for s in made})
         return json.dumps({'state': 'read', 'kind': 'statement', 'name': made[0].name, 'type': made[0].type, 'last4': made[0].last4, 'day': made[0].end, 'dollars': 'estado de cuenta internacional' in clean(text)})
@@ -118,4 +121,4 @@ class Run:
     def finish(self):
         made = [self.statements[k] for k in sorted(self.statements)]
         return json.dumps({'version': self.version, 'made': MADE, 'read': self.today if self.searched else self.last, **build(made), 'waiting': sorted(self.pending),
-                           'facts': {'statements': [pack(s) for s in made], 'pending': self.pending, 'payslips': self.payslips, 'others': sorted(self.others)}}, ensure_ascii=False, sort_keys=True)
+                           'facts': {'statements': [pack(s) for s in made], 'pending': self.pending, 'misread': self.misread, 'payslips': self.payslips, 'others': sorted(self.others)}}, ensure_ascii=False, sort_keys=True)

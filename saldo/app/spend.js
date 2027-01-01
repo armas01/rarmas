@@ -410,7 +410,9 @@ export function purchaseSheet(r, { save, close, sent }) {
 const CELL = {
   found: ['●', 'Read'],
   empty: ['○', 'Read, no movements'],
+  part: ['◐', 'Read in part'],
   missing: ['✕', 'Missing'],
+  misread: ['!', 'Found, but Saldo misread it'],
   later: ['·', 'Not issued yet'],
   none: ['', 'Nothing expected'],
 };
@@ -427,7 +429,11 @@ export function coverageGrid(c) {
       { class: 'quiet' },
       c.missing
         ? `${plural(c.missing, 'statement')} missing. Download it where it comes from and add the PDF.`
-        : 'Every statement expected so far has been read.',
+        : c.misread
+          ? 'No statement is missing.'
+          : 'Every statement expected so far has been read.',
+      c.misread > 0 &&
+        ` ${plural(c.misread, 'statement')} ${c.misread === 1 ? 'was' : 'were'} found, but Saldo misread ${c.misread === 1 ? 'it' : 'them'} and left the figures out. There is nothing for you to add: it needs a better template.`,
     ),
     h(
       'div',
@@ -469,9 +475,11 @@ export function coverageGrid(c) {
     h(
       'p',
       { class: 'quiet key' },
-      ['found', 'empty', 'missing', 'later'].map((k) =>
-        h('span', {}, h('b', { class: `is-${k}`, 'aria-hidden': 'true' }, CELL[k][0]), ` ${CELL[k][1]}`),
-      ),
+      ['found', 'empty', 'part', 'missing', 'misread', 'later']
+        .filter((k) => !['part', 'misread'].includes(k) || c.rows.some((r) => r.cells.includes(k)))
+        .map((k) =>
+          h('span', {}, h('b', { class: `is-${k}`, 'aria-hidden': 'true' }, CELL[k][0]), ` ${CELL[k][1]}`),
+        ),
     ),
   );
 }

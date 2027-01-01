@@ -1,16 +1,20 @@
-// The only senders whose emails Saldo opens, and which of their statements it can read: `reads` says what templates.py has.
+// The only senders whose emails Saldo opens, and which of their statements it can read: `reads` says what templates.py has, with what its picture shows.
 export const INSTITUTIONS = [
-  { name: 'Fintual', domains: ['fintual.com', 'fintual.cl'] },
-  { name: 'BICE', domains: ['bice.cl', 'biceinversiones.cl'] },
+  { name: 'Fintual', key: 'fintual', domains: ['fintual.com', 'fintual.cl'] },
+  { name: 'BICE', key: 'bice', domains: ['bice.cl', 'biceinversiones.cl'] },
   {
     name: 'Santander',
+    key: 'santander',
     domains: ['santander.cl'],
-    reads: ['Credit card', 'Checking accounts in pesos and dollars'],
+    reads: [
+      { name: 'Credit card', type: 'card', product: 'WorldMember Visa' },
+      { name: 'Checking accounts in pesos and dollars', type: 'checking', product: '' },
+    ],
   },
-  { name: 'Falabella', domains: ['cmr.cl', 'bancofalabella.cl', 'bancofalabella.com'] },
-  { name: 'Banco de Chile', domains: ['bancochile.cl'] },
-  { name: 'Tenpo', domains: ['tenpo.cl'] },
-  { name: 'Mercado Pago', domains: ['mercadopago.cl', 'mercadopago.com'] },
+  { name: 'Falabella', key: 'falabella', domains: ['cmr.cl', 'bancofalabella.cl', 'bancofalabella.com'] },
+  { name: 'Banco de Chile', key: 'chile', domains: ['bancochile.cl'] },
+  { name: 'Tenpo', key: 'tenpo', domains: ['tenpo.cl'] },
+  { name: 'Mercado Pago', key: 'mercado', domains: ['mercadopago.cl', 'mercadopago.com'] },
   { name: 'AFP UNO', group: 'AFPs', domains: ['unoafp.cl'] },
   { name: 'AFP Habitat', group: 'AFPs', domains: ['afphabitat.cl'] },
   { name: 'AFP Provida', group: 'AFPs', domains: ['provida.cl'] },
@@ -20,6 +24,6 @@ export const INSTITUTIONS = [
   { name: 'AFP PlanVital', group: 'AFPs', domains: ['planvital.cl'] },
 ];
 /** What can be read today: [[institution, [statements]]]. */
-export const SUPPORTED = INSTITUTIONS.filter((i) => i.reads).map((i) => [i.name, i.reads]);
+export const SUPPORTED = INSTITUTIONS.filter((i) => i.reads).map((i) => [i.name, i.reads.map((r) => r.name)]);
 /** As shown to the person: the pension funds together. */
 export const NAMES = [...new Set(INSTITUTIONS.map((i) => i.group ?? i.name))];

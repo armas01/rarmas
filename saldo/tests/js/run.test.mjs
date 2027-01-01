@@ -46,12 +46,12 @@ function setup(over = {}) {
     drive: {
       list: async () => (log.push('list'), { files: [] }),
       download: async (id) => (log.push(`download:${id}`), new Uint8Array([1])),
+      has: () => false,
       file: async (f) => (log.push(`filed:${f.ref}`), 'filed'),
     },
     canDrive: () => true,
     hash: async () => 'f'.repeat(64),
     toFile: () => [{ ref: 'm1:0', statement: {} }],
-    filed: async (refs) => log.push(`mark:${refs}`),
     ...over,
   };
   const run = createRun({ ...deps, gmail: (...a) => deps.gmail(...a) });
@@ -84,7 +84,6 @@ test('goes once through the eight steps, in order', async () => {
     'read',
     'save',
     'filed:m1:0',
-    'mark:m1:0',
   ]);
   assert.match(run.steps[1].text, /1 new PDF from your institutions/);
   assert.match(run.steps[4].text, /1 read and adding up$/);
@@ -172,7 +171,7 @@ test('a password typed in later opens the file and saves again', async () => {
   assert.equal(await s.run.unlock('m1:0', 'wrong'), false);
   s.log.length = 0;
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
-  assert.deepEqual([s.run.notes, s.log], [[], ['read', 'save', 'filed:m1:0', 'mark:m1:0']]);
+  assert.deepEqual([s.run.notes, s.log], [[], ['read', 'save', 'filed:m1:0']]);
 });
 
 test('statements still locked from before are tried again', async () => {
@@ -338,7 +337,7 @@ test('if filing fails the accounts are saved, and trying again only files', asyn
   };
   assert.equal(await s.run.go(), false);
   assert.match(s.run.steps[7].error, /already saved/);
-  assert.ok(s.log.includes('save') && s.log.includes('mark:m1:0'));
+  assert.ok(s.log.includes('save') && s.log.includes('filed:m1:0'));
   broken = false;
   s.log.length = 0;
   assert.equal(await s.run.go(), true);

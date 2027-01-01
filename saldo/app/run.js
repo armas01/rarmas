@@ -22,7 +22,7 @@ const bytesOf = (s) =>
 /**
  * connect() -> token · gmail(path, token, signal, onWait) · engine: Python · stored(ref) -> bytes of a saved PDF
  * drive: list, download, file · canDrive() · hash(bytes) · known(ref): already kept on this device
- * toFile(book) -> [{ref, statement}] not in Drive yet · filed(refs)
+ * toFile(book) -> [{ref, statement}], every statement read
  * save(book, files) · askId() -> whether there is now a number to open them with · waiting: PDFs still to read from before, as {ref, from, day}
  */
 export function createRun({
@@ -33,7 +33,6 @@ export function createRun({
   hash,
   known = async () => false,
   toFile = () => [],
-  filed = async () => {},
   engine,
   stored,
   save,
@@ -293,7 +292,8 @@ export function createRun({
       alive();
       Object.assign(file, { state, kind, day, name: name || file.name });
       if (state === 'other') file.bytes = null;
-      else if (state === 'mismatch') note(file, 'It does not add up, so its figures were left out.');
+      else if (state === 'mismatch')
+        note(file, 'Saldo misread it, so its figures were left out. Nothing is wrong with the statement.');
       else if (dollars) note(file, 'Read in pesos. Its pages in dollars are not supported yet.');
       show(READ, { text: `${++n} of ${all.length} looked at` });
     }
@@ -331,17 +331,14 @@ export function createRun({
     if (steps[DRIVE].state === 'notes')
       return show(FILE, { state: 'notes', text: 'Skipped, because Drive could not be read' });
     const list = toFile(run.book);
-    const done = [];
     Object.assign(run.counts, { filing: list.length, filed: 0 });
     let added = 0;
     try {
       for (const { ref, statement } of list) {
-        const bytes = files.get(ref)?.bytes ?? (await stored(ref));
+        const bytes = drive.has(ref) ? null : (files.get(ref)?.bytes ?? (await stored(ref)));
         alive();
-        if (bytes) {
-          if ((await drive.file({ ref, bytes, hash: await hash(bytes), statement })) === 'filed') added++;
-          done.push(ref);
-        }
+        if (bytes && (await drive.file({ ref, bytes, hash: await hash(bytes), statement })) === 'filed')
+          added++;
         run.counts.filed++;
         show(FILE, { text: `${run.counts.filed} of ${list.length} checked, ${added} filed` });
       }
@@ -350,8 +347,6 @@ export function createRun({
       if (!error.without)
         throw Object.assign(error, { message: `${error.message} Your accounts are already saved.` });
       return show(FILE, { state: 'notes', text: `${error.message} Your accounts are already saved.` });
-    } finally {
-      if (done.length) await filed(done);
     }
     show(FILE, {
       state: 'done',

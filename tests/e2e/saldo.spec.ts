@@ -585,6 +585,13 @@ test('today it reads Santander’s card and accounts, and says the rest is not s
   await expect(tile(page, 'santander:card:0000')).toContainText('$800.000 left');
   await expect(tile(page, 'santander:checking:3344')).toContainText('$60.000');
   await expect(tile(page, 'santander:checking:8877')).toContainText('US$1.250,75');
+  const supported = page.locator('#supported');
+  await expect(supported.locator('.canRead li')).toHaveText([
+    /Santander\s*Credit card/,
+    /Santander\s*Checking accounts in pesos and dollars/,
+  ]);
+  await expect(supported.locator('.toCome li')).toHaveCount(7);
+  await expect(supported.locator('.canRead img')).toHaveCount(2); // the card itself, and the bank's logo
   await page.click('#addPdf');
   await page.setInputFiles('#pdfs', pdf('5a000007'));
   await expect(page.locator('.added')).toContainText('It is kept, for when Saldo learns to read it');
@@ -634,7 +641,7 @@ test('what does not add up is left out, and it says so', async ({ page, context 
   await withEveryTemplate(page, told);
   await open(page, undefined, true);
   await fullRun(page);
-  await expect(page.locator('.notes')).toContainText('It does not add up, so its figures were left out.');
+  await expect(page.locator('.notes')).toContainText('Saldo misread it, so its figures were left out.');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:card:0000')).toBeVisible();
   await expect(tile(page, 'aurora:sight:8765')).toHaveCount(0);
@@ -726,6 +733,12 @@ test('Drive goes both ways: what you left there is read, statements are filed on
   );
   expect(drive.changed).toEqual([]);
 
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  // You empty the folder: the next update puts everything back.
+  for (let i = drive.all.length - 1; i >= 0; i--)
+    if (drive.all[i].appProperties?.saldo || drive.all[i].name === 'Santander') drive.all.splice(i, 1);
+  await page.click('#update');
+  await expect(step(page, 'File in Drive')).toContainText('12 statements filed in Personal/statements');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   // Again: nothing new is read, and nothing is filed twice.
   await page.click('nav a[href="#accounts"]');

@@ -53,7 +53,8 @@ export function addSheet({ engine, addSecret, hash, today, save, close, touch })
     await save(await engine.finish(), [file]);
     if (told.state === 'unsupported')
       return row.show('Not supported yet. It is kept, for when Saldo learns to read it.');
-    if (told.state === 'mismatch') return row.show('It does not add up, so its figures were left out.');
+    if (told.state === 'mismatch')
+      return row.show('Saldo misread it, so its figures were left out. Nothing is wrong with the statement.');
     row.show(`${told.name} ${typeName(told.type).toLowerCase()}, ${shortDay(told.day, true)}. Added.`);
   }
   /** One at a time: each one is saved before the next is read. */

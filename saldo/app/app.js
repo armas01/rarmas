@@ -1069,13 +1069,8 @@ function update() {
       known: async (ref) => !!(await findDocument(ref)),
       toFile: (book) =>
         (state.documents ?? [])
-          .filter((d) => !d.drive)
           .map((d) => ({ ref: d.ref, statement: book.facts.statements.find((s) => s.ref === d.ref) }))
           .filter((d) => d.statement),
-      filed: async (refs) => {
-        for (const d of state.documents) if (refs.includes(d.ref)) d.drive = true;
-        await save();
-      },
       save: saveBook,
       backup: downloadBackup,
       touch: resetIdle,
