@@ -1,6 +1,7 @@
 import { addSheet } from './add.js';
-import { accountsPage, detail, newValue, questions } from './accounts.js';
-import { bankName, BANKS } from './banks.js';
+import { accountsPage, detail, questions } from './accounts.js';
+import { artKey, keepArt, withoutArt } from './art.js';
+import { bankName, learn } from './banks.js';
 import {
   backUp,
   cloud,
@@ -14,6 +15,7 @@ import {
   readBackup,
   sendLink,
   statementBytes,
+  unlockFile,
 } from './cloud.js';
 import { h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
@@ -37,6 +39,7 @@ import { paidBackView } from './reimbursed.js';
 import { shopKey } from './categories.js';
 import { coverage, monthOf, payCandidates, report } from './report.js';
 import { coverageGrid, purchaseSheet, spendingPage } from './spend.js';
+import { createReader, findPicture } from './reader.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
 
@@ -78,6 +81,7 @@ function loadProfile() {
   const selected = store.personal;
   ({ state, recurring, transactions } = selected);
   today = dayNumber();
+  learn(state.ledger?.banks);
   state.payday ??= today + state.days;
   state.days = Math.max(1, state.payday - today);
   for (const t of transactions) {
@@ -243,16 +247,15 @@ const firstDay = () => {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - MONTHS + 1, 1) / 86400000;
 };
 const spendView = { tab: 'top', period: '' };
+/** The book was made by this version, from statements alone. An older one waits for the next update. */
+const VERSION = 4;
+const current = () => state.ledger?.version === VERSION;
 /** Saves one of your decisions about the money, and shows the figures again. */
 async function decide(message, change, key) {
   change((state.money ??= {}));
   await finish(message);
   if (key) document.querySelector(`[data-key="${window.CSS.escape(key)}"]`)?.focus();
 }
-const accept = (refs) =>
-  decide('Counted', (m) => {
-    for (const ref of refs) (m.accepted ??= {})[ref] = true;
-  });
 function openPurchase(r, sent) {
   const sheet = purchaseSheet(r, {
     sent,
@@ -296,7 +299,6 @@ const asked = () =>
   questions({
     ledger: state.ledger,
     manual: state.accounts.map((account, index) => ({ account, index })),
-    answer,
     answerManual,
   });
 /** What Saldo needs from you. Accounts added by hand can be one of those found, which only the page knows. */
@@ -370,7 +372,6 @@ function drawTodo(now) {
     go,
     update,
     add: addPdfs,
-    accept,
     close,
     questions: asked(),
     candidates: payCandidates(state.ledger.movements),
@@ -393,7 +394,6 @@ function drawTodo(now) {
           mine.not = [...(mine.not ?? []), r.arrived.key];
         }
       }),
-    openFintual: () => openAccount(state.ledger.accounts.find((a) => a.bank === 'fintual')),
     review: reviewing(now),
   });
 }
@@ -541,7 +541,7 @@ function render() {
     spendView.tab = 'back';
     history.replaceState(null, '', '#spending');
   }
-  const now = state.ledger ? figures() : null;
+  const now = current() ? figures() : null;
   news = new Set(now ? changedSince(now).map((c) => c.month) : []);
   const needs = now ? needed(now).length : 0;
   $('#needs').hidden = !needs;
@@ -567,7 +567,13 @@ function render() {
           'div',
           { class: 'wrap content' },
           h('h1', {}, key === 'spending' ? 'Spending' : 'To do'),
-          h('p', {}, 'Update your accounts first: this page is worked out from your statements.'),
+          h(
+            'p',
+            {},
+            state.ledger
+              ? 'Saldo now works from your statements alone, read by Claude. Update once to work everything out again.'
+              : 'Update your accounts first: this page is worked out from your statements.',
+          ),
           h('a', { class: 'link', href: '#accounts' }, 'Go to Accounts ↗'),
         )
       : key === 'home'
@@ -941,20 +947,67 @@ window.addEventListener('focus', () => {
 });
 
 function manualMark(item, type) {
-  const k = Object.keys(BANKS).find((k) => item.name.toLowerCase().includes(BANKS[k].name.toLowerCase()));
-  return k && BANKS[k].logo
-    ? `<span class="issuer"><img src="art/${BANKS[k].logo}" alt="" width="36" height="36"></span>`
-    : `<span class="glyph">${icon(paths[type])}</span>`;
+  return `<span class="glyph">${icon(paths[type])}</span>`;
 }
 
 // Accounts found in your bank emails.
 let updating = null,
   storageProblem = '';
-const validRut = (rut) => {
-  if (!/^\d{7,8}[\dK]$/.test(rut)) return false;
-  const total = [...rut.slice(0, -1)].reverse().reduce((n, d, i) => n + d * (2 + (i % 6)), 0);
-  return '0123456789K0'[11 - (total % 11)] === rut.at(-1);
+/** What opens your PDFs: your ID number and the passwords you typed. They never leave the vault. */
+const secrets = () => [...new Set([state.pdfId, ...(state.secrets ?? [])].filter(Boolean))];
+async function addSecret(text) {
+  if (secrets().includes(text)) return;
+  (state.secrets ??= []).push(text);
+  await save();
+}
+const leftOut = () => state.leftOut ?? [];
+/** An encrypted text on this device. */
+const remember = async (name, value) =>
+  deviceFile(name, await lockFile(session.key, new TextEncoder().encode(JSON.stringify(value)))).then(
+    () => {},
+    () => {},
+  );
+const recall = async (name) => {
+  const kept = await deviceFile(name).catch(() => null);
+  if (!kept) return null;
+  return unlockFile(session.key, kept).then(
+    (bytes) => JSON.parse(new TextDecoder().decode(bytes)),
+    () => null,
+  );
 };
+const reader = (signal) => createReader({ hash: hex, recall, remember, signal });
+const LOOK_AGAIN = 60; // days before looking again for a picture that was not found
+/** Looks online for the picture of each card that has none. */
+async function pictures(accounts, signal) {
+  const places = (state.art ??= {});
+  const wanted = new Map(withoutArt(accounts).map((a) => [artKey(a), a]));
+  let found = 0;
+  for (const [key, a] of wanted) {
+    if (places[key] && !places[key].name && today - places[key].day < LOOK_AGAIN) continue;
+    const picture = await findPicture({ issuer: bankName(a.bank), product: a.product }, signal);
+    places[key] = { day: today };
+    if (picture) {
+      const name = `art-${(await hex(key)).slice(0, 24)}`;
+      await remember(name, picture);
+      places[key] = { day: today, name, page: picture.page };
+      showPicture(key, picture);
+      found++;
+    }
+    await save();
+  }
+  return found;
+}
+const showPicture = (key, { image, type }) =>
+  keepArt(
+    key,
+    URL.createObjectURL(new Blob([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], { type })),
+  );
+async function hangPictures() {
+  for (const [key, { name }] of Object.entries(state.art ?? {})) {
+    const picture = name && (await recall(name));
+    if (picture) showPicture(key, picture);
+  }
+}
 async function findDocument(ref) {
   const [id, index] = ref.split(':');
   const before = await hex(id + '#' + index); // how the previous Saldo named the same file
@@ -1005,6 +1058,7 @@ async function commit(next) {
   return run;
 }
 async function saveBook(book, files, byHand = false) {
+  learn(book.banks);
   const next = applyLedger(store, book);
   const documents = (next.personal.state.documents ??= []);
   for (const f of files) {
@@ -1013,8 +1067,8 @@ async function saveBook(book, files, byHand = false) {
     const entry = known
       ? documents.find((d) => d.name === known.name)
       : {
-          name: (f.name ??= crypto.randomUUID() + '.bin'),
-          bank: f.bank,
+          name: crypto.randomUUID() + '.bin',
+          from: f.name ?? f.from ?? '',
           date: f.day,
           ...(f.byHand && { byHand: true }),
         };
@@ -1026,12 +1080,22 @@ async function saveBook(book, files, byHand = false) {
       }
       documents.push(entry);
     }
-    Object.assign(entry, { ref: f.ref, open: f.state === 'opened' });
-    if (f.state === 'opened') delete entry.problem;
+    Object.assign(entry, { ref: f.ref, open: f.state === 'read' });
+    if (f.state === 'read') delete entry.problem;
     else entry.problem = f.state;
   }
   if (!byHand) next.personal.state.updated = Date.now();
   await commit(next);
+}
+/** Whether the book already has what a PDF says. */
+function inBook(ref) {
+  if (!current()) return false;
+  const { statements, payslips, others } = state.ledger.facts;
+  return (
+    others.includes(ref) ||
+    statements.some((s) => s.ref.split('#')[0] === ref) ||
+    Object.values(payslips).some((p) => p.refs.includes(ref))
+  );
 }
 function update() {
   if (updating || !session || locked) return;
@@ -1039,31 +1103,19 @@ function update() {
     updating = openUpdate({
       previous: state.ledger ?? {},
       today: dayNumber(),
-      waiting: [
-        ...(state.ledger?.waiting ?? []).map((ref) => ({ ref })),
-        // Saved, but of a kind that could not be read then. Saldo may have learnt since.
-        ...(state.documents ?? [])
-          .filter(
-            (d) =>
-              !d.byHand &&
-              /^[0-9a-f]+:\d+$/.test(d.ref) &&
-              (d.problem === 'unknown' || d.problem === 'unreadable'),
-          )
-          .map((d) => ({ ref: d.ref, bank: d.bank, day: d.date, unread: true })),
-        // Added by hand, so Gmail does not have them. Python skips those it still remembers.
-        ...(state.documents ?? [])
-          .filter((d) => d.byHand)
-          .map((d) => ({ ref: d.ref, bank: d.bank, day: d.date, unread: true, byHand: true })),
-      ],
+      // Saved here and not in the book yet: still locked, or read by an older Saldo.
+      waiting: (state.documents ?? [])
+        .filter(
+          (d) => d.ref && !inBook(d.ref) && !leftOut().some((x) => x.toLowerCase().includes(d.bank || '\n')),
+        )
+        .map((d) => ({ ref: d.ref, from: d.from ?? '', day: d.date })),
       firstTime:
         !state.ledger && (transactions.length > 0 || state.accounts.length > 0 || !!state.documents?.length),
-      rut: () => state.pdfId ?? '',
-      validRut,
-      links: () => state.ledger?.links ?? {},
-      setRut: async (rut) => {
-        state.pdfId = rut;
-        await save();
-      },
+      secrets,
+      addSecret,
+      leftOut,
+      reader,
+      pictures,
       stored: storedBytes,
       hash: hex,
       known: async (ref) => !!(await findDocument(ref)),
@@ -1081,14 +1133,11 @@ function update() {
       touch: resetIdle,
       needs: () => (state.ledger ? needed().length : 0),
       summary: (book) => {
-        const known = book.accounts.filter((a) => a.basis !== 'none');
-        const look = book.questions.length + book.review.filter((r) => r.why !== 'partner').length;
-        const end = look
-          ? 'Some need a look.'
-          : known.every((a) => a.checked)
-            ? 'Everything adds up.'
-            : 'Not all of them could be checked.';
-        return `${book.accounts.length} ${book.accounts.length === 1 ? 'account' : 'accounts'}, ${known.length} with a balance. ${end}`;
+        const gaps = book.facts.statements.filter((s) => s.gap).length;
+        const end = gaps
+          ? `${gaps} ${gaps === 1 ? 'has' : 'have'} an amount their bank does not itemise, shown as its own line.`
+          : 'Every statement adds up.';
+        return `${book.accounts.length} ${book.accounts.length === 1 ? 'account' : 'accounts'} from ${book.facts.statements.length} statements. ${end}`;
       },
       done() {
         storageProblem = '';
@@ -1125,14 +1174,17 @@ function update() {
 }
 function addPdfs() {
   if (updating || !session || locked) return;
+  if (state.ledger && !current()) return update(); // everything is read again first
   const engine = createEngine({
     previous: state.ledger ?? {},
     today: dayNumber(),
-    rut: () => state.pdfId ?? '',
-    links: () => state.ledger?.links ?? {},
+    secrets,
+    leftOut,
   });
   const sheet = addSheet({
     engine,
+    reader: reader(),
+    addSecret,
     hash: hex,
     today: dayNumber(),
     save: (book, files) => saveBook(book, files, true),
@@ -1151,66 +1203,43 @@ function addPdfs() {
   sheet.showModal();
 }
 /** The way this version works out the book. MADE in run.py says the same. */
-const MADE = 2;
-let answers = Promise.resolve();
+const MADE = 4;
 /** An earlier version worked the book out differently. The same facts give the new one. */
-function bringUpToDate() {
-  if (state.ledger && state.ledger.made !== MADE) answer();
-}
-/** Works everything out again after an answer. No email is read. Answers wait for each other. */
-function answer(question, value) {
-  if (updating) return;
-  answers = answers.then(async () => {
-    const links = { ...state.ledger.links, ...(question && { [question]: value }) };
-    const engine = createEngine({
-      previous: state.ledger,
-      today: state.ledger.read ?? dayNumber(),
-      rut: () => state.pdfId ?? '',
-      links: () => links,
-    });
-    notify('Working it out…');
-    try {
-      await engine.start();
-      await commit(applyLedger(store, await engine.finish()));
-      notify(
-        !question
-          ? 'Your accounts now use closed statements only'
-          : question.startsWith('value:')
-            ? 'Value saved'
-            : question.startsWith('move:')
-              ? 'Added to that account'
-              : value === 'different'
-                ? 'Kept as two cards'
-                : 'Joined into one card',
-      );
-    } catch (e) {
-      notify(e.message);
-    } finally {
-      engine.stop();
-    }
-    render();
+async function bringUpToDate() {
+  if (!current() || state.ledger.made === MADE || updating) return;
+  const engine = createEngine({
+    previous: state.ledger,
+    today: state.ledger.read ?? dayNumber(),
+    secrets,
+    leftOut,
   });
+  notify('Working it out…');
+  try {
+    await engine.start();
+    await commit(applyLedger(store, await engine.finish()));
+    notify('Your accounts were worked out again');
+  } catch (e) {
+    notify(e.message);
+  } finally {
+    engine.stop();
+  }
+  render();
 }
 async function answerManual(index, key) {
   state.accounts[index].same = key;
   await finish(key === 'different' ? 'Kept as two accounts' : 'Counted once');
 }
 async function downloadStatement(ref) {
-  const bytes = await storedBytes(ref);
+  const bytes = await storedBytes(ref.split('#')[0]);
   if (bytes) download(new Blob([bytes], { type: 'application/pdf' }), 'statement.pdf');
   else notify('This PDF is not on this device');
 }
 function openAccount(account, from) {
   const statements = state.ledger.facts.statements
-    .filter(
-      (s) =>
-        s.bank === account.bank &&
-        s.type === account.type &&
-        (s.last4 === account.last4 ||
-          !s.last4 ||
-          s.also.includes(account.last4) ||
-          state.ledger.links[[s.bank, s.type, s.last4].join(':')] === account.key),
-    )
+    .filter((s) => {
+      const key = [s.bank, s.type, s.last4].join(':');
+      return (state.ledger.moved[key] ?? key) === account.key;
+    })
     .sort((a, b) => b.end - a.end);
   let sheet;
   const close = () => sheet.close();
@@ -1220,15 +1249,24 @@ function openAccount(account, from) {
     close,
     today,
     download: downloadStatement,
-    setValue: (text) => {
-      const value = newValue(state.ledger.links['value:fintual'], dayNumber(), text);
-      if (value) {
-        sheet.close();
-        answer('value:fintual', value);
-      }
-      return value;
+    async leaveOut() {
+      const name = bankName(account.bank);
+      if (
+        !confirm(
+          `Leave ${name} out? Its accounts go from every figure, and its next statements are not read.`,
+        )
+      )
+        return;
+      sheet.close();
+      state.leftOut = [...leftOut(), name];
+      const book = structuredClone(state.ledger);
+      const gone = book.facts.statements.filter((s) => s.bank === account.bank);
+      book.facts.statements = book.facts.statements.filter((s) => s.bank !== account.bank);
+      book.facts.others = [...new Set([...book.facts.others, ...gone.map((s) => s.ref.split('#')[0])])];
+      state.ledger = { ...book, made: 0 };
+      await finish(`${name} left out`);
+      bringUpToDate();
     },
-    separate: (old) => (sheet.close(), answer(old, 'different')),
   });
   sheet.addEventListener('close', () => {
     sheet.remove();
@@ -1272,7 +1310,7 @@ function safePlace() {
     type: 'password',
     id: 'rutSaved',
     autocomplete: 'off',
-    placeholder: state.pdfId ? 'Saved in your vault' : '12.345.678-5',
+    placeholder: secrets().length ? 'Add another' : '12.345.678-5',
   });
   const email = h('input', { type: 'email', id: 'cloudEmail', autocomplete: 'email' });
   const copies = h('div', { class: 'buttons' });
@@ -1296,25 +1334,45 @@ function safePlace() {
       h(
         'section',
         {},
-        h('h3', {}, 'RUT for the PDFs'),
-        h('label', { for: 'rutSaved' }, 'RUT with its last digit'),
+        h('h3', {}, 'What opens your PDFs'),
+        h('label', { for: 'rutSaved' }, 'ID number or password'),
         rut,
-        h('p', { class: 'quiet' }, 'Stays in this vault. It is left out of every private copy.'),
+        h(
+          'p',
+          { class: 'quiet' },
+          `${secrets().length} saved. They stay in this vault, out of every private copy.`,
+        ),
+        leftOut().length > 0 &&
+          h(
+            'p',
+            { class: 'quiet' },
+            `Left out: ${leftOut().join(', ')}. `,
+            h(
+              'button',
+              {
+                type: 'button',
+                onclick: act(async () => {
+                  state.leftOut = [];
+                  if (state.ledger) state.ledger.version = 0; // the next update reads them too
+                  await finish('The next update brings them back');
+                }),
+              },
+              'Bring them back',
+            ),
+          ),
         h(
           'button',
           {
             type: 'button',
             onclick: act(async () => {
-              const value = rut.value.toUpperCase().replace(/[^0-9K]/g, '');
-              if (!validRut(value)) return say('Check the RUT: the last digit does not match.');
-              state.pdfId = value;
-              if (await save()) {
-                rut.value = '';
-                notify('RUT saved');
-              }
+              const value = rut.value.trim();
+              if (value.length < 4) return say('Enter your ID number or a PDF password.');
+              await addSecret(value);
+              rut.value = '';
+              notify('Saved in your vault');
             }),
           },
-          state.pdfId ? 'Change RUT' : 'Save RUT',
+          'Save',
         ),
       ),
       h(
@@ -1390,12 +1448,13 @@ function safePlace() {
 }
 function drawAccounts() {
   const page = accountsPage({
-    ledger: state.ledger,
+    ledger: current() ? state.ledger : null,
+    outdated: !!state.ledger && !current(),
     statements: safePlace(),
     open: openAccount,
     update,
     add: addPdfs,
-    coverage: state.ledger ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay() })) : null,
+    coverage: current() ? coverageGrid(coverage({ ledger: state.ledger, today, from: firstDay() })) : null,
     busy: !!updating,
     today,
     storageProblem,
@@ -1543,6 +1602,10 @@ $('#unlock').onsubmit = async (e) => {
     // Older vaults also held invented accounts to try Saldo with.
     delete store.demo;
     store.active = 'personal';
+    // Chosen before Saldo could remember it: these wallets were to be left out.
+    const mine = store.personal.state;
+    if (mine.ledger && mine.ledger.version !== VERSION)
+      mine.leftOut ??= ['Copec Pay', 'Prex', 'Mercado Pago'];
     loadProfile();
     if (!saved || restoring) {
       if (!(await save())) throw Error();
@@ -1554,6 +1617,7 @@ $('#unlock').onsubmit = async (e) => {
     render();
     document.body.classList.remove('sealed');
     resetIdle();
+    hangPictures().then(render);
     bringUpToDate();
   } catch {
     session = null;

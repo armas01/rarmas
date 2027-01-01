@@ -1,5 +1,5 @@
 // Spending, and the tables This month shares: what report.js worked out, and where you correct it. Nothing here does sums of its own.
-import { bankName, typeName } from './banks.js';
+import { bankName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { dollars, h, money, shortDay } from './dom.js';
 
@@ -70,69 +70,10 @@ export function askPay(candidates, choose) {
   );
 }
 
-/** By how much a statement misses its own balance, when it prints enough to tell. */
-function offBy(s) {
-  if (s.adds_up !== false || s.opening == null || s.closing == null || s.added != null) return '';
-  const gap = s.opening + s.rows.reduce((n, r) => n + r.amount, 0) - s.closing;
-  return gap ? `off by ${s.currency === 'USD' ? dollars(Math.abs(gap)) : money(Math.abs(gap))}` : '';
-}
-/** Statements left out of the figures, by account: one answer can cover all of an account's. */
-export function leftOut(report, accept) {
-  const by = new Map();
-  for (const s of report.leftOut) {
-    const key = [s.bank, s.type, s.last4, s.adds_up === false].join(':');
-    by.set(key, [...(by.get(key) ?? []), s]);
-  }
-  return [...by.values()].map((all) => {
-    const [{ bank, type, last4, adds_up }] = all;
-    const why =
-      adds_up === false
-        ? 'do not match the balance they print'
-        : 'have a page in dollars that does not add up';
-    return h(
-      'details',
-      { class: 'leftout', open: by.size === 1 },
-      h(
-        'summary',
-        {},
-        `${bankName(bank)} ${typeName(type).toLowerCase()}${last4 ? ` ${last4}` : ''}: ${plural(all.length, 'statement')}`,
-      ),
-      h('p', {}, `Their movements ${why}.`),
-      h(
-        'ul',
-        { class: 'papers' },
-        all
-          .sort((a, b) => b.end - a.end)
-          .map((s) =>
-            h(
-              'li',
-              {},
-              h('span', {}, [`Closed ${shortDay(s.end, true)}`, offBy(s)].filter(Boolean).join(', ')),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  'aria-label': `Count the one closed ${shortDay(s.end, true)}`,
-                  onclick: () => accept([s.ref]),
-                },
-                'Count it',
-              ),
-            ),
-          ),
-      ),
-      all.length > 1 &&
-        h(
-          'button',
-          { type: 'button', onclick: () => accept(all.map((s) => s.ref)) },
-          `Count all ${all.length}`,
-        ),
-    );
-  });
-}
 const remarks = (report) =>
   [
     report.approximate &&
-      'Purchases in dollars are converted with the rate on your BICE statement, so they are approximate.',
+      'Purchases in dollars are converted with the rate printed on your statements, so they are approximate.',
     report.unconverted > 0 &&
       `${dollars(report.unconverted)} of purchases are missing: no exchange rate has been read yet.`,
   ]
@@ -366,16 +307,6 @@ export function spendingPage({
             { class: 'flag wide' },
             'No month is closed yet. Choose one above to see what has been read of it.',
           ),
-    report.leftOut.length > 0 &&
-      h(
-        'p',
-        {},
-        h(
-          'a',
-          { class: 'link', href: '#todo' },
-          `${plural(report.leftOut.length, 'statement')} left out because ${report.leftOut.length === 1 ? 'it does' : 'they do'} not add up. Review in To do`,
-        ),
-      ),
     h(
       'div',
       { class: 'tabs', role: 'group', 'aria-label': 'View' },
@@ -479,7 +410,6 @@ export function purchaseSheet(r, { save, close, sent }) {
 const CELL = {
   found: ['●', 'Read'],
   empty: ['○', 'Read, no movements'],
-  wrong: ['!', 'Does not add up'],
   missing: ['✕', 'Missing'],
   later: ['·', 'Not issued yet'],
   none: ['', 'Nothing expected'],
@@ -496,7 +426,7 @@ export function coverageGrid(c) {
       'p',
       { class: 'quiet' },
       c.missing
-        ? `${plural(c.missing, 'statement')} missing. If your bank does not email it, download it there and add the PDF.`
+        ? `${plural(c.missing, 'statement')} missing. Download it where it comes from and add the PDF.`
         : 'Every statement expected so far has been read.',
     ),
     h(
@@ -539,7 +469,7 @@ export function coverageGrid(c) {
     h(
       'p',
       { class: 'quiet key' },
-      ['found', 'empty', 'wrong', 'missing', 'later'].map((k) =>
+      ['found', 'empty', 'missing', 'later'].map((k) =>
         h('span', {}, h('b', { class: `is-${k}`, 'aria-hidden': 'true' }, CELL[k][0]), ` ${CELL[k][1]}`),
       ),
     ),

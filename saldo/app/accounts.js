@@ -20,41 +20,22 @@ export function invested(a) {
   if (a.gain === null || a.gain === undefined) return `${money(a.put_in)} put in${since}`;
   return `${money(a.put_in)} put in · ${a.gain > 0 ? '+' : ''}${money(a.gain)}${since}`;
 }
-/** The list of values you typed, with today's added. Null when it is not an amount. */
-export function newValue(before, day, text) {
-  const digits = text.replace(/[\s$.]/g, '');
-  if (!/^\d{1,13}$/.test(digits)) return null;
-  const kept = (before || '').split(';').filter((v) => v && !v.startsWith(`${day}=`));
-  return [...kept, `${day}=${Number(digits)}`].join(';');
-}
-export function basis(a) {
-  if (a.basis === 'typed') return `Your entry, ${shortDay(a.as_of)}`;
-  if (a.basis === 'emailed') return `Certificate, ${shortDay(a.as_of)}`;
-  if (a.type === 'investment' && a.basis === 'none') return 'Open it to enter its value';
-  if (a.basis === 'none')
-    return isCard(a) && a.limit !== null ? 'No statement yet' : 'Waiting for its first statement';
-  return `${a.basis === 'estimated' ? 'Estimated' : 'Statement'}, ${shortDay(a.as_of)}`;
-}
+export const basis = (a) =>
+  a.basis === 'none' ? 'Only its movements are known' : `Statement, ${shortDay(a.as_of)}`;
 /** A date already gone means the next statement has not arrived, so it is not presented as a debt to pay. */
 export const dueText = (a, today) =>
-  a.type !== 'card' || !a.due || a.billed === 0 || a.paid >= (a.billed ?? Infinity)
+  a.type !== 'card' || !a.due || a.billed === 0
     ? ''
     : `${a.due < today ? 'Was due' : 'Due'} ${shortDay(a.due)}`;
 export const ending = (a) =>
   a.type === 'investment' ? '' : a.last4 ? `••••\u00a0${a.last4}` : 'Number not shown by the bank';
 
-function why(a) {
-  if (a.type === 'investment') {
-    if (a.bank === 'fintual')
-      return 'What went in comes from your bank. What it is worth comes from the Certificado de Inversión you ask for in its app, or from you, whichever is newer. The Certificado de Transacciones gives the gain since you started. Later deposits and withdrawals are added once your bank’s statement shows them.';
-    return `The value on the statement that closed on ${shortDay(a.as_of, true)}.`;
-  }
-  if (a.basis === 'none')
-    return 'Emails mention this one, but no statement has been read. Its balance is left out of your totals.';
-  return `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Later movements are listed below and count once the next statement is in.`;
-}
+const why = (a) =>
+  a.basis === 'none'
+    ? 'Its statements list what went in and out, but not what it is worth.'
+    : `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Nothing else is counted until the next one.`;
 
-export function tile(a, open, flagged, today) {
+export function tile(a, open, today) {
   const el = h(
     'button',
     { type: 'button', class: 'tile', 'data-account': a.key, onclick: () => open(a, el) },
@@ -75,7 +56,6 @@ export function tile(a, open, flagged, today) {
       ),
       h('span', { class: `figure ${a.basis === 'none' ? 'unknown' : ''}` }, headline(a)),
       h('span', { class: 'quiet' }, [basis(a), dueText(a, today)].filter(Boolean).join(' · ')),
-      flagged && h('span', { class: 'flag' }, 'To review'),
     ),
   );
   return el;
@@ -87,7 +67,7 @@ const pesos = (n) => (n === null || n === undefined ? '' : money(n));
 function movementRow(m) {
   const amount = m.currency === 'USD' ? dollars(m.amount) : money(m.amount);
   const part =
-    m.total && m.source === 'statement' && m.total !== Math.abs(m.amount) && m.currency === 'CLP'
+    m.total && m.total !== Math.abs(m.amount) && m.currency === 'CLP'
       ? ` · instalment of ${money(m.total)}`
       : '';
   return h(
@@ -100,40 +80,15 @@ function movementRow(m) {
       h(
         'span',
         { class: 'quiet' },
-        `${shortDay(m.day)} · ${m.own ? 'Between your accounts' : kindName(m.kind)}${part} · ${m.source === 'statement' ? 'Statement' : 'Email'}`,
+        `${shortDay(m.day)} · ${m.own ? 'Between your accounts' : kindName(m.kind)}${part}`,
       ),
     ),
     h('b', { class: m.amount > 0 ? 'in' : '' }, `${m.amount > 0 ? '+' : ''}${amount}`),
   );
 }
 
-function valueForm(a, setValue) {
-  const input = h('input', {
-    id: 'worth',
-    inputmode: 'numeric',
-    autocomplete: 'off',
-    placeholder: '$ 1.000.000',
-  });
-  const error = h('p', { class: 'error', role: 'alert' });
-  const send = (e) => {
-    e.preventDefault();
-    if (!setValue(input.value)) error.textContent = 'Enter an amount in pesos, such as 1.250.000.';
-  };
-  return h(
-    'form',
-    { class: 'worth', onsubmit: send },
-    h('label', { for: 'worth' }, 'What it is worth today'),
-    h('div', { class: 'buttons' }, input, h('button', { class: 'primary' }, 'Save value')),
-    error,
-  );
-}
-
-export function detail(a, { ledger, statements, close, download, today, separate, setValue, more = 40 }) {
+export function detail(a, { ledger, statements, close, download, today, leaveOut, more = 40 }) {
   const movements = ledger.movements.filter((m) => m.account === a.key).reverse();
-  const flagged = ledger.review.some((r) => r.why === 'sum' && r.account === a.key);
-  const joined = Object.entries(ledger.links)
-    .filter(([old, now]) => !old.startsWith('move:') && now === a.key)
-    .map(([old]) => old);
   const list = h('ul', { class: 'moves' }, movements.slice(0, more).map(movementRow));
   const rest = movements.length - more;
   const use =
@@ -167,38 +122,10 @@ export function detail(a, { ledger, statements, close, download, today, separate
       figure('Limit', pesos(a.limit)),
       figure('Used', isCard(a) ? pesos(a.used) : ''),
       figure('Billed', a.billed ? pesos(a.billed) : ''),
-      figure('Paid since', a.paid ? pesos(a.paid) : ''),
       figure(a.due < today ? 'Was due' : 'Due', a.due && a.billed !== 0 ? shortDay(a.due, true) : ''),
     ),
-    flagged &&
-      h(
-        'p',
-        { class: 'flag wide' },
-        'This statement’s figures do not add up as read. Check them against the PDF.',
-      ),
     a.type === 'investment' && invested(a) && h('p', { class: 'quiet' }, invested(a)),
-    a.bank === 'fintual' && a.type === 'investment' && valueForm(a, setValue),
-    h(
-      'p',
-      { class: 'why' },
-      why(a),
-      a.checked === null && a.basis !== 'none'
-        ? ' The statement does not print enough to check its movements against its total.'
-        : '',
-    ),
-    joined.length > 0 &&
-      h(
-        'ul',
-        { class: 'papers' },
-        joined.map((old) =>
-          h(
-            'li',
-            {},
-            h('span', {}, `Includes your earlier card •••• ${old.split(':')[2]}`),
-            h('button', { type: 'button', onclick: () => separate(old) }, 'Separate'),
-          ),
-        ),
-      ),
+    h('p', { class: 'why' }, why(a)),
     h('h3', {}, 'Movements'),
     movements.length ? list : h('p', { class: 'quiet' }, 'None yet.'),
     rest > 0 &&
@@ -224,12 +151,16 @@ export function detail(a, { ledger, statements, close, download, today, separate
           ),
         ),
       ),
+    h(
+      'button',
+      { type: 'button', class: 'rest', onclick: leaveOut },
+      `Leave ${bankName(a.bank)} out of Saldo`,
+    ),
   );
 }
 
-/** Things only you can answer. Each is asked once. */
-export function questions({ ledger, manual, answer, answerManual }) {
-  const by = new Map(ledger.accounts.map((a) => [a.key, a]));
+/** Accounts you added by hand that a statement may have brought too. */
+export function questions({ ledger, manual, answerManual }) {
   const ask = (text, yes, no, onyes, onno) =>
     h(
       'div',
@@ -242,54 +173,13 @@ export function questions({ ledger, manual, answer, answerManual }) {
         h('button', { type: 'button', onclick: onno }, no),
       ),
     );
-  const cards = ledger.questions
-    .filter((q) => by.has(q.old) && by.has(q.new))
-    .map((q) => {
-      const [old, fresh] = [by.get(q.old), by.get(q.new)];
-      return ask(
-        `Did your ${bankName(fresh.bank)} card •••• ${fresh.last4} replace •••• ${old.last4}?`,
-        'Yes, same card',
-        'No, two cards',
-        () => answer(q.old, q.new),
-        () => answer(q.old, 'different'),
-      );
-    });
-  const unplaced = ledger.review.filter((r) => r.why === 'which');
-  const which = unplaced.slice(0, 3).map((m) => {
-    const amount = m.currency === 'USD' ? dollars(Math.abs(m.amount)) : money(Math.abs(m.amount));
-    const what = `${kindName(m.kind).toLowerCase()} of ${amount}${m.shop ? ` at ${m.shop}` : ''}, ${shortDay(m.day)}`;
-    return h(
-      'div',
-      { class: 'ask' },
-      h(
-        'p',
-        {},
-        `${bankName(m.bank)} did not say which one this was: ${what}. It is not in any account yet.`,
-      ),
-      h(
-        'div',
-        {},
-        m.options
-          .filter((k) => by.has(k))
-          .map((k) =>
-            h(
-              'button',
-              { type: 'button', onclick: () => answer(`move:${m.key}`, k) },
-              `${accountName(by.get(k))} ${ending(by.get(k))}`,
-            ),
-          ),
-      ),
-    );
-  });
-  if (unplaced.length > 3)
-    which.push(h('p', { class: 'quiet' }, `And ${unplaced.length - 3} more like these.`));
   const own = manual.flatMap(({ account, index }) => {
     if (account.same || account.archived || account.remote) return [];
     const twin = ledger.accounts.find(
       (a) =>
         a.type !== 'investment' &&
         (account.kind === 'card') === isCard(a) &&
-        account.name.toLowerCase().includes(bankName(a.bank).toLowerCase().replace('banco ', '')),
+        account.name.toLowerCase().includes(bankName(a.bank).toLowerCase()),
     );
     return twin
       ? [
@@ -303,7 +193,7 @@ export function questions({ ledger, manual, answer, answerManual }) {
         ]
       : [];
   });
-  return [...cards, ...which, ...own];
+  return own;
 }
 
 export function accountsPage({
@@ -315,11 +205,11 @@ export function accountsPage({
   add,
   coverage,
   updatedAt,
+  outdated,
   storageProblem,
   today,
 }) {
   const found = ledger?.accounts ?? [];
-  const flagged = new Set(ledger?.review.filter((r) => r.why === 'sum').map((r) => r.account));
   const button = h(
     'button',
     { type: 'button', class: 'primary', id: 'update', onclick: update, disabled: busy },
@@ -334,7 +224,7 @@ export function accountsPage({
       h(
         'div',
         { class: 'tiles' },
-        list.map((a) => tile(a, open, flagged.has(a.key), today)),
+        list.map((a) => tile(a, open, today)),
       ),
     );
   const order = (a, b) =>
@@ -362,22 +252,26 @@ export function accountsPage({
         h(
           'div',
           { class: 'fan', 'aria-hidden': 'true' },
-          ['bice', 'santander', 'chile'].map((bank) => art({ bank, type: 'card', product: '', last4: '' })),
+          ['a', 'b', 'c'].map((bank) => art({ bank, type: 'card', product: '', last4: '' })),
         ),
-        h('h2', {}, ledger ? 'No accounts found yet' : 'See what you really have, in one place'),
+        h(
+          'h2',
+          {},
+          outdated
+            ? 'Saldo now reads your statements with Claude'
+            : ledger
+              ? 'No accounts found yet'
+              : 'See what you really have, in one place',
+        ),
         h(
           'p',
           {},
           ledger
-            ? 'No supported bank emails or statements turned up. Try again when one arrives, or add an account by hand below.'
-            : 'Saldo reads the statements and notices your banks already email you, on this device, and works out each balance.',
+            ? 'No statements turned up in your email or Drive. Add a PDF, or try again when one arrives.'
+            : 'Saldo finds the statements you already get by email, from any institution, and Claude reads them.',
         ),
         button,
-        h(
-          'p',
-          { class: 'quiet' },
-          'Saldo reads your bank emails and two folders in Drive, and files each statement there as your bank sent it.',
-        ),
+        h('p', { class: 'quiet' }, 'Only statements count. Each one is filed in your Drive as it arrived.'),
       ),
     group('Cards', found.filter(isCard).sort(order)),
     group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),

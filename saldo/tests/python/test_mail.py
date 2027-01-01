@@ -1,26 +1,10 @@
 import unittest
 from mails import mail, day
 from saldo.mail import parse_message
-from saldo.text import clean, flat, pesos, find_day
+from saldo.text import clean, flat
 
 
 class Text(unittest.TestCase):
-    def test_pesos_reads_every_way_the_banks_write_them(self):
-        for text, value in {
-            '$ 1.234.567': 1234567, '$2500000': 2500000, '$-99.999': -99999, '$ -999': -999,
-            '47,000.00': 47000, '999.999,00': 999999, '1.234,56': 1235, '$999,999': 999999, '0': 0,
-            'US$ 12,50': None, 'US$24.79': None, 'hola': None, '': None,
-        }.items():
-            with self.subTest(text):
-                self.assertEqual(pesos(text), value)
-
-    def test_find_day_reads_every_date_format(self):
-        for text in ('el 26/12/2026', '26-12-2026', '26/12/26', '2026-12-26', '26 dic 2026 - 11:19 h', 'sábado 26 de diciembre de 2026'):
-            with self.subTest(text):
-                self.assertEqual(find_day(text), day(2026, 12, 26))
-        self.assertIsNone(find_day('31/02/2026'))
-        self.assertIsNone(find_day('sin fecha'))
-
     def test_flat_drops_code_and_keeps_words_apart(self):
         html = '<style>p{}</style><td>Monto</td><td>$&nbsp;1.000</td><script>x()</script>Informaci&oacute;n\u034f'
         self.assertEqual(flat(html), 'Monto $ 1.000 Información')
@@ -45,9 +29,6 @@ class HugeOrOdd(unittest.TestCase):
         self.assertEqual(flat('a < b y 3 > 2'), 'a < b y 3 > 2')
         self.assertEqual(flat('<STYLE>x</STYLE >uno<br/>dos'), 'uno dos')
 
-    def test_an_absurd_amount_is_not_an_amount(self):
-        self.assertIsNone(pesos('9' * 5000))
-
 
 class Genuine(unittest.TestCase):
     def check(self, expected, sender='mensajeria@santander.cl', auth=None):
@@ -71,9 +52,15 @@ class Genuine(unittest.TestCase):
                 self.check(False, auth=f'mx.google.com; {forged}; dmarc=fail (p=NONE) header.from=santander.cl')
 
     def test_a_look_alike_domain_fails(self):
+        real = 'mx.google.com; dmarc=pass header.from=santander.cl'
         for sender in ('a@santander.cl.evil.example', 'a@mi-santander.cl', 'a@santander.com'):
             with self.subTest(sender):
-                self.check(False, sender)
+                self.check(False, sender, real)
+
+    def test_any_institution_can_be_genuine(self):
+        self.check(True, 'avisos@bancoaurora.example')
+        self.check(True, 'x@mail.bancoaurora.example', 'mx.google.com; dmarc=pass header.from=bancoaurora.example')
+        self.check(False, 'x@aurora.com.ar', 'mx.google.com; dmarc=pass header.from=com.ar')
 
     def test_without_a_verdict_an_aligned_signature_is_enough(self):
         self.check(True, 'transferencias@bice.cl', 'mx.google.com; dkim=pass header.i=@bice.cl header.s=a; spf=none')
@@ -87,7 +74,7 @@ class Genuine(unittest.TestCase):
 class Message(unittest.TestCase):
     def test_reads_the_parts_that_matter(self):
         m = parse_message(mail('mensajeria@santander.cl', 'Cartola', '<b>Hola</b> mundo', files=['cartola.PDF', 'foto.png']))
-        self.assertEqual((m.bank, m.subject, m.text, m.day), ('santander', 'Cartola', 'Hola mundo', day(2026, 12, 10)))
+        self.assertEqual((m.domain, m.subject, m.text, m.day), ('santander.cl', 'Cartola', 'Hola mundo', day(2026, 12, 10)))
         self.assertEqual([(f.index, f.name, f.attachment) for f in m.files], [(0, 'cartola.PDF', 'att0')])
 
     def test_a_pdf_without_extension_counts(self):

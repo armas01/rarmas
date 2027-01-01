@@ -100,6 +100,7 @@ export async function statementBytes(file, key) {
 export function forCloud(store) {
   const copy = structuredClone(store);
   delete copy.personal.state.pdfId;
+  delete copy.personal.state.secrets;
   delete copy.pairing;
   delete copy.mailbox;
   return copy;

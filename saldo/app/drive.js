@@ -8,24 +8,10 @@ const FOLDER = 'application/vnd.google-apps.folder';
 const HOME = 'Personal';
 const BIGGEST = 12_000_000;
 const RETRIES = 5;
-const FOLDERS = {
-  santander: 'Santander',
-  chile: 'Banco de Chile',
-  bice: 'BICE',
-  tenpo: 'Tenpo',
-  falabella: 'CMR Falabella',
-  fintual: 'Fintual',
-};
-
 const same = (a, b) => a.trim().toLowerCase() === b.toLowerCase();
-export const folderOf = (s) =>
-  s.bank === 'bice' && s.type === 'investment' ? 'BICE Inversiones' : (FOLDERS[s.bank] ?? bankName(s.bank));
-export const bankOfFolder = (name) =>
-  same(name, 'BICE Inversiones')
-    ? 'bice'
-    : (Object.entries(FOLDERS).find(([, f]) => same(name, f))?.[0] ?? '');
+export const folderOf = (s) => s.name || bankName(s.bank);
 export const fileName = (s) =>
-  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[bankName(s.bank), typeName(s.type).toLowerCase(), s.last4, s.bank === 'fintual' && s.closing === null && 'movements'].filter(Boolean).join(' ')}.pdf`;
+  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[folderOf(s), typeName(s.type).toLowerCase(), s.last4, s.type === 'investment' && s.closing === null && 'movements'].filter(Boolean).join(' ')}.pdf`;
 
 /** `without` marks the refusals an update can go on without: Drive is turned off, or was not allowed. */
 function problem(status, body) {
@@ -126,10 +112,10 @@ export function createDrive({
     const banks = place ? await children(place, true) : [];
     folders = new Map(banks.map((f) => [f.name.trim().toLowerCase(), f.id]));
     const files = [];
-    for (const [parent, bank, payslip = false] of [
+    for (const [parent, from, payslip = false] of [
       ...(payslips ? [[payslips.id, '', true]] : []),
       ...(place ? [[place, '']] : []),
-      ...banks.map((f) => [f.id, bankOfFolder(f.name)]),
+      ...banks.map((f) => [f.id, f.name]),
     ]) {
       for (const f of await children(parent, false)) {
         if (f.sha256Checksum) there.add(f.sha256Checksum);
@@ -138,7 +124,7 @@ export function createDrive({
         files.push({
           id: f.id,
           name: f.name,
-          bank,
+          from,
           payslip,
           hash: f.sha256Checksum ?? '',
           day: Math.floor(Date.parse(f.modifiedTime) / 86400000),

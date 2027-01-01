@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bankOfFolder, createDrive, fileName, folderOf } from '../../app/drive.js';
+import { createDrive, fileName, folderOf } from '../../app/drive.js';
 
 const FOLDER = 'application/vnd.google-apps.folder';
 /** A Drive in memory. It answers the few questions Saldo asks, and refuses to change what Saldo did not make. */
@@ -58,11 +58,11 @@ test('reads payslips and the bank folders, and nothing else', async () => {
   const { drive } = fakeDrive(tree);
   const found = await drive.list();
   assert.deepEqual(
-    found.files.map((f) => [f.id, f.bank, f.mine]),
+    found.files.map((f) => [f.id, f.from, f.mine]),
     [
       ['a', '', false],
-      ['b', 'bice', false],
-      ['c', 'bice', true],
+      ['b', 'BICE', false],
+      ['c', 'BICE', true],
     ],
   );
   assert.equal(new TextDecoder().decode(await drive.download('a')), '%PDF-1');
@@ -71,7 +71,7 @@ test('reads payslips and the bank folders, and nothing else', async () => {
 test('files a statement in its bank’s folder, once', async () => {
   const { drive, all } = fakeDrive(tree);
   await drive.list();
-  const s = { bank: 'bice', type: 'investment', last4: '', end: 20787 };
+  const s = { bank: 'bice', name: 'BICE Inversiones', type: 'investment', last4: '', end: 20787 };
   assert.equal(
     await drive.file({ ref: 'm1:0', bytes: new Uint8Array([1]), hash: 'f'.repeat(64), statement: s }),
     'filed',
@@ -79,7 +79,7 @@ test('files a statement in its bank’s folder, once', async () => {
   const made = all.at(-1);
   assert.deepEqual(
     [made.parents, made.name, made.appProperties],
-    [['inv'], '2026-11-30 BICE investments.pdf', { saldo: 'm1:0' }],
+    [['inv'], '2026-11-30 BICE Inversiones investments.pdf', { saldo: 'm1:0' }],
   );
   assert.equal(
     await drive.file({ ref: 'm1:0', bytes: new Uint8Array([1]), hash: 'f'.repeat(64), statement: s }),
@@ -136,11 +136,7 @@ test('says what to do when Google refuses', async () => {
 });
 
 test('folders and names', () => {
-  assert.deepEqual(
-    ['Santander', 'banco de chile', 'BICE Inversiones', 'CMR Falabella', 'Other'].map(bankOfFolder),
-    ['santander', 'chile', 'bice', 'falabella', ''],
-  );
-  assert.equal(folderOf({ bank: 'falabella', type: 'card' }), 'CMR Falabella');
+  assert.equal(folderOf({ bank: 'aurora', name: 'Banco Aurora' }), 'Banco Aurora');
   assert.equal(
     fileName({ bank: 'santander', type: 'card', last4: '0000', end: 20787 }),
     '2026-11-30 Santander credit card 0000.pdf',

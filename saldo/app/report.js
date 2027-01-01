@@ -27,7 +27,9 @@ export function nextMonth(month) {
   const [y, m] = month.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
-const isCard = (account) => /:(card|line):/.test(account);
+const isCard = (account) => /:(card|line|loan):/.test(account);
+/** A card you pay and whose statements Saldo does not have: the payment is all that is known of what you bought. */
+export const UNSEEN = 'Card without statements';
 const decided = (m, answers) => m.keys.map((k) => answers?.[k]).find((v) => v !== undefined);
 
 /** A payer's name without the words banks add around it. */
@@ -82,7 +84,7 @@ function wholePurchases(movements) {
   const groups = new Map();
   const out = [];
   for (const m of movements) {
-    if (m.kind !== 'purchase' || m.source !== 'statement' || !m.total || m.total === Math.abs(m.amount)) {
+    if (m.kind !== 'purchase' || !m.total || m.total === Math.abs(m.amount)) {
       out.push(m);
       continue;
     }
@@ -158,21 +160,6 @@ function settle(purchases, money, payslips) {
 export function report({ ledger, money = {}, today, from = -Infinity, only }) {
   const statements = ledger.facts?.statements ?? [];
   const payslips = Object.values(ledger.facts?.payslips ?? {});
-  const leftOut = statements.filter(
-    (s) => (s.adds_up === false || s.abroad === false) && !money.accepted?.[s.ref] && s.end >= from,
-  );
-  const refused = new Map(leftOut.map((s) => [s.ref, s]));
-  /** A page in dollars that does not add up takes only its own purchases with it. */
-  const bad = new Map(
-    statements
-      .filter((s) => (s.adds_up === false || s.abroad === false) && !money.accepted?.[s.ref])
-      .map((s) => [s.ref, s]),
-  );
-  const unread = (m) => bad.has(m.ref) && (bad.get(m.ref).adds_up === false || m.currency !== 'CLP');
-  const isRefused = (m) => {
-    const s = refused.get(m.ref);
-    return !!s && (s.adds_up === false || m.currency !== 'CLP');
-  };
   const dismissed = [];
   const convert = converter(statements);
   const months = new Map();
@@ -180,18 +167,32 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     months.get(month) ?? months.set(month, { month, ...zero(), rows: [], days: {} }).get(month);
   const sent = [];
   const categories = new Map(
-    CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
+    [...CATEGORIES, UNSEEN].map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
   );
   let approximate = false;
   let unconverted = 0;
 
+  const issuers = [
+    ...new Set(
+      [...ledger.movements.map((m) => m.account), ...ledger.accounts.map((a) => a.key)]
+        .filter((k) => /:card:/.test(k))
+        .map((k) => k.split(':')[0]),
+    ),
+  ];
+  const unseen = (m) =>
+    m.kind === 'payment' &&
+    m.amount < 0 &&
+    !m.own &&
+    !isCard(m.account) &&
+    !issuers.some((b) => m.account.startsWith(`${b}:`) || plain(m.shop).includes(b.split('-')[0]));
   const isPurchase = (m) =>
-    m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
-  const whole = wholePurchases(ledger.movements);
+    unseen(m) || m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
+  // What you said of a purchase is kept under the name it has in every statement that prints one of its instalments.
+  const whole = wholePurchases(ledger.movements).map((m) => ({ ...m, key: m.keys[0] }));
   // Settled over everything, whatever the period shown, so that one month says the same alone and among others.
   const { back, unmatched } = settle(
     whole
-      .filter((m) => isPurchase(m) && !unread(m) && !m.own && !decided(m, money.notSpending))
+      .filter((m) => isPurchase(m) && !unseen(m) && !m.own && !decided(m, money.notSpending))
       .map((m) => ({
         key: m.key,
         keys: m.keys,
@@ -215,7 +216,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     );
 
   for (const m of whole) {
-    if (m.day < from || m.day > today || isRefused(m)) continue;
+    if (m.day < from || m.day > today) continue;
     const name = monthOf(m.day);
     const counted = !only || only.has(name);
     if (!counted && !comesIn(m)) continue;
@@ -235,7 +236,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       continue;
     }
     if (m.kind === 'invest' || m.kind === 'divest') {
-      if (!m.account.includes(':investment:')) month.invested -= m.amount;
+      month.invested -= m.amount;
       continue;
     }
     const purchase = isPurchase(m);
@@ -253,8 +254,8 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       continue;
     }
     let value = Math.abs(m.amount);
-    if (m.currency !== 'CLP' && (purchase || m.kind === 'refund')) {
-      const pesos = convert(value, m.day);
+    if (m.currency !== 'CLP' && (purchase || m.kind === 'refund' || m.kind === 'gap')) {
+      const pesos = m.currency === 'USD' ? convert(value, m.day) : null;
       if (pesos === null) {
         unconverted += value;
         continue;
@@ -263,8 +264,13 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       value = pesos;
     } else if (m.currency !== 'CLP') continue;
 
-    if (purchase) {
-      const name = categoryOf(m, money);
+    if (m.kind === 'gap') {
+      // What the statement does not itemise, so that the month still adds up to it.
+      const gap = m.amount < 0 ? value : -value;
+      month.fees += gap;
+      spent(gap);
+    } else if (purchase) {
+      const name = unseen(m) ? UNSEEN : categoryOf(m, money);
       const settled = back.get(m.key);
       const paid = settled?.amount ?? 0;
       month.gross += value;
@@ -276,7 +282,6 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         day: m.day,
         shop: m.shop,
         account: m.account,
-        source: m.source,
         category: name,
         bought: value,
         paidBack: paid,
@@ -370,7 +375,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       unmatched: [...unmatched].reduce((n, [month, left]) => n + (months.has(month) ? left : 0), 0),
     },
     /** Purchases you have not said anything about, the dearest first. */
-    open: everything.filter((r) => !r.why && r.category !== 'Fees').sort(byCost),
+    open: everything.filter((r) => !r.why && r.category !== 'Fees' && r.category !== UNSEEN).sort(byCost),
     rows: everything,
     received: received.sort((a, b) => b.amount - a.amount),
     months: list,
@@ -379,7 +384,6 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     rest,
     categories: [...categories.values()].filter((c) => c.bought || c.refunded).sort((a, b) => b.own - a.own),
     sent: sent.sort(byCost),
-    leftOut,
     dismissed,
     approximate,
     unconverted,
@@ -388,6 +392,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
 
 const MEETS = 3; // days that may lie between the end of one statement and the start of the next
 const LATE = 45; // days after the last statement in which the next one is still on its way
+const ENDED = 75; // and after which the account is taken as no longer in use
 const firstOf = (month) => dayOf(month);
 const lastOf = (month) => dayOf(nextMonth(month)) - 1;
 
@@ -407,8 +412,7 @@ function told(mine) {
 }
 
 /**
- * What the statements cover. For each account and month: found, empty (no movements), wrong (does not add up), missing,
- * later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
+ * What the statements cover. For each account and month: found, empty (no movements), missing, later (not issued yet) or none. A month is closed once every account in use is known up to its last day, or you close it.
  */
 export function coverage({ ledger, money = {}, today, from }) {
   const months = [];
@@ -423,7 +427,7 @@ export function coverage({ ledger, money = {}, today, from }) {
   const earliest = Math.min(
     ...[...byAccount.values()]
       .flat()
-      .filter((s) => s.bank !== 'fintual')
+
       .map((s) => s.start ?? s.end - 30),
   );
   const needs = Object.fromEntries(months.map((m) => [m, []]));
@@ -431,10 +435,9 @@ export function coverage({ ledger, money = {}, today, from }) {
   const seen = new Set();
   let missing = 0;
   const rows = ledger.accounts
-    .filter((a) => a.bank !== 'fintual')
+    .filter((a) => a.type !== 'investment')
     .map((a) => {
       const mine = byAccount.get(a.key) ?? [];
-      const days = ledger.movements.filter((m) => m.account === a.key).map((m) => m.day);
       const who = {
         key: a.key,
         name: a.product || `${bankName(a.bank)} ${typeName(a.type).toLowerCase()}`,
@@ -444,15 +447,10 @@ export function coverage({ ledger, money = {}, today, from }) {
       const first = spans[0]?.[0] ?? Infinity;
       const last = Math.max(...mine.map((s) => s.end));
       const final = mine.find((s) => s.end === last);
-      // Emptied, and nothing heard of it since.
-      const over =
-        !!final && !(final.closing ?? final.used) && today > last + LATE && !days.some((d) => d > last);
-      const since = days.reduce((x, d) => Math.min(x, d), Infinity) - 31; // a payment is for the month before
-      const until = days.reduce((x, d) => Math.max(x, d), -Infinity);
+      const over = !!final && today > last + ((final.closing ?? final.used) === 0 ? LATE : ENDED);
       const lacks = (month) => {
         const [start, end] = [firstOf(month), lastOf(month)];
-        if (!mine.length) return end >= since && start <= until ? 'unseen' : '';
-        if (end < first) return days.some((d) => d >= start && d <= end) ? 'missing' : '';
+        if (!mine.length || end < first) return '';
         // Where reading starts, the days before belong to a statement nobody read. An account found later is new.
         if (first > start + MEETS && first <= earliest + LATE) return 'before';
         if (spans.some(([x, y]) => x <= Math.max(start, first) && y >= end)) return '';
@@ -461,25 +459,10 @@ export function coverage({ ledger, money = {}, today, from }) {
       };
       const cells = months.map((month) => {
         const why = lacks(month);
-        if (a.type !== 'investment') {
-          const refused = mine.some(
-            (s) =>
-              (s.adds_up === false || s.abroad === false) &&
-              !money.accepted?.[s.ref] &&
-              s.end >= firstOf(month) &&
-              (s.start ?? s.end - 30) <= lastOf(month),
-          );
-          if (!why && mine.length && lastOf(month) >= first) seen.add(month);
-          if (why) needs[month].push({ ...who, why });
-          else if (refused) needs[month].push({ ...who, why: 'wrong' });
-        }
+        if (!why && mine.length && lastOf(month) >= first) seen.add(month);
+        if (why) needs[month].push({ ...who, why });
         const here = mine.filter((s) => monthOf(s.end) === month);
-        if (here.length)
-          return here.some((s) => s.adds_up === false || s.abroad === false)
-            ? 'wrong'
-            : here.some((s) => s.rows.length || s.added)
-              ? 'found'
-              : 'empty';
+        if (here.length) return here.some((s) => s.rows.length) ? 'found' : 'empty';
         if (!mine.length || (over && month > monthOf(last)) || (lastOf(month) < first && !why)) return 'none';
         if (why === 'before') return 'none';
         if (!why) return 'empty';
@@ -487,7 +470,7 @@ export function coverage({ ledger, money = {}, today, from }) {
         return why;
       });
       const lost = months.filter(
-        (m) => m < monthOf(today) && needs[m].some((n) => n.key === a.key && /missing|unseen/.test(n.why)),
+        (m) => m < monthOf(today) && needs[m].some((n) => n.key === a.key && n.why === 'missing'),
       );
       if (lost.length) gaps.push({ ...who, months: lost });
       return { ...who, cells };

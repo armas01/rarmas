@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { categoryOf } from '../../app/categories.js';
+import { said } from './said.mjs';
+import { CATEGORIES, categoryOf } from '../../app/categories.js';
 import { coverage, payCandidates, report } from '../../app/report.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
 const TODAY = day('2026-12-28');
 let n = 0;
 const m = (iso, kind, amount, over) => ({
+  category: said(over?.shop),
   key: `k${++n}`,
   keys: [`k${n}`],
   account: 'a:checking:1',
@@ -16,7 +18,6 @@ const m = (iso, kind, amount, over) => ({
   amount,
   currency: 'CLP',
   shop: '',
-  source: 'statement',
   total: Math.abs(amount),
   own: false,
   other: '',
@@ -41,8 +42,8 @@ function example() {
     fuel,
     m('2026-11-09', 'purchase', -30000, { ...card, shop: 'TIENDA' }),
     m('2026-11-10', 'purchase', -300000, { ...card, shop: 'GIMNASIO' }),
-    m('2026-11-20', 'payment', -450000),
-    m('2026-11-20', 'payment', 450000, card),
+    m('2026-11-20', 'payment', -450000, { own: true }),
+    m('2026-11-20', 'payment', 450000, { ...card, own: true }),
     m('2026-11-21', 'credit', 80000, { shop: 'Luis' }),
     m('2026-11-22', 'transfer', -500000, { own: true }),
     m('2026-11-22', 'transfer', 500000, { own: true, account: 'b:checking:2' }),
@@ -171,49 +172,6 @@ test('what you say is not spending stays out', () => {
   );
 });
 
-test('a statement that does not add up is left out until accepted', () => {
-  const facts = {
-    statements: [{ ref: 's1', bank: 'c', type: 'card', last4: '9', end: TODAY, adds_up: false, rows: [] }],
-    payslips: {},
-  };
-  const rows = [
-    m('2026-11-05', 'purchase', -1000, card),
-    m('2026-11-06', 'purchase', -500, { ...card, ref: '', source: 'mail' }),
-  ];
-  const r = make(rows, {}, { facts });
-  assert.deepEqual([r.total.gross, r.leftOut.map((s) => s.ref)], [500, ['s1']]);
-  const ok = make(rows, { accepted: { s1: true } }, { facts });
-  assert.deepEqual([ok.total.gross, ok.leftOut], [1500, []]);
-});
-
-test('a dollar page that does not add up takes out only its dollars', () => {
-  const facts = {
-    statements: [
-      {
-        ref: 's1',
-        bank: 'c',
-        type: 'card',
-        last4: '9',
-        end: TODAY,
-        adds_up: true,
-        abroad: false,
-        fx: 10000,
-        rows: [],
-      },
-    ],
-    payslips: {},
-  };
-  const r = make(
-    [
-      m('2026-11-05', 'purchase', -1000, card),
-      m('2026-11-06', 'purchase', -500, { ...card, currency: 'USD' }),
-    ],
-    {},
-    { facts },
-  );
-  assert.deepEqual([r.total.gross, r.leftOut.length, r.approximate], [1000, 1, false]);
-});
-
 test('a payslip finds the deposit, adds ESPP and takes out wellbeing', () => {
   const payslips = {
     p1: { month: '2026-11', net: 2400000, espp: 300000, wellbeing: 250000, employer: 'EMPRESA SA' },
@@ -274,7 +232,7 @@ test('coverage tells found, empty, missing and not issued yet apart', () => {
     ...over,
   });
   const facts = {
-    statements: [s('2026-08-31', [1]), s('2026-10-31', []), s('2026-11-30', [1], { adds_up: false })],
+    statements: [s('2026-08-31', [1]), s('2026-10-31', []), s('2026-11-30', [1])],
     payslips: {},
   };
   const accounts = [
@@ -287,35 +245,9 @@ test('coverage tells found, empty, missing and not issued yet apart', () => {
     from: day('2026-08-01'),
   });
   assert.deepEqual(c.months, ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
-  assert.deepEqual(c.rows[0].cells, ['found', 'missing', 'empty', 'wrong', 'later']);
+  assert.deepEqual(c.rows[0].cells, ['found', 'missing', 'empty', 'found', 'later']);
   assert.deepEqual(c.rows[1].cells, ['none', 'none', 'none', 'none', 'none']);
   assert.equal(c.missing, 1);
-});
-
-test('a category needs evidence', () => {
-  for (const [shop, category] of [
-    ['JUMBO COSTANERA', 'Groceries'],
-    ['COPEC *COPEC VITACURA', 'Fuel'],
-    ['NETFLIX.COM', 'Subscriptions'],
-    ['FARMACIAS AHUMADA', 'Pharmacy and personal'],
-    ['UBER *TRIP', 'Transport and parking'],
-    ['PEDIDOSYA RESTAURANT', 'Eating out and delivery'],
-    ['INFINITY GROUP', 'Unclear'],
-    ['BOLETERIA WEB 12', 'Unclear'],
-  ])
-    assert.equal(categoryOf({ shop, kind: 'purchase' }), category, shop);
-  assert.equal(categoryOf({ shop: 'Mantención', kind: 'fee' }), 'Fees');
-  assert.equal(
-    categoryOf({ shop: 'JUMBO', kind: 'purchase', keys: ['k'] }, { category: { k: 'Gifts' } }),
-    'Gifts',
-  );
-  assert.equal(
-    categoryOf(
-      { shop: 'INFINITY GROUP 77', kind: 'purchase', keys: ['k'] },
-      { shops: { 'infinity group': 'Gym and supplements' } },
-    ),
-    'Gym and supplements',
-  );
 });
 
 test('interest the bank pays you is neither a fee nor pay', () => {
@@ -404,4 +336,44 @@ test('money others sent you is listed, never counted as pay', () => {
     { payers: ['empresa'] },
   );
   assert.deepEqual([r.received.map((x) => [x.shop, x.amount]), r.total.pay], [[['Ana', 30000]], 900000]);
+});
+
+test('a category comes from Claude, and your word wins', () => {
+  const p = { shop: 'X', kind: 'purchase', keys: ['k'], category: 'Groceries' };
+  assert.equal(categoryOf(p), 'Groceries');
+  assert.equal(categoryOf({ ...p, category: 'Something else' }), 'Unclear');
+  assert.equal(categoryOf(p, { shops: { x: 'Gifts' } }), 'Gifts');
+  assert.equal(categoryOf(p, { shops: { x: 'Gifts' }, category: { k: 'Travel' } }), 'Travel');
+  assert.equal(categoryOf({ ...p, kind: 'fee' }), 'Fees');
+});
+
+test('what a statement does not itemise still counts, so the month adds up to it', () => {
+  const r = make([
+    m('2026-11-05', 'purchase', -100, { ...card, shop: 'A' }),
+    m('2026-11-30', 'gap', -30),
+    m('2026-11-30', 'gap', 5),
+  ]);
+  assert.deepEqual([r.total.spend, r.total.fees, Object.values(r.months[0].days)], [125, 25, [100, 25]]);
+});
+
+test('paying a card whose statements are not here counts as what you spent with it', () => {
+  const pay = m('2026-11-27', 'payment', -500, { shop: 'Visa' });
+  const r = make([pay]);
+  assert.deepEqual([r.total.spend, r.rows[0].category, r.open.length], [500, 'Card without statements', 0]);
+  // Once its statements are here, their purchases count and the payment does not.
+  assert.equal(make([pay], {}, { accounts: [{ key: 'a:card:7', bank: 'a', type: 'card' }] }).total.spend, 0);
+  assert.equal(make([{ ...pay, own: true }]).total.spend, 0);
+});
+
+test('Claude is given the same categories the page knows', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(
+    new URL('../../../supabase/functions/read-statements/read.ts', import.meta.url),
+    'utf8',
+  );
+  const list = /CATEGORIES = \[([^\]]*)\]/.exec(source)[1];
+  assert.deepEqual(
+    [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]),
+    CATEGORIES,
+  );
 });

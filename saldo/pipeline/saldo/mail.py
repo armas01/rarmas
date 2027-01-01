@@ -1,7 +1,6 @@
-"""A Gmail message to a Message, and whether it really comes from the bank."""
+"""A Gmail message to a Message, and whether it really comes from who it says."""
 import base64
 import re
-from . import banks
 from .model import File, Message
 from .text import flat
 
@@ -19,12 +18,14 @@ def _decode(data):
 
 
 def _aligned(found, domain):
-    """Same rule as DMARC: one is the other, or a subdomain of it, within one bank."""
-    return found == domain or (banks.for_domain(found) is not None and banks.for_domain(found) == banks.for_domain(domain))
+    """Same rule as DMARC: one is the other, or a subdomain of it."""
+    found, domain = found.strip('.'), domain.strip('.')
+    short, long = sorted((found, domain), key=len)
+    return short == long or (short.count('.') >= 1 and len(short.split('.')[0]) > 3 and long.endswith('.' + short))
 
 
 def genuine(headers, domain):
-    if not banks.for_domain(domain):
+    if '.' not in domain:
         return False
     # Gmail puts its own verdict first. Anything below it could have been written by the sender.
     auth = next((h['value'] for h in headers if h['name'].lower() == 'authentication-results'), '').lower()[:20_000]
@@ -52,7 +53,8 @@ def parse_message(raw):
         payload, headers = raw['payload'], raw['payload']['headers']
         def header(name):
             return next((h['value'] for h in headers if h['name'].lower() == name), '')
-        address = re.search(r'@([a-z0-9.-]+)>?\s*$', header('from').lower())
+        sender = header('from')
+        address = re.search(r'@([a-z0-9.-]+)>?\s*$', sender.lower())
         domain = address[1] if address else ''
         texts, plain, files = [], [], []
         for p in _parts(payload):
@@ -64,7 +66,7 @@ def parse_message(raw):
             elif name.lower().endswith('.pdf') or mime == 'application/pdf':
                 files.append(File(len(files), name, int(body.get('size') or 0), body.get('attachmentId') or ''))
         real = genuine(headers, domain)
-        return Message(id=raw['id'], bank=banks.for_domain(domain), domain=domain, subject=flat(header('subject')),
+        return Message(id=raw['id'], domain=domain, sender=flat(re.sub(r'\s*<[^<>]*>\s*$', '', sender)).strip(' "')[:60], subject=flat(header('subject')),
                        day=(int(raw['internalDate']) // 1000 + CHILE) // 86400,
                        text=flat(' '.join(texts or plain)) if real else '', genuine=real, files=files)
     except (KeyError, TypeError, ValueError, AttributeError):

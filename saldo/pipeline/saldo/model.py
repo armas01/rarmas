@@ -1,4 +1,4 @@
-"""What the pipeline works with. Amounts are whole pesos, days count from 1970-01-01."""
+"""What the pipeline works with. Amounts are whole pesos, or cents in currencies that have them. Days count from 1970-01-01."""
 from dataclasses import asdict, dataclass, field
 
 
@@ -13,8 +13,8 @@ class File:
 @dataclass
 class Message:
     id: str
-    bank: str | None
     domain: str
+    sender: str
     subject: str
     day: int
     text: str
@@ -24,22 +24,15 @@ class Message:
 
 @dataclass
 class Movement:
-    """One effect on one account. A positive amount is money in, or credit freed on a card."""
-    key: str
-    bank: str
-    type: str  # checking, sight, savings, prepaid, card, line, investment, or '' when the email does not say
-    last4: str
+    """One line of a statement. A positive amount is money in, or debt paid off."""
     day: int
-    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, limit, invest, divest
+    kind: str  # purchase, credit, transfer, payment, refund, fee, interest, invest, divest, gap
     amount: int
-    currency: str = 'CLP'
     shop: str = ''
-    source: str = 'mail'
-    via: str = ''  # the kind of email, so that two different notices of one event can be joined
+    category: str = ''
     total: int | None = None  # whole purchase, when `amount` is one instalment of it
-    product: str = ''
-    other: str = ''  # where invested money went or came from: 'bice' or 'fintual'
-    sure: bool = True  # False when the account may belong to someone else
+    currency: str = 'CLP'
+    key: str = ''
 
 
 @dataclass
@@ -49,30 +42,27 @@ class Statement:
     last4: str
     end: int
     start: int | None = None
+    name: str = ''
+    color: str = ''
     product: str = ''
+    currency: str = 'CLP'
     opening: int | None = None
     closing: int | None = None
     limit: int | None = None
     used: int | None = None
     billed: int | None = None
     due: int | None = None
+    added: int | None = None  # investments: money put in less money taken out in the period
+    fx: int | None = None  # tenths of a peso for one dollar, when printed
     rows: list = field(default_factory=list)
-    adds_up: bool | None = None  # None when the statement does not print enough to tell
     also: list = field(default_factory=list)  # other endings of the same card, such as the digital one
+    gap: int = 0  # what its movements leave unexplained. A row of that amount makes it add up
     ref: str = ''
     received: int = 0
-    added: int | None = None  # investments: money put in less money taken out in the period
-    currency: str = 'CLP'  # with any other, amounts are cents
-    abroad: bool | None = None  # cards: whether the page in dollars adds up
-    fx: int | None = None  # investments: tenths of a peso for one dollar, at the close
 
 
 def pack(x):
     return asdict(x)
-
-
-def unpack_movement(d):
-    return Movement(**d)
 
 
 def unpack_statement(d):

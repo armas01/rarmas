@@ -1,7 +1,7 @@
-"""A bank's PDF to lines of text that keep their columns."""
+"""Opens a PDF and takes its lock off."""
 import io
 import logging
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ContentStream, DictionaryObject, NameObject
 
 logging.getLogger('pypdf').setLevel(logging.CRITICAL)
@@ -63,26 +63,36 @@ def _text(page):
     return text
 
 
-def read_lines(data, password):
+def _open(data, passwords):
+    """The PDF, and the password that opened it."""
+    reader = PdfReader(io.BytesIO(data))
+    if not reader.is_encrypted:
+        return reader, None
+    for password in passwords:
+        if reader.decrypt(password):
+            return reader, password
+    raise Locked('none of them')
+
+
+def unlock(data, passwords):
+    """The same PDF without its lock, the password that opened it, and the text of its first pages."""
     if len(data) > MAX_BYTES or not data[:1024].lstrip().startswith(b'%PDF'):
         raise Unreadable('not a readable PDF')
     try:
-        reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted and not reader.decrypt(password):
-            # A check digit K may have been typed in lower case by the bank.
-            if not (password.endswith('K') and reader.decrypt(password.lower())):
-                raise Locked('wrong password')
+        reader, password = _open(data, passwords)
         if len(reader.pages) > MAX_PAGES:
             raise Unreadable('too many pages')
-        texts = [_text(page) for page in reader.pages]
+        plain = data
+        if password is not None:
+            buffer = io.BytesIO()
+            PdfWriter(clone_from=reader).write(buffer)
+            plain = buffer.getvalue()
+        try:
+            text = ' '.join(_text(page) for page in reader.pages[:3])
+        except Exception:  # a page that only Claude can read
+            text = ''
+        return plain, password, text
     except (Locked, Unreadable):
         raise
     except Exception as e:  # pypdf raises many kinds on a damaged file; none of them may stop the run
         raise Unreadable(type(e).__name__) from None
-    if not any(text.strip() for text in texts):
-        raise Unreadable('no text')
-    lines = []
-    for i, text in enumerate(texts):
-        # Some banks put a tab or a hard space between words. Same length, so the columns stay.
-        lines += [f'=== page {i + 1}'] * (i > 0) + text.replace('\t', ' ').replace('\xa0', ' ').splitlines()
-    return lines

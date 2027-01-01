@@ -1,34 +1,38 @@
-// The tray: one paper slip for each PDF found, by bank. It fills as your RUT opens them.
-import { bankName } from './banks.js';
+// The tray: one paper slip for each PDF found, by who sent it. It fills as they open and Claude reads them.
 import { h } from './dom.js';
 
 /** What a slip looks like. Each look has its own shape, so colour is never the only difference. */
 export const lookOf = (p) =>
-  p.state === 'opened'
+  p.state === 'read'
     ? 'open'
-    : p.state === 'locked' || p.state === 'rut'
-      ? 'locked'
-      : p.state
-        ? 'odd'
-        : 'new';
+    : p.state === 'opened'
+      ? 'half'
+      : p.state === 'locked'
+        ? 'locked'
+        : p.state
+          ? 'odd'
+          : 'new';
 
 export function tally(papers) {
   const n = (test) => papers.filter(test).length;
   const payslips = n((p) => p.kind === 'payslip');
-  const found = papers.length - payslips;
-  return [
-    ['new', n((p) => !p.state), 'still to open'],
-    ['open', n((p) => p.state === 'opened' && p.how === 'rut'), 'opened with your RUT'],
-    ['open', n((p) => p.state === 'opened' && p.how === 'password'), 'opened with a password you typed'],
-    ['open', n((p) => p.state === 'opened' && p.how !== 'rut' && p.how !== 'password'), 'without a password'],
-    ['locked', n((p) => lookOf(p) === 'locked'), 'still locked'],
-    ['odd', n((p) => lookOf(p) === 'odd'), 'could not be read'],
-  ]
-    .filter(([, count]) => count)
-    .reduce((out, line) => (out.lines.push(line), out), { found, payslips, lines: [] });
+  const opened = (p) => p.state === 'opened' || p.state === 'read';
+  return {
+    found: papers.length - payslips,
+    payslips,
+    lines: [
+      ['new', n((p) => !p.state), 'still to open'],
+      ['locked', n((p) => lookOf(p) === 'locked'), 'still locked'],
+      ['odd', n((p) => lookOf(p) === 'odd'), 'could not be read'],
+      ['half', n((p) => opened(p) && p.how === 'yours'), 'opened with your ID or a saved password'],
+      ['half', n((p) => opened(p) && p.how === 'password'), 'opened with a password you typed'],
+      ['half', n((p) => opened(p) && p.how === 'nothing'), 'without a password'],
+      ['open', n((p) => p.state === 'read'), 'read by Claude'],
+    ].filter(([, count]) => count),
+  };
 }
 
-const groupOf = (p) => (p.kind === 'payslip' ? 'Payslips' : p.bank ? bankName(p.bank) : 'From Drive');
+const groupOf = (p) => (p.kind === 'payslip' ? 'Payslips' : p.name || 'From Drive');
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function createTray() {
@@ -61,7 +65,7 @@ export function createTray() {
   }
 
   function show(papers, counts) {
-    const now = JSON.stringify([papers, counts.emails, counts.scanned, counts.notices]);
+    const now = JSON.stringify([papers, counts.emails, counts.scanned]);
     if (now === before) return;
     before = now;
     el.hidden = !counts.emails && !papers.length;
@@ -71,8 +75,6 @@ export function createTray() {
         h('strong', {}, many(found, 'statement')),
         ` in ${many(counts.scanned, 'email')} read`,
         payslips > 0 && `, and ${many(payslips, 'payslip')}`,
-        counts.notices > 0 &&
-          h('span', { class: 'quiet' }, `${many(counts.notices, 'notice')} of purchases and transfers`),
       ].filter(Boolean),
     );
     const gone = new Set(slips.keys());

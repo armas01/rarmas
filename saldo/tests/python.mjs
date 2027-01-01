@@ -19,7 +19,7 @@ async function mount(from, to) {
   py.FS.mkdirTree(to);
   for (const e of await readdir(from, { withFileTypes: true })) {
     if (e.isDirectory() && e.name !== '__pycache__') await mount(join(from, e.name), `${to}/${e.name}`);
-    else if (e.name.endsWith('.py'))
+    else if (/\.(py|json)$/.test(e.name))
       py.FS.writeFile(`${to}/${e.name}`, new Uint8Array(await readFile(join(from, e.name))));
   }
 }

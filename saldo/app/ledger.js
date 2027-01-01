@@ -100,13 +100,13 @@ export function withLedger(state) {
       continue;
     }
     const name = accountName(a) + (a.last4 ? ` ${a.last4}` : '');
-    if (a.type === 'card' || a.type === 'line') {
+    if (a.type === 'card' || a.type === 'line' || a.type === 'loan') {
       if (a.used === null || a.limit === null) unknown += a.type === 'card';
       else if (a.type === 'card' || a.used > 0) {
         const due = a.due ?? a.as_of + MONTH;
         const billed = Math.min(a.billed ?? a.used, Math.max(a.used, 0));
         const charges = [
-          { amount: billed, due, paid: a.paid ?? 0 },
+          { amount: billed, due },
           { amount: a.used - billed, due: due + MONTH },
         ].filter((c) => c.amount > 0);
         accounts.push({ kind: 'card', name, limit: a.limit, charges, line: a.type === 'line', found: a.key });

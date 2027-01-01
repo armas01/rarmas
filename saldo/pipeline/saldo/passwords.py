@@ -1,30 +1,18 @@
-"""The password rule each email states. Never a guess."""
+"""What opens a locked statement: the numbers that identify you, in the shapes institutions use, and passwords you typed before."""
 import re
-from .text import clean, flat
 
 
-def rule(text):
-    s = clean(flat(text))
-    for m in re.finditer(r'\brut\b', s):
-        before = s[max(0, m.start() - 70):m.start()]
-        after = re.split(r'[!?;]|\.(?=\s|$)', s[m.end():m.end() + 90])[0]
-        no_digit = re.search(r'\b(?:sin|ni)\s+(?:el\s+|su\s+|tu\s+)?digito verificador', after)
-        if no_digit and re.search(r'\b(?:4|cuatro) ultimos digitos|\bultimos (?:4|cuatro) digitos', before):
-            return 'last4'
-        if no_digit:
-            return 'body'
-        if re.search(r'\bsin puntos?\s*(?:ni|y|,)\s*(?:sin\s+)?guion', after):
-            return 'full'
-    return ''
-
-
-def password(which, rut):
-    body = rut[:-1]
-    return {'body': body, 'full': rut, 'last4': body[-4:]}.get(which, '')
-
-
-def valid_rut(rut):
-    if not re.fullmatch(r'\d{7,8}[\dK]', rut):
-        return False
-    total = sum(int(d) * (2 + i % 6) for i, d in enumerate(reversed(rut[:-1])))
-    return '0123456789K0'[11 - total % 11] == rut[-1]
+def candidates(secrets):
+    out = ['']
+    for secret in secrets:
+        s = re.sub(r'[\s.\-/]', '', secret)
+        digits = re.sub(r'\D', '', s)
+        shapes = [secret, s, s.upper(), s.lower()]
+        if 6 <= len(digits) <= 14:  # an identity number, with or without its check digit
+            body = s[:-1]
+            grouped = re.sub(r'(?<=\d)(?=(?:\d{3})+$)', '.', body)
+            shapes += [digits, body, f'{body}-{s[-1]}', f'{grouped}-{s[-1]}', grouped]
+            for number in (body, digits):
+                shapes += [number[-n:] for n in (4, 5, 6)] + [number[:n] for n in (4, 5, 6)]
+        out += shapes
+    return list(dict.fromkeys(out))

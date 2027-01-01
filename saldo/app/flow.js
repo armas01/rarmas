@@ -4,7 +4,6 @@ import { monthOf, payCandidates } from './report.js';
 
 const WORTH = 0.01; // of what a month bought: a purchase below this is not worth your time
 const SHOP = 0.005; // the same for a shop, of everything bought
-const STALE = 35; // days after which a value you typed is asked again
 
 /** Purchases nobody could name, by shop, so that one answer settles them all. */
 export function unclearShops(report) {
@@ -42,29 +41,18 @@ export const changedSince = ({ every, money }) =>
   });
 
 /** Everything Saldo needs to know, as { kind, count }. `report` holds the closed months and `every` all of them. An empty list means the figures are as good as they get. */
-export function todo({ ledger, report, every, cover, money, today }) {
+export function todo({ ledger, report, every, cover, money }) {
   const back = toReview(report);
   const asksPay =
     !money.payers && !every.months.some((m) => m.pay > 0) && payCandidates(ledger.movements).length > 0;
-  const fintual = ledger.accounts.find((a) => a.bank === 'fintual');
-  const valued = Math.max(
-    Number(/(\d+)=\d+$/.exec(ledger.links?.['value:fintual'] ?? '')?.[1] ?? 0),
-    ...ledger.facts.statements.filter((s) => s.bank === 'fintual' && s.closing != null).map((s) => s.end),
-  );
   return [
     ['changed', changedSince({ every, money }).length],
     ['locked', ledger.waiting?.length ?? 0],
-    ['wrong', report.leftOut.length],
-    [
-      'which',
-      (ledger.questions ?? []).length + (ledger.review ?? []).filter((r) => r.why === 'which').length,
-    ],
     ['pay', +asksPay],
     ['arrived', every.owed.rows.filter((r) => r.arrived).length],
     ['back', back.rows.length, back.month],
     ['unclear', shopsToName(report).length],
     ['missing', cover.gaps.length],
-    ['value', +(!!fintual && today - valued > STALE)],
   ]
     .filter(([, count]) => count > 0)
     .map(([kind, count, month]) => ({ kind, count, ...(month && { month }) }));

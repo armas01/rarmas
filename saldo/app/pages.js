@@ -3,32 +3,19 @@ import { CATEGORIES } from './categories.js';
 import { againstUsual, monthBars, pace, splitOfPay, usualPace, worthBars } from './charts.js';
 import { h, money, shortDay } from './dom.js';
 import { changedSince, shopsToName } from './flow.js';
-import {
-  askPay,
-  kept,
-  leftOut,
-  monthName,
-  monthTable,
-  nameOf,
-  percent,
-  plural,
-  purchase,
-  sumLine,
-} from './spend.js';
+import { askPay, kept, monthName, monthTable, nameOf, percent, plural, purchase, sumLine } from './spend.js';
 import { review } from './reimbursed.js';
 
 const SHOPS_AT_ONCE = 6;
 const TITLES = {
   changed: 'A month you closed has changed',
   locked: 'Open locked statements',
-  wrong: 'Statements that do not add up',
-  which: 'Which card or account was it?',
+  which: 'Is this the same account?',
   pay: 'Find your pay',
   arrived: 'Money you were owed arrived',
   back: 'Find what was paid back',
   unclear: 'Name unclear shops',
   missing: 'Add missing statements',
-  value: 'Update Fintual’s value',
 };
 const titleOf = (t) => (t.month ? `${TITLES[t.kind]} in ${monthName(t.month)}` : TITLES[t.kind]);
 
@@ -67,13 +54,9 @@ export function todoPage(app) {
       h(
         'p',
         {},
-        `${plural(current.count, 'statement')} could not be opened. Update again and type the password your bank’s email mentions.`,
+        `${plural(current.count, 'statement')} could not be opened. Update again and type the password its email mentions. Saldo remembers it.`,
       ),
       h('button', { type: 'button', class: 'primary', onclick: app.update }, 'Update my accounts'),
-    ],
-    wrong: () => [
-      h('p', {}, 'They stay out of your figures until you accept them.'),
-      ...leftOut(report, app.accept),
     ],
     which: () => app.questions,
     pay: () => askPay(app.candidates, app.choosePay),
@@ -140,7 +123,7 @@ export function todoPage(app) {
       h(
         'p',
         {},
-        'Without these, their months stay open. Download each one from your bank and add the PDF, or leave it in Drive, in the bank’s folder.',
+        'Without these, their months stay open. Download each one and add the PDF, or leave it in Drive, inside Personal/statements.',
       ),
       h(
         'ul',
@@ -159,14 +142,6 @@ export function todoPage(app) {
         ),
       ),
       h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
-    ],
-    value: () => [
-      h(
-        'p',
-        {},
-        'Ask for a “Certificado de Inversión” in Fintual’s app and update: Saldo reads it from your email. Or type the value here.',
-      ),
-      h('button', { type: 'button', class: 'primary', onclick: app.openFintual }, 'Enter today’s value'),
     ],
   };
   if (!current)
@@ -231,10 +206,8 @@ export function todoPage(app) {
 
 const WHY = {
   missing: 'its statement is missing',
-  unseen: 'you use it, but Saldo has no statement of it',
   later: 'its next statement has not arrived yet',
   before: 'the statement before its first one was not read',
-  wrong: 'a statement does not add up',
 };
 const TOP_CATEGORIES = 6;
 const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
@@ -407,7 +380,7 @@ export function monthPage(app) {
             h(
               'div',
               { class: 'buttons' },
-              needs.some((n) => /missing|unseen/.test(n.why)) &&
+              needs.some((n) => n.why === 'missing') &&
                 h('button', { type: 'button', class: 'primary', onclick: app.add }, 'Add a PDF'),
               h('button', { type: 'button', onclick: () => app.close([month]) }, 'Close it as it is'),
             ),
@@ -506,11 +479,7 @@ export function monthPage(app) {
               h(
                 'div',
                 { class: 'row line' },
-                h(
-                  'span',
-                  {},
-                  `${b.name}, ${b.paid >= b.amount ? 'paid' : `${b.due < now.today ? 'was due' : 'due'} ${shortDay(b.due)}`}`,
-                ),
+                h('span', {}, `${b.name}, ${b.due < now.today ? 'was due' : 'due'} ${shortDay(b.due)}`),
                 h('b', {}, money(b.amount)),
               ),
             ),

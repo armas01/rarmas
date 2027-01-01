@@ -1,5 +1,5 @@
 // The picture of each card and account: the bank's own when it is that exact product, a drawn one otherwise.
-import { BANKS } from './banks.js';
+import { look } from './banks.js';
 import { h } from './dom.js';
 
 const OFFICIAL = [
@@ -18,17 +18,27 @@ export function officialArt(a) {
   );
   return found ? { file: `art/cards/${found[2]}.webp`, shape: found[3] } : null;
 }
+/** Pictures found online and kept on this device: { 'bank|product': blob address }. */
+const found = new Map();
+export const artKey = (a) => `${a.bank}|${a.product.trim().toLowerCase()}`;
+export const keepArt = (key, url) => found.set(key, url);
+/** Cards with a name and no picture yet. */
+export const withoutArt = (accounts) =>
+  accounts.filter((a) => a.type === 'card' && a.product && !officialArt(a) && !found.has(artKey(a)));
+
 export function logo(bank, size = 32) {
-  const b = BANKS[bank];
-  return b?.logo
+  const b = look(bank);
+  return b.logo
     ? h('img', { class: 'logo', src: `art/${b.logo}`, alt: '', width: size, height: size })
-    : h('span', { class: 'logo letter' }, (b?.name ?? 'Bank')[0]);
+    : h('span', { class: 'logo letter' }, b.name[0]);
 }
 export function art(a) {
   const real = officialArt(a);
   if (real)
     return h('span', { class: `card ${real.shape}` }, h('img', { src: real.file, alt: '', loading: 'lazy' }));
-  const b = BANKS[a.bank] ?? { name: 'Bank', from: '#2b5d57', to: '#0b2f30' };
+  const mine = a.type === 'card' && found.get(artKey(a));
+  if (mine) return h('span', { class: 'card wide' }, h('img', { src: mine, alt: '' }));
+  const b = look(a.bank);
   const card = a.type === 'card';
   return h(
     'span',

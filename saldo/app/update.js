@@ -1,5 +1,4 @@
 // The pop-up: one path, nine steps, and a tray with one slip for each statement.
-import { bankName } from './banks.js';
 import { h, shortDay } from './dom.js';
 import { createDrive } from './drive.js';
 import { createEngine } from './engine.js';
@@ -7,7 +6,7 @@ import { gmail } from './gmail.js';
 import { createRun, STEPS } from './run.js';
 import { createTray } from './tray.js';
 
-const RUT_STEP = STEPS.indexOf('Open statements');
+const ID_STEP = STEPS.indexOf('Open them');
 
 const SPOKEN = {
   waiting: 'waiting',
@@ -42,12 +41,17 @@ function askGoogle(signal) {
 }
 
 /**
- * Opens the pop-up and starts at once. `app` gives: previous, today, rut(), setRut(), validRut(), links(), stored(ref),
+ * Opens the pop-up and starts at once. `app` gives: previous, today, secrets(), addSecret(text), leftOut(), stored(ref), reader(signal), pictures(accounts, signal),
  * save(book, files), waiting, firstTime, backup(), touch(), done().
  */
 export function openUpdate(app) {
   const stop = new AbortController();
-  const engine = createEngine({ previous: app.previous, today: app.today, rut: app.rut, links: app.links });
+  const engine = createEngine({
+    previous: app.previous,
+    today: app.today,
+    secrets: app.secrets,
+    leftOut: app.leftOut,
+  });
   let google = null;
   let form = null;
 
@@ -88,11 +92,13 @@ export function openUpdate(app) {
     engine,
     stored: app.stored,
     save: app.save,
-    rut: app.rut,
+    reader: app.reader(stop.signal),
+    pictures: app.pictures,
     waiting: app.waiting,
-    askRut: () =>
+    askId: async () =>
+      !app.secrets().length &&
       new Promise((resolve) => {
-        form = { kind: 'rut', resolve };
+        form = { resolve };
         draw();
       }),
     changed() {
@@ -122,7 +128,11 @@ export function openUpdate(app) {
   });
   const tray = createTray();
   const title = h('h2', { id: 'updateTitle' }, 'Updating your accounts');
-  const lead = h('p', { class: 'quiet' }, 'Everything is read on this device.');
+  const lead = h(
+    'p',
+    { class: 'quiet' },
+    'Your statements open on this device. Claude reads them through your own private service.',
+  );
   const live = h('p', { class: 'sr', role: 'status' });
   const notes = h('div', { class: 'notes' });
   const foot = h('footer');
@@ -150,32 +160,24 @@ export function openUpdate(app) {
     if (!finished) {
       stop.abort();
       run.cancel();
-      form?.resolve('');
+      form?.resolve(false);
     } else engine.stop();
     dialog.close();
   }
 
-  function rutForm() {
+  function idForm() {
     const input = h('input', {
       type: 'text',
-      inputmode: 'text',
       autocomplete: 'off',
       placeholder: '12.345.678-5',
-      'aria-describedby': 'rutHelp',
-      id: 'rutInput',
+      'aria-describedby': 'idHelp',
+      id: 'idInput',
     });
     const error = h('p', { class: 'error', role: 'alert' });
-    const check = () => {
-      const rut = input.value.toUpperCase().replace(/[^0-9K]/g, '');
-      const good = app.validRut(rut);
-      error.textContent = good || !input.value ? '' : 'Check the number: the last digit does not match.';
-      return good ? rut : '';
-    };
-    input.addEventListener('blur', check);
-    const answer = (rut) => {
+    const answer = (given) => {
       const { resolve } = form;
       form = null;
-      resolve(rut);
+      resolve(given);
       draw();
     };
     return h(
@@ -183,31 +185,31 @@ export function openUpdate(app) {
       {
         onsubmit: async (e) => {
           e.preventDefault();
-          const rut = check();
-          if (!rut) return error.textContent || (error.textContent = 'Enter your RUT, with its last digit.');
-          await app.setRut(rut);
-          answer(rut);
+          if (input.value.replace(/\D/g, '').length < 5)
+            return void (error.textContent = 'Enter the whole number, with its last digit.');
+          await app.addSecret(input.value.trim());
+          answer(true);
         },
       },
-      h('label', { for: 'rutInput' }, 'Your RUT'),
+      h('label', { for: 'idInput' }, 'Your ID number'),
       input,
       h(
         'p',
-        { class: 'quiet', id: 'rutHelp' },
-        'Banks use it as the password of the PDFs. It stays in your encrypted vault and is left out of the private copy.',
+        { class: 'quiet', id: 'idHelp' },
+        'Most statements are locked with it, or with part of it. Saldo tries the usual ways. It stays in your encrypted vault.',
       ),
       error,
       h(
         'div',
         { class: 'buttons' },
         h('button', { class: 'primary' }, 'Open them'),
-        button('Skip for now', () => answer('')),
+        button('Skip for now', () => answer(false)),
       ),
     );
   }
 
   function noteRow(n) {
-    const where = `${bankName(n.bank)}${n.day ? ` · ${shortDay(n.day)}` : ''}`;
+    const where = `${n.name || 'A PDF'}${n.day ? ` · ${shortDay(n.day)}` : ''}`;
     if (!n.locked || run.running) return h('li', {}, h('strong', {}, where), h('span', {}, n.text));
     const input = h('input', {
       type: 'password',
@@ -235,6 +237,7 @@ export function openUpdate(app) {
               .unlock(n.ref, typed)
               .catch((err) => ((error.textContent = err.message), null));
             submit.disabled = false;
+            if (good) await app.addSecret(typed);
             if (good === false)
               error.textContent = 'That password did not open it. Your bank’s email says which one it is.';
             else if (good && run.complete) app.done();
@@ -250,11 +253,13 @@ export function openUpdate(app) {
   /** How far a step is: done and total. Nothing for steps that take a moment. */
   function amount(name) {
     const { counts } = run;
-    if (name === 'Find bank emails') return [counts.scanned, counts.emails];
+    if (name === 'Find statements') return [counts.scanned, counts.emails];
     if (name === 'File in Drive') return [counts.filed, counts.filing];
-    if (name === 'Open statements') {
-      const all = run.papers();
-      return [all.filter((p) => p.state).length, all.length];
+    const all = run.papers();
+    if (name === 'Open them') return [all.filter((p) => p.state).length, all.length];
+    if (name === 'Read with Claude') {
+      const open = all.filter((p) => p.state === 'opened' || p.state === 'read');
+      return [open.filter((p) => p.state === 'read').length, open.length];
     }
     return [0, 0];
   }
@@ -281,14 +286,14 @@ export function openUpdate(app) {
       bar.hidden = !of;
       if (of) bar.firstChild.style.width = `${(n / of) * 100}%`;
     });
-    const extra = google ? 'google' : form ? 'rut' : '';
+    const extra = google ? 'google' : form ? 'id' : '';
     if (extra !== shownExtra) {
       shownExtra = extra;
       items[0]
         .querySelector('.extra')
         .replaceChildren(...(google ? [button('Open Google again', () => google?.open())] : []));
-      items[RUT_STEP].querySelector('.extra').replaceChildren(...(form ? [rutForm()] : []));
-      if (form) items[RUT_STEP].querySelector('input').focus();
+      items[ID_STEP].querySelector('.extra').replaceChildren(...(form ? [idForm()] : []));
+      if (form) items[ID_STEP].querySelector('input').focus();
     }
     const list = JSON.stringify([run.notes, run.running, finished]);
     if (list !== shownNotes) {

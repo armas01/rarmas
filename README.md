@@ -81,7 +81,7 @@ The OS "reduce motion" setting is deliberately ignored (`RESPECT_REDUCED_MOTION`
 
 ## Saldo
 
-Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not committed. There is no server: Python runs in the page.
+Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not committed. Python runs in the page. One private function, `read-statements`, lets Claude read the PDFs.
 
 | Folder                  | What it is                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -90,17 +90,15 @@ Source in `saldo/`; `npm run build:saldo` writes `public/saldo/`, which is not c
 | `saldo/vendor/`         | The two Python libraries, checked against `SHA256SUMS` on every build                                   |
 | `saldo/tests/`          | Python tests run in the same Python the page uses, so none has to be installed. All people are invented |
 
-**A new kind of bank email:** add a reader and a line to `KINDS` in `alerts.py`, with a test in `test_alerts.py`.
-**A new bank:** add it to `banks/__init__.py` and `app/banks.js`.
-**A new statement:** add a layout to `layouts.py` with invented figures, its test, and the reader in `statements.py` or `card.py`.
-**An account to leave out:** add its bank to `LEFT_OUT` in `banks/__init__.py`. Its statements are not opened and it does not appear.
-When reading improves, raise `VERSION` in `run.py`: the next update then starts over. After changing layouts run `node saldo/tests/make-mailbox.mjs`.
+**Only statements count, and no institution is special.** Gmail is asked for emails with a PDF and a word about money. Each genuine one is opened in the page with the ID number and passwords in the vault (`passwords.py` tries their usual shapes). A PDF without words of a statement goes no further. Claude reads the rest, whatever bank they come from, so a new one needs no code. `reading.py` checks that each account adds up. If one does not, Claude looks again knowing by how much; what the statement still does not itemise becomes a line of its own.
+
+**The one tool.** `supabase/functions/read-statements/` runs in the project behind the private sign-in, with the secret `ANTHROPIC_API_KEY`. It answers only to the owner. It keeps nothing and logs no content. Each answer is kept encrypted on the device, so no document is paid for twice. It also finds the picture of a card online, and checks it by eye before using it. After changing it, deploy it again.
+
+When more can be read, raise `VERSION` in `run.py` and `app.js`: the next update then starts over, from the answers already kept. To have Claude read everything again, change `read-2` in `reader.js`. After changing layouts run `node saldo/tests/make-mailbox.mjs`.
 
 Rules that keep it safe: the Google token never enters the Python worker; the worker starts from a blob, because one loaded as a file from GitHub Pages escapes the page's security policy; nothing from an email reaches the page as HTML; no real figures in the repository.
 
-**What you spent and saved.** `saldo/app/report.js` works out pay, own spend, savings and coverage from the pipeline's book and your decisions (`state.money`). It is plain JavaScript, so a correction shows at once. Its first test is the worked example of the finance guide. Categories come from words in the shop's name (`categories.js`); without evidence a purchase stays Unclear.
-
-**PDFs added by hand** (payslips, statements that are not emailed) are kept with `byHand` and read again when the reader improves.
+**What you spent and saved.** `saldo/app/report.js` works out pay, own spend, savings and coverage from the pipeline's book and your decisions (`state.money`). It is plain JavaScript, so a correction shows at once. Its first test is the worked example of the finance guide. Claude says the category of each purchase; your word wins (`categories.js`). Paying a card whose statements Saldo does not have counts as what you spent with it.
 
 **One update for Google.** `run.js` goes through nine steps: Gmail, Drive (`drive.js`), reading, saving, filing. Drive needs the Google Drive API turned on in the Google Cloud project and two permissions: `drive.readonly`, and `drive.file`, which lets Saldo add files but not change or delete any it did not make. It opens only `Personal/payslips` and `Personal/statements`. Without Drive the update goes on with Gmail. `tray.js` shows each statement found, while it happens.
 
@@ -108,9 +106,7 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.
 
-**Closed months only.** `coverage` in `report.js` closes a month once the statements of every account in use reach its last day and add up; an account you use without any statement keeps it open. Only closed months enter the figures. You can close one as it is, and Saldo then says what it lacks. Balances are those printed on the last statement: a movement known only from an email is listed, and counts with the next statement. When the book is worked out differently, raise `MADE` in `run.py` and `app.js`: the page then redoes it without reading email.
-
-**Fintual.** It emails two certificates when asked for in its app, and `fintual.py` reads both: one gives the value, the other every deposit and withdrawal, so the gain counts from the first one. They cover its funds only, not dollars or shares. The newest of the certificate and the value you typed is used. An email of a kind not seen before is pointed out in the update.
+**Closed months only.** `coverage` in `report.js` closes a month once the statements of every account in use reach its last day. An account silent for 75 days is taken as no longer in use. Only closed months enter the figures. You can close one as it is, and Saldo then says what it lacks. When the book is worked out differently from the same facts, raise `MADE` in `run.py` and `app.js`.
 
 **The door.** `saldo/app/door.js` makes the same check as `/visitors/`: the database confirms the owner before the app is downloaded. The site is static, so this hides the page; it does not stop someone from fetching its files by address. They hold no personal data: that is in the encrypted vault.
 

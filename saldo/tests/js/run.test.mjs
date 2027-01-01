@@ -28,19 +28,20 @@ function setup(over = {}) {
       query: async () => 'q',
       message: async (raw) =>
         raw.id === 'm1'
-          ? { is: 'statement', bank: 'santander', day: 1, files: [{ index: 0, attachment: 'x' }] }
-          : { is: 'alert', files: [] },
-      file: async (id, index, bytes, password) => (
+          ? { is: 'statement', from: 'Aurora', day: 1, files: [{ index: 0, attachment: 'x' }] }
+          : { is: 'other', files: [] },
+      file: async (ref, bytes, password) => (
         log.push(`file:${password ?? ''}`),
-        { state: 'opened', bank: 'santander' }
+        { state: 'opened', how: 'yours', plain: new Uint8Array([7]) }
       ),
+      told: async (ref, doc) => ({ kind: 'statement', name: 'Aurora', missed: '', ...doc }),
       finish: async () => book,
       stop: () => log.push('stop'),
     },
     stored: async () => null,
     save: async () => log.push('save'),
-    askRut: async () => '',
-    rut: () => '123456785',
+    reader: async (original, plain, missed) => (log.push(`read${missed ? ':again' : ''}`), {}),
+    askId: async () => false,
     waiting: [],
     drive: {
       list: async () => (log.push('list'), { files: [] }),
@@ -61,13 +62,13 @@ test('goes once through the nine steps, in order', async () => {
   const { run, log, states } = setup();
   assert.deepEqual(STEPS, [
     'Connect Google',
-    'Find bank emails',
+    'Find statements',
     'Look in Drive',
-    'Open statements',
-    'Read movements',
-    'Match accounts',
-    'Check balances',
+    'Open them',
+    'Read with Claude',
+    'Work out accounts',
     'Save encrypted',
+    'Find card pictures',
     'File in Drive',
   ]);
   assert.equal(await run.go(), true);
@@ -81,11 +82,13 @@ test('goes once through the nine steps, in order', async () => {
     'list',
     'messages/m1/attachments/x',
     'file:',
+    'read',
     'save',
     'filed:m1:0',
     'mark:m1:0',
   ]);
-  assert.match(run.steps[1].text, /2 found/);
+  assert.match(run.steps[1].text, /1 new PDF in 2 emails/);
+  assert.match(run.steps[4].text, /1 read, all add up/);
   assert.match(run.steps[3].text, /1 of 1 opened/);
 });
 
@@ -138,11 +141,10 @@ test('expired access halfway asks to reconnect and carries on', async () => {
 test('one bad file becomes a note and the rest goes on', async () => {
   for (const [state, note] of [
     ['locked', /password/],
-    ['unreadable', /could not be read/],
-    ['unknown', /not read yet/],
+    ['unreadable', /damaged/],
   ]) {
     const s = setup();
-    s.deps.engine.file = async () => ({ state, bank: 'santander' });
+    s.deps.engine.file = async () => ({ state });
     assert.equal(await s.run.go(), true);
     assert.equal(s.run.steps[3].state, 'notes');
     assert.equal(s.run.notes.length, 1);
@@ -162,36 +164,18 @@ test('an email that is gone does not stop the run', async () => {
   assert.equal(s.run.steps[1].state, 'notes');
 });
 
-test('the RUT is asked for once, only when a statement needs it', async () => {
-  let asked = 0;
-  let rut = '';
-  const s = setup({ rut: () => rut, askRut: async () => (asked++, (rut = '123456785')) });
-  s.deps.engine.file = async () => ({ state: rut ? 'opened' : 'rut', bank: 'santander' });
-  assert.equal(await s.run.go(), true);
-  assert.equal(asked, 1);
-  const none = setup({ rut: () => '', askRut: async () => assert.fail('not needed') });
-  none.deps.engine.message = async () => ({ is: 'alert', files: [] });
-  assert.equal(await none.run.go(), true);
-});
-
-test('skipping the RUT leaves the statements waiting', async () => {
-  const s = setup({ rut: () => '', askRut: async () => '' });
-  s.deps.engine.file = async () => ({ state: 'rut', bank: 'santander' });
-  assert.equal(await s.run.go(), true);
-  assert.match(s.run.notes[0].text, /RUT/);
-});
-
 test('a password typed in later opens the file and saves again', async () => {
   const s = setup({ stored: async () => new Uint8Array([1]) });
-  s.deps.engine.file = async (id, i, bytes, password) => ({
+  s.deps.engine.file = async (ref, bytes, password) => ({
     state: password === 'right' ? 'opened' : 'locked',
-    bank: 'santander',
+    how: 'password',
+    plain: new Uint8Array([7]),
   });
   await s.run.go();
   assert.equal(await s.run.unlock('m1:0', 'wrong'), false);
   s.log.length = 0;
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
-  assert.deepEqual([s.run.notes, s.log], [[], ['save', 'filed:m1:0', 'mark:m1:0']]);
+  assert.deepEqual([s.run.notes, s.log], [[], ['read', 'save', 'filed:m1:0', 'mark:m1:0']]);
 });
 
 test('statements still locked from before are tried again', async () => {
@@ -209,20 +193,6 @@ test('cancelling saves nothing and stops Python', async () => {
   assert.equal(await s.run.go(), false);
   assert.ok(!s.log.includes('save') && s.log.includes('stop'));
   assert.equal(s.run.cancelled, true);
-});
-
-test('what needs a look is said, not hidden', async () => {
-  const s = setup();
-  s.deps.engine.message = async () => ({ is: 'forged', files: [] });
-  s.deps.engine.finish = async () => ({
-    ...book,
-    review: [{ why: 'sum' }, { why: 'which' }],
-    questions: [{}],
-  });
-  await s.run.go();
-  assert.match(s.run.steps[1].text, /2 rejected/);
-  assert.equal(s.run.steps[5].state, 'notes');
-  assert.equal(s.run.steps[6].state, 'notes');
 });
 
 test('if Python cannot start, trying again starts it', async () => {
@@ -245,7 +215,7 @@ test('a password typed after a failure does not save half a run', async () => {
   const s = setup({ stored: async () => null });
   s.deps.engine.message = async (raw) => ({
     is: 'statement',
-    bank: 'santander',
+    from: 'Aurora',
     day: 1,
     files: [{ index: 0, attachment: raw.id }],
   });
@@ -255,9 +225,10 @@ test('a password typed after a failure does not save half a run', async () => {
       throw Object.assign(Error('Google access expired.'), { reconnect: true });
     return gmail(p, t);
   };
-  s.deps.engine.file = async (id, i, bytes, password) => ({
-    state: id === 'm1' && password !== 'right' ? 'locked' : 'opened',
-    bank: 'santander',
+  s.deps.engine.file = async (ref, bytes, password) => ({
+    state: ref === 'm1:0' && password !== 'right' ? 'locked' : 'opened',
+    how: 'password',
+    plain: new Uint8Array([7]),
   });
   assert.equal(await s.run.go(), false);
   assert.equal(await s.run.unlock('m1:0', 'right'), true);
@@ -275,26 +246,13 @@ test('if Python dies, trying again starts it and reads everything again', async 
   let dead = true;
   s.deps.engine.file = async () => {
     if (dead) throw Object.assign(Error('Saldo’s reader stopped. Try again.'), { restart: true });
-    return { state: 'opened', bank: 'santander' };
+    return { state: 'opened', plain: new Uint8Array([7]) };
   };
   assert.equal(await s.run.go(), false);
   dead = false;
   s.log.length = 0;
   assert.equal(await s.run.go(), true);
   assert.deepEqual(s.log.slice(0, 4), ['start', 'messages', 'messages/m1', 'messages/m2']);
-});
-
-test('statements that could not be checked are not called right', async () => {
-  const s = setup();
-  s.deps.engine.finish = async () => ({
-    ...book,
-    accounts: [
-      { basis: 'statement', checked: true },
-      { basis: 'statement', checked: null },
-    ],
-  });
-  await s.run.go();
-  assert.equal(s.run.steps[6].text, '2 balances, 1 could not be checked');
 });
 
 test('a long mailbox says how long is left', async () => {
@@ -305,7 +263,7 @@ test('a long mailbox says how long is left', async () => {
     said.add(s.run.steps[1].text);
     return path.startsWith('messages?') ? { messages: ids } : { id: path.split('/')[1] };
   };
-  s.deps.engine.message = async () => ({ is: 'alert', files: [] });
+  s.deps.engine.message = async () => ({ is: 'other', files: [] });
   await s.run.go();
   assert.ok(
     [...said].some((t) => /of 270 read, about 3 min left/.test(t)),
@@ -330,44 +288,12 @@ test('while Gmail makes it wait, the step says so', async () => {
   assert.doesNotMatch(s.run.steps[1].text, /pause/);
 });
 
-test('saved statements it could not read before are tried again, without repeating the news', async () => {
-  let reads = false;
-  const waiting = [{ ref: 'old:0', bank: 'santander', day: 5, unread: true }];
-  const make = () => {
-    const s = setup({ waiting, stored: async () => new Uint8Array([1]) });
-    s.deps.engine.message = async () => ({ is: 'alert', files: [] });
-    s.deps.engine.file = async () => ({ state: reads ? 'opened' : 'unknown', bank: 'santander' });
-    return s;
-  };
-  const still = make();
-  await still.run.go();
-  assert.ok(still.log.includes('know:old:0'));
-  assert.deepEqual(still.run.notes, []);
-  assert.equal(still.run.steps[3].state, 'done');
-  reads = true;
-  const now = make();
-  await now.run.go();
-  assert.match(now.run.steps[3].text, /1 of 1 opened/);
-});
-
-test('a saved statement of an account left out is not counted or mentioned', async () => {
-  const s = setup({
-    waiting: [{ ref: 'old:0', bank: 'prex', day: 5, unread: true }],
-    stored: async () => new Uint8Array([1]),
-  });
-  s.deps.engine.file = async (id) =>
-    id === 'old' ? { state: 'skipped' } : { state: 'opened', bank: 'santander' };
-  await s.run.go();
-  assert.match(s.run.steps[3].text, /1 of 1 opened/);
-  assert.deepEqual(s.run.notes, []);
-});
-
 test('a payslip in Drive is read once, and your own filed copies are not', async () => {
   const s = setup({ known: async (ref) => ref.startsWith('b') });
   const f = (id, over) => ({
     id,
     name: `${id}.pdf`,
-    bank: '',
+    from: '',
     hash: id.repeat(64),
     day: 1,
     mine: false,
@@ -375,7 +301,7 @@ test('a payslip in Drive is read once, and your own filed copies are not', async
     ...over,
   });
   s.deps.drive.list = async () => ({
-    files: [f('a'), f('b'), f('c', { mine: true }), f('d', { payslip: false, bank: 'bice' })],
+    files: [f('a'), f('b'), f('c', { mine: true }), f('d', { payslip: false, from: 'Aurora' })],
   });
   assert.equal(await s.run.go(), true);
   assert.deepEqual(
@@ -393,7 +319,7 @@ test('without Drive the update still finishes, and says so', async () => {
     const s = setup(over);
     assert.equal(await s.run.go(), true);
     assert.deepEqual(
-      [s.run.steps[2].state, s.run.steps[7].state, s.run.steps[8].state],
+      [s.run.steps[2].state, s.run.steps[6].state, s.run.steps[8].state],
       ['notes', 'done', 'notes'],
     );
     assert.ok(!s.log.some((l) => l.startsWith('filed')));
@@ -430,9 +356,69 @@ test('the counts grow while it works', async () => {
     ...s.deps,
     changed: (r) =>
       seen.push(
-        [r.counts.scanned, r.papers().length, r.papers().filter((p) => p.state === 'opened').length].join(),
+        [r.counts.scanned, r.papers().length, r.papers().filter((p) => p.state === 'read').length].join(),
       ),
   });
   await run.go();
   assert.ok(seen.includes('1,1,0') && seen.includes('2,1,0') && seen.includes('2,1,1'), seen.join(' '));
+});
+
+test('your ID is asked for once, only when something is locked', async () => {
+  let asked = 0;
+  const s = setup({ askId: async () => (asked++, true) });
+  s.deps.engine.file = async () =>
+    asked ? { state: 'opened', plain: new Uint8Array([7]) } : { state: 'locked' };
+  assert.equal(await s.run.go(), true);
+  assert.deepEqual([asked, s.run.notes], [1, []]);
+  assert.equal(await setup({ askId: async () => assert.fail('not needed') }).run.go(), true);
+});
+
+test('when a reading does not add up Claude looks again, and the better one stays', async () => {
+  const told = [];
+  const s = setup({
+    reader: async (o, p, missed) => (missed ? { second: true, missed: '' } : { missed: 'off by 5' }),
+  });
+  s.deps.engine.told = async (ref, doc) => (
+    told.push(!!doc.second),
+    { kind: 'statement', name: 'Aurora', missed: doc.missed }
+  );
+  await s.run.go();
+  assert.deepEqual([told, s.run.steps[4].text], [[false, true], '1 read, all add up']);
+  // Neither adds up: the first one stands, and it is said.
+  told.length = 0;
+  const t = setup({ reader: async (o, p, missed) => ({ second: !!missed, missed: 'off by 5' }) });
+  t.deps.engine.told = s.deps.engine.told;
+  await t.run.go();
+  assert.deepEqual(
+    [told, t.run.steps[4].text],
+    [[false, true, false], '1 read, 1 with an amount their bank does not itemise'],
+  );
+});
+
+test('one document Claude cannot take does not stop the rest, but an empty account does', async () => {
+  const one = setup({
+    reader: async () =>
+      Promise.reject(Object.assign(Error('Claude could not take this document.'), { one: true })),
+  });
+  assert.equal(await one.run.go(), true);
+  assert.match(one.run.notes[0].text, /could not take/);
+  let empty = true;
+  const s = setup({ reader: async () => (empty ? Promise.reject(Error('no credit left')) : {}) });
+  assert.equal(await s.run.go(), false);
+  assert.deepEqual([s.run.steps[4].state, s.log.includes('save')], ['failed', false]);
+  empty = false;
+  assert.equal(await s.run.go(), true);
+});
+
+test('a letter that is not a statement leaves no trace', async () => {
+  const s = setup();
+  s.deps.engine.told = async () => ({ kind: 'other', missed: '' });
+  await s.run.go();
+  assert.deepEqual([s.run.papers(), s.run.notes], [[], []]);
+});
+
+test('a picture that cannot be found never stops the update', async () => {
+  const s = setup({ pictures: async () => Promise.reject(Error('x')) });
+  assert.equal(await s.run.go(), true);
+  assert.equal(s.run.steps[7].state, 'notes');
 });

@@ -4,7 +4,7 @@ let py;
 let run;
 
 const work = {
-  async start({ base, wheels, sources, previous, today, rut }) {
+  async start({ base, wheels, sources, previous, today, secrets, leftOut }) {
     if (!py) {
       const { loadPyodide } = await import(`${base}pyodide.mjs`);
       py = await loadPyodide({ indexURL: base });
@@ -13,19 +13,28 @@ const work = {
         if (!res.ok) throw Error('Saldo’s reader could not be downloaded.');
         py.unpackArchive(new Uint8Array(await res.arrayBuffer()), 'wheel');
       }
-      py.FS.mkdirTree('/saldo/saldo/banks');
+      py.FS.mkdirTree('/saldo/saldo');
       for (const [path, text] of Object.entries(sources)) py.FS.writeFile(`/saldo/${path}`, text);
       py.runPython('import sys; sys.path.insert(0, "/saldo")');
     }
     run?.destroy();
-    run = py.pyimport('saldo.run').Run(previous, today, rut);
+    run = py.pyimport('saldo.run').Run(previous, today, secrets, leftOut);
   },
-  rut: ({ rut }) => void (run.rut = rut),
-  know: ({ ref, bank, day, byHand }) => void run.know(ref, bank, day, !!byHand),
+  secrets: ({ secrets }) => void (run.secrets = py.pyimport('json').loads(secrets)),
+  know: ({ ref, from, day }) => void run.know(ref, from, day),
   query: () => run.query(),
   message: ({ raw }) => JSON.parse(run.message(JSON.stringify(raw))),
-  file: ({ id, index, bytes, password }) => JSON.parse(run.file(id, index, bytes, password ?? null)),
-  finish: ({ links }) => JSON.parse(run.finish(JSON.stringify(links ?? {}))),
+  file({ ref, bytes, password }) {
+    const answer = JSON.parse(run.file(ref, bytes, password ?? null));
+    const plain = run.plain;
+    if (plain) {
+      answer.plain = plain.toJs();
+      plain.destroy();
+    }
+    return answer;
+  },
+  told: ({ ref, doc }) => JSON.parse(run.told(ref, JSON.stringify(doc))),
+  finish: () => JSON.parse(run.finish()),
 };
 
 self.onmessage = async ({ data: { n, name, args } }) => {

@@ -2,7 +2,7 @@
 /* global __ENGINE__ */
 const { worker: WORKER, base: BASE, sources: SOURCES, wheels: WHEELS } = __ENGINE__;
 
-export function createEngine({ previous, today, rut, links }) {
+export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
   let worker;
   let n = 0;
   const waiting = new Map();
@@ -50,7 +50,8 @@ export function createEngine({ previous, today, rut, links }) {
         sources,
         previous: JSON.stringify(previous ?? {}),
         today,
-        rut: rut(),
+        secrets: JSON.stringify(secrets()),
+        leftOut: JSON.stringify(leftOut()),
       });
     } catch (error) {
       end(error.message);
@@ -59,14 +60,16 @@ export function createEngine({ previous, today, rut, links }) {
   }
   return {
     start,
-    know: ({ ref, bank, day, byHand }) => call('know', { ref, bank, day, byHand }),
+    know: ({ ref, from = '', day }) => call('know', { ref, from, day }),
     query: () => call('query'),
     message: (raw) => call('message', { raw }),
-    async file(id, index, bytes, password) {
-      await call('rut', { rut: rut() });
-      return call('file', { id, index, bytes, password });
+    /** { state, how, plain }: `plain` is the PDF without its lock. */
+    async file(ref, bytes, password) {
+      await call('secrets', { secrets: JSON.stringify(secrets()) });
+      return call('file', { ref, bytes, password });
     },
-    finish: () => call('finish', { links: links() }),
+    told: (ref, doc) => call('told', { ref, doc }),
+    finish: () => call('finish'),
     stop: () => end('cancelled'),
   };
 }

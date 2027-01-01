@@ -1,5 +1,5 @@
-// Names, logos and colours of the banks. Keys are the same as in the Python pipeline.
-export const BANKS = {
+// How institutions look. Any name works: these only have a logo that came with Saldo. The rest is learnt from the statements.
+const SHIPPED = {
   santander: { name: 'Santander', logo: 'santander.png', from: '#ec0000', to: '#990000' },
   chile: { name: 'Banco de Chile', logo: 'chile.png', from: '#0c3c8c', to: '#04163a' },
   bice: { name: 'BICE', logo: 'bice.png', from: '#0b4f8a', to: '#052a4d' },
@@ -15,7 +15,20 @@ export const BANKS = {
   scotia: { name: 'Scotiabank', logo: 'scotia.png', from: '#d8101f', to: '#6e0710' },
   fintual: { name: 'Fintual', logo: 'fintual.png', from: '#0050d8', to: '#002766' },
 };
-export const bankName = (key) => (Object.hasOwn(BANKS, key) ? BANKS[key].name : 'Bank');
+let learnt = {};
+/** `banks` from the book: { key: { name, color } }. */
+export const learn = (banks) => (learnt = banks ?? {});
+export function look(key) {
+  const known = SHIPPED[key];
+  const { name, color } = learnt[key] ?? {};
+  return {
+    name: name || known?.name || 'Bank',
+    logo: known?.logo ?? '',
+    from: known?.from ?? (color || '#2b5d57'),
+    to: known?.to ?? `color-mix(in srgb, ${color || '#2b5d57'} 45%, black)`,
+  };
+}
+export const bankName = (key) => look(key).name;
 
 const TYPES = {
   checking: 'Checking account',
@@ -26,6 +39,7 @@ const TYPES = {
   card: 'Credit card',
   line: 'Credit line',
   investment: 'Investments',
+  loan: 'Loan',
 };
 export const typeName = (type) => TYPES[type] ?? 'Account';
 
@@ -37,8 +51,8 @@ const KINDS = {
   refund: 'Refund',
   fee: 'Fee',
   interest: 'Interest',
-  limit: 'New limit',
   invest: 'Invested',
   divest: 'Withdrawn from investments',
+  gap: 'Not itemised',
 };
 export const kindName = (kind) => KINDS[kind] ?? 'Movement';

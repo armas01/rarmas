@@ -1,12 +1,11 @@
-// Adding a PDF by hand: a statement your bank does not email, or a payslip.
-import { bankName, typeName } from './banks.js';
+// Adding a PDF by hand: a statement that does not come by email, or a payslip. Any institution.
+import { typeName } from './banks.js';
 import { h, shortDay } from './dom.js';
 
 const BIGGEST = 12_000_000;
-const CHOICES = ['bice', 'santander', 'chile', 'falabella', 'tenpo'];
 
-/** engine: Python, already told how to start · hash(bytes) · today · save(book, files) · close() */
-export function addSheet({ engine, hash, today, save, close, touch }) {
+/** engine: Python, already told how to start · reader(original, plain, missed) · addSecret(text) · hash(bytes) · today · save(book, files) · close() */
+export function addSheet({ engine, reader, addSecret, hash, today, save, close, touch }) {
   const list = h('ul', { class: 'added' });
   const status = h('p', { class: 'sr', role: 'status' });
   const input = h('input', { type: 'file', id: 'pdfs', accept: 'application/pdf,.pdf', multiple: true });
@@ -19,36 +18,13 @@ export function addSheet({ engine, hash, today, save, close, touch }) {
       throw e;
     }));
 
-  async function read(row, file, bank = '', password) {
+  async function read(row, file, password) {
     touch();
     await start();
-    await engine.know({ ref: file.ref, bank, day: today, byHand: true });
-    const answer = await engine.file(file.id, 0, file.bytes, password);
-    file.state = answer.state;
-    file.bank = answer.bank || bank;
-    file.day = answer.day ?? today;
-    if (answer.state === 'opened') {
-      file.kind = answer.type;
-      await save(await engine.finish(), [file]);
-      const what =
-        answer.type === 'payslip'
-          ? `Payslip for ${answer.month}`
-          : `${bankName(answer.bank)} ${typeName(answer.type).toLowerCase()}, ${shortDay(answer.day, true)}`;
-      return row.show(`${what}. Added.`);
-    }
-    if (answer.state === 'skipped') return row.show('Already added.');
-    if (answer.state === 'bank')
-      return row.show(
-        'Which bank is it from?',
-        CHOICES.map((b) =>
-          h(
-            'button',
-            { type: 'button', onclick: () => run(row, () => read(row, file, b, password)) },
-            bankName(b),
-          ),
-        ),
-      );
-    if (answer.state === 'locked' || answer.state === 'rut') {
+    await engine.know({ ref: file.ref, from: '', day: today });
+    const answer = await engine.file(file.ref, file.bytes, password);
+    if (answer.state === 'known') return row.show('Already added.');
+    if (answer.state === 'locked') {
       const typed = h('input', {
         type: 'password',
         autocomplete: 'off',
@@ -60,7 +36,7 @@ export function addSheet({ engine, hash, today, save, close, touch }) {
         {
           onsubmit: (e) => {
             e.preventDefault();
-            if (typed.value) run(row, () => read(row, file, bank, typed.value));
+            if (typed.value) run(row, () => read(row, file, typed.value));
           },
         },
         typed,
@@ -68,11 +44,24 @@ export function addSheet({ engine, hash, today, save, close, touch }) {
       );
       return row.show(password ? 'That password did not open it.' : 'It is locked.', [form]);
     }
-    row.show(
-      answer.state === 'unreadable'
-        ? 'This PDF could not be read.'
-        : 'This kind of document is not read yet. Nothing was saved.',
-    );
+    if (answer.state === 'unreadable') return row.show('This PDF is damaged or too big.');
+    if (answer.state === 'other') return row.show('This is not a statement or a payslip. Nothing was saved.');
+    if (password) await addSecret(password);
+    row.show('Claude is reading it…');
+    const doc = await reader(file.bytes, answer.plain);
+    let told = await engine.told(file.ref, doc);
+    if (told.missed) {
+      const second = await engine.told(file.ref, await reader(file.bytes, answer.plain, told.missed));
+      told = second.missed ? await engine.told(file.ref, doc) : second;
+    }
+    if (told.kind === 'other') return row.show('This is not a statement or a payslip. Nothing was saved.');
+    Object.assign(file, { state: 'read', name: told.name, kind: told.kind, day: told.day ?? today });
+    await save(await engine.finish(), [file]);
+    const what =
+      told.kind === 'payslip'
+        ? `Payslip for ${told.month}`
+        : `${told.name} ${typeName(told.type).toLowerCase()}, ${shortDay(told.day, true)}`;
+    row.show(`${what}. Added.`);
   }
   /** One at a time: each one is saved before the next is read. */
   function run(row, work) {
@@ -100,7 +89,7 @@ export function addSheet({ engine, hash, today, save, close, touch }) {
       }
       const bytes = new Uint8Array(await f.arrayBuffer());
       const id = (await hash(bytes)).slice(0, 24);
-      run(row, () => read(row, { ref: `${id}:0`, id, index: 0, title: f.name, byHand: true, bytes }));
+      run(row, () => read(row, { ref: `${id}:0`, id, title: f.name, byHand: true, bytes }));
     }
   });
   const dialog = h(
@@ -110,7 +99,7 @@ export function addSheet({ engine, hash, today, save, close, touch }) {
     h(
       'p',
       { class: 'quiet' },
-      'Statements your bank does not email, or payslips. They are read here and kept encrypted.',
+      'Statements that do not come by email, or payslips, from any institution. They are kept encrypted.',
     ),
     h('label', { for: 'pdfs' }, 'Choose one or more'),
     input,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { said } from './said.mjs';
 import { kept } from '../../app/spend.js';
 import { applyAnswer, readAnswer } from '../../app/answers.js';
 import { changedSince, closeMonth, todo, unclearShops } from '../../app/flow.js';
@@ -9,6 +10,7 @@ const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
 const TODAY = day('2026-12-28');
 let n = 0;
 const m = (iso, kind, amount, over) => ({
+  category: said(over?.shop),
   key: `f${++n}`,
   keys: [`f${n}`],
   account: 'a:checking:1',
@@ -18,7 +20,6 @@ const m = (iso, kind, amount, over) => ({
   amount,
   currency: 'CLP',
   shop: '',
-  source: 'statement',
   total: Math.abs(amount),
   own: false,
   other: '',
@@ -68,25 +69,16 @@ test('what changes the figures most is asked first', () => {
   const s = look(
     [pay(), buy('2026-11-05', 90000, 'JUMBO'), buy('2026-11-06', 80000, 'ZZZ')],
     {},
-    {
-      waiting: ['x:0', 'y:0'],
-      review: [{ why: 'which', key: 'k' }],
-      questions: [{ old: 'p', new: 'q' }],
-      facts: {
-        statements: [statement('2026-10-31'), statement('2026-11-30', { adds_up: false })],
-        payslips: {},
-      },
-    },
+    { waiting: ['x:0', 'y:0'] },
   );
   assert.deepEqual(
     todo(s).map((t) => [t.kind, t.count]),
     [
       ['locked', 2],
-      ['wrong', 1],
-      ['which', 2],
       ['pay', 1],
+      ['back', 2],
+      ['unclear', 1],
     ],
-    'November is not closed, so its purchases can wait',
   );
 });
 
@@ -104,19 +96,8 @@ test('small things are not worth asking about', () => {
   assert.deepEqual(list, []);
 });
 
-test('a value you typed long ago is asked again, and a missing statement is named', () => {
-  const fintual = {
-    key: 'fintual:investment:',
-    bank: 'fintual',
-    type: 'investment',
-    last4: '',
-    basis: 'typed',
-    as_of: TODAY - 40,
-    balance: 5,
-  };
+test('a missing statement is named', () => {
   const s = look([pay()], PAYERS, {
-    accounts: [account, fintual],
-    links: { 'value:fintual': `${TODAY - 40}=5` },
     facts: { statements: [statement('2026-09-30'), statement('2026-11-30', { opening: 5 })], payslips: {} },
   });
   assert.deepEqual(
@@ -125,34 +106,14 @@ test('a value you typed long ago is asked again, and a missing statement is name
   );
   assert.deepEqual(
     todo(s).map((t) => [t.kind, t.count]),
-    [
-      ['missing', 1],
-      ['value', 1],
-    ],
+    [['missing', 1]],
   );
-  const paper = {
-    ref: 'f',
-    bank: 'fintual',
-    type: 'investment',
-    last4: '',
-    end: TODAY - 3,
-    start: TODAY - 3,
-    closing: 5,
-    rows: [],
-  };
-  const fresh = {
-    ...s.ledger,
-    facts: { ...s.ledger.facts, statements: [...s.ledger.facts.statements, paper] },
-  };
-  assert.equal(
-    todo({ ...s, ledger: fresh }).some((t) => t.kind === 'value'),
-    false,
-    'its certificate is as good',
-  );
-  assert.equal(
-    todo({ ...s, today: TODAY - 20 }).some((t) => t.kind === 'value'),
-    false,
-  );
+});
+
+test('an account that stopped sending statements does not hold the months back for ever', () => {
+  const facts = { statements: [statement('2026-09-30', { closing: 7 })], payslips: {} };
+  const s = look([pay()], PAYERS, { facts });
+  assert.equal(s.cover.closed.has('2026-11'), true);
 });
 
 test('unclear shops come grouped, the dearest first', () => {
@@ -306,30 +267,6 @@ test('a month with no closing date is not missing when the statements meet', () 
     { facts: { statements: [statement('2026-10-31', { closing: 0 })], payslips: {} } },
   );
   assert.equal(over.cover.closed.has('2026-11'), true);
-});
-
-test('a card you pay but whose statements Saldo never saw keeps its months open', () => {
-  const unseen = { key: 'b:card:5', bank: 'b', type: 'card', last4: '5', product: 'Visa', basis: 'none' };
-  const paid = (iso) => m(iso, 'payment', 500, { account: 'b:card:5', bank: 'b', source: 'mail' });
-  const s = look([pay(), paid('2026-11-27'), paid('2026-12-20')], PAYERS, { accounts: [account, unseen] });
-  assert.deepEqual([...s.cover.closed], [], 'a payment in November is for what was bought since October');
-  assert.deepEqual(
-    s.cover.needs['2026-11'].map((n) => [n.key, n.why]),
-    [['b:card:5', 'unseen']],
-  );
-  assert.equal(todo(s).find((t) => t.kind === 'missing').count, 1);
-});
-
-test('a statement that does not add up keeps its month open until you accept it', () => {
-  const facts = {
-    statements: [statement('2026-10-31'), statement('2026-11-30', { adds_up: false })],
-    payslips: {},
-  };
-  assert.equal(look([pay()], PAYERS, { facts }).cover.closed.has('2026-11'), false);
-  assert.equal(
-    look([pay()], { ...PAYERS, accepted: { '2026-11-30': true } }, { facts }).cover.closed.has('2026-11'),
-    true,
-  );
 });
 
 test('purchases are asked about one month at a time, and only those that weigh', () => {
