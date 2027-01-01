@@ -13,6 +13,7 @@ const SHIPPED = {
   bci: { name: 'BCI', logo: 'bci.png', from: '#1b5fae', to: '#0b2c57' },
   itau: { name: 'Itaú', logo: 'itau.png', from: '#d95f00', to: '#0f2f7a' },
   scotia: { name: 'Scotiabank', logo: 'scotia.png', from: '#d8101f', to: '#6e0710' },
+  'afp-uno': { name: 'AFP UNO', logo: '', from: '#5a2ca0', to: '#2b1456' },
   fintual: { name: 'Fintual', logo: 'fintual.png', from: '#0050d8', to: '#002766' },
 };
 let learnt = {};
@@ -39,6 +40,7 @@ const TYPES = {
   card: 'Credit card',
   line: 'Credit line',
   investment: 'Investments',
+  pension: 'Pension savings',
   loan: 'Loan',
 };
 export const typeName = (type) => TYPES[type] ?? 'Account';

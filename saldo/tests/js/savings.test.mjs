@@ -146,3 +146,16 @@ test('interest a bank pays on your balance is earned too', () => {
   });
   assert.deepEqual([of('2026-11').interest, of('2026-11').earned], [312, 312]);
 });
+
+test('a pension is not part of what you save: it is paid before your salary arrives', () => {
+  const pension = { ...fund('2026-11', 30, null, 120000, 1300000), bank: 'afp-uno', type: 'pension' };
+  const of = savingsBy({
+    ledger: book(
+      [move(BANK, '2026-11-01', 'credit', 1000)],
+      [pension],
+      [account(BANK), account('afp-uno:pension:')],
+    ),
+  });
+  const nov = of('2026-11');
+  assert.deepEqual([nov.net, nov.added, nov.earned, nov.accounts.length], [1000, 0, 0, 1]);
+});

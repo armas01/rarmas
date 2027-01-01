@@ -4,6 +4,7 @@ from .model import Movement, Statement
 from .text import clean, tidy
 
 OWED = ('card', 'line', 'loan')
+VALUED = ('investment', 'pension')  # their value changes by itself, so their templates prove them
 KINDS = {'card_payment': 'payment'}
 COMMON = set('banco bank banca de del la el the sa spa inc ltd ltda corp plc ag'.split())
 ROUNDING = 2
@@ -20,7 +21,7 @@ def _movement(m, currency):
 
 def _gap(s, opening, closing, carried=None, charged=None):
     """What is left unexplained, in the sign of a movement. None when the document does not print enough to tell."""
-    if s.type == 'investment' or closing is None:
+    if s.type in VALUED or closing is None:
         return None
     rows = [r for r in s.rows if r.currency == s.currency]
     moved = sum(r.amount for r in rows)
@@ -45,7 +46,7 @@ def statements(doc, ref, received):
         else:
             s.opening, s.closing = a['opening'], a['closing']
             s.added = a['put_in'] - a['taken_out'] if a['put_in'] is not None else None
-        s.fx, s.gap = a['dollar_rate'], a.get('off', 0) if s.type == 'investment' else _gap(s, a['opening'], a['closing'], a.get('carried'), a.get('charged'))
+        s.fx, s.gap = a['dollar_rate'], a.get('off', 0) if s.type in VALUED else _gap(s, a['opening'], a['closing'], a.get('carried'), a.get('charged'))
         seen = {}
         for r in s.rows:
             same = (r.day, r.amount, clean(r.shop)[:24])

@@ -90,6 +90,7 @@ export function withLedger(state) {
   let worth = 0;
   let unvalued = 0;
   for (const a of found) {
+    if (a.type === 'pension') continue; // it cannot be used before retiring, so it is shown apart
     if (a.type === 'investment') {
       if (a.balance === null) unvalued++;
       else worth += a.balance;
@@ -118,6 +119,9 @@ export function withLedger(state) {
   const start = worth && !(unvalued && state.start) ? worth : (state.start ?? 0);
   return { ...state, accounts, start, unknown: unknown + unvalued, foreign };
 }
+
+/** Accounts that are worth something without movements of their own to cover a month with. */
+export const isValued = (a) => a.type === 'investment' || a.type === 'pension';
 
 /** Whether a statement is one of an account's. An investment company keeps its own name in its statements, and its account goes under the bank. */
 export function isOf(statement, account, moved = {}) {

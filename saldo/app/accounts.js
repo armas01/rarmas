@@ -3,7 +3,7 @@ import { art, logo } from './art.js';
 import { bankName, kindName, typeName } from './banks.js';
 import { dollars, h, money, shortDay } from './dom.js';
 import { INSTITUTIONS, USABLE } from './institutions.js';
-import { accountName } from './ledger.js';
+import { accountName, isValued } from './ledger.js';
 
 export const isCard = (a) => a.type === 'card' || a.type === 'line';
 
@@ -11,13 +11,18 @@ export const isCard = (a) => a.type === 'card' || a.type === 'line';
 export function headline(a) {
   if (isCard(a) && a.available !== null) return `${money(a.available)} left`;
   if (!isCard(a) && a.balance !== null) return a.currency === 'USD' ? dollars(a.balance) : money(a.balance);
-  if (a.type === 'investment') return 'No value yet';
+  if (isValued(a)) return 'No value yet';
   return isCard(a) && a.limit !== null ? `${money(a.limit)} limit` : 'No balance yet';
 }
 /** What went in and, when the value is known at both ends, what it gained. */
 export function invested(a) {
   if (a.put_in === null || a.put_in === undefined) return '';
-  const since = a.since === null ? '' : ` since ${shortDay(a.since, true)}`;
+  const since =
+    a.since === null
+      ? ''
+      : a.until
+        ? ` from ${shortDay(a.since, true)} to ${shortDay(a.until, true)}`
+        : ` since ${shortDay(a.since, true)}`;
   if (a.gain === null || a.gain === undefined) return `${money(a.put_in)} put in${since}`;
   return `${money(a.put_in)} put in · ${a.gain > 0 ? '+' : ''}${money(a.gain)}${since}`;
 }
@@ -29,12 +34,14 @@ export const dueText = (a, today) =>
     ? ''
     : `${a.due < today ? 'Was due' : 'Due'} ${shortDay(a.due)}`;
 export const ending = (a) =>
-  a.type === 'investment' ? '' : a.last4 ? `••••\u00a0${a.last4}` : 'Number not shown by the bank';
+  isValued(a) ? '' : a.last4 ? `••••\u00a0${a.last4}` : 'Number not shown by the bank';
 
 const why = (a) =>
   a.basis === 'none'
     ? 'Its statements list what went in and out, but not what it is worth.'
-    : `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Nothing else is counted until the next one.`;
+    : a.type === 'pension'
+      ? `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Your pension is not part of “Your savings” or “What you have”. What it earned comes from the statement of each four months, after commissions.`
+      : `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Nothing else is counted until the next one.`;
 
 export function tile(a, open, today) {
   const el = h(
@@ -48,10 +55,7 @@ export function tile(a, open, today) {
       h(
         'span',
         { class: 'quiet' },
-        [
-          a.product && a.type !== 'investment' && bankName(a.bank),
-          a.type === 'investment' ? invested(a) : ending(a),
-        ]
+        [a.product && !isValued(a) && bankName(a.bank), isValued(a) ? invested(a) : ending(a)]
           .filter(Boolean)
           .join(' · '),
       ),
@@ -125,7 +129,7 @@ export function detail(a, { ledger, statements, close, download, today, leaveOut
       figure('Billed', a.billed ? pesos(a.billed) : ''),
       figure(a.due < today ? 'Was due' : 'Due', a.due && a.billed !== 0 ? shortDay(a.due, true) : ''),
     ),
-    a.type === 'investment' && invested(a) && h('p', { class: 'quiet' }, invested(a)),
+    isValued(a) && invested(a) && h('p', { class: 'quiet' }, invested(a)),
     h('p', { class: 'why' }, why(a)),
     h('h3', {}, 'Movements'),
     movements.length ? list : h('p', { class: 'quiet' }, 'None yet.'),
@@ -178,7 +182,7 @@ export function questions({ ledger, manual, answerManual }) {
     if (account.same || account.archived || account.remote) return [];
     const twin = ledger.accounts.find(
       (a) =>
-        a.type !== 'investment' &&
+        !isValued(a) &&
         (account.kind === 'card') === isCard(a) &&
         account.name.toLowerCase().includes(bankName(a.bank).toLowerCase()),
     );
@@ -277,8 +281,9 @@ export function accountsPage({
         h('p', { class: 'quiet' }, 'Only statements count. Each one is filed in your Drive as it arrived.'),
       ),
     group('Cards', found.filter(isCard).sort(order)),
-    group('Accounts', found.filter((a) => !isCard(a) && a.type !== 'investment').sort(order)),
+    group('Accounts', found.filter((a) => !isCard(a) && !isValued(a)).sort(order)),
     group('Investments', found.filter((a) => a.type === 'investment').sort(order)),
+    group('Pension', found.filter((a) => a.type === 'pension').sort(order)),
     supported(uses, setUse, !!busy),
     coverage,
     statements,

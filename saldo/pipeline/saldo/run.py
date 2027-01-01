@@ -10,10 +10,10 @@ from .reading import adds_up, statements
 from .templates import find
 from .text import clean
 
-MADE = 7  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
-VERSION = 7  # raise it when more can be read: the next update then starts over
+MADE = 8  # raise it when the book is worked out differently from the same facts. The page then works it out again, without reading email
+VERSION = 8  # raise it when more can be read: the next update then starts over
 # Words a statement has. Institutions also send contracts, quotes and market reports, which are left out without a word.
-TITLE = r'cartola|estados? de (?:su |tu )?cuenta|certificado de (?:inversion|transaccion|saldo)|resumen de (?:cuenta|saldos|inversion|movimientos)|liquidacion de (?:sueldo|remuneracion)'
+TITLE = r'cartola|\(cuatrimestre \w+ - \w+ \d{4}\)|estados? de (?:su |tu )?cuenta|certificado de (?:inversion|transaccion|saldo)|resumen de (?:cuenta|saldos|inversion|movimientos)|liquidacion de (?:sueldo|remuneracion)'
 MONEY = r'saldo|balance|\bcupo|\babonos?\b|\bcargos?\b|patrimonio|rescate|aporte|valor cuota|deposit|haberes|liquido'
 CONTRACT = r'\bcontrato (?:de|unico|para|marco)\b|condiciones (?:generales|particulares|de uso)|terminos y condiciones|hoja resumen|\bpropuesta\b|yearbook|acciones (?:chilenas|destacadas)|analisis de solvencia|tabla anual'
 FIGURE = r'\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d\d\b'

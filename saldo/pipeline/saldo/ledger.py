@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import replace
 import re
-from .reading import OWED
+from .reading import OWED, VALUED
 from .templates import BANKS
 from .text import clean
 
@@ -23,7 +23,7 @@ def one_name(names):
 def _latest_copies(statements):
     kept = {}
     for s in sorted(statements, key=lambda s: (s.received, s.ref)):
-        kept[(s.bank, s.type, s.last4, s.end, s.currency, s.closing is None and s.type == 'investment')] = s
+        kept[(s.bank, s.type, s.last4, s.end, s.currency, s.closing is None and s.type == 'investment', s.opening is not None and s.type == 'pension')] = s
     return sorted(kept.values(), key=lambda s: (-s.end, s.bank, s.type, s.last4))
 
 
@@ -91,10 +91,10 @@ def _account(key, mine, products):
     bank, type, last4 = key.split(':')
     s = mine[0]  # the newest
     a = {'key': key, 'bank': bank, 'type': type, 'last4': last4, 'product': products, 'currency': s.currency, 'as_of': s.end, 'basis': 'statement',
-         'balance': None, 'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'put_in': None, 'gain': None, 'since': None}
+         'balance': None, 'available': None, 'limit': None, 'used': None, 'billed': None, 'due': None, 'put_in': None, 'gain': None, 'since': None, 'until': None}
     if type in OWED:
         a.update(limit=s.limit, used=s.used, billed=s.billed, due=s.due, available=s.limit - s.used if s.limit is not None and s.used is not None else None)
-    elif type != 'investment':
+    elif type not in VALUED:
         a['balance'] = s.closing
     return a
 
@@ -126,6 +126,19 @@ def _worth(a, mine, sent):
         a.update(put_in=put, gain=last.closing - put, since=run[-1].start)
 
 
+def _pension(a, mine):
+    """Worth what the newest statement says. What went in and was gained, only as the full ones print it: the monthly ones leave out part of what moves."""
+    a.update(balance=mine[0].closing)
+    run = []
+    for s in (s for s in mine if s.opening is not None):
+        if run and abs(s.closing - run[-1].opening) > SAME_VALUE:
+            break
+        run.append(s)
+    if run:
+        put = run[-1].opening + sum(s.added for s in run)
+        a.update(put_in=put, gain=run[0].closing - put, since=run[-1].start, until=run[0].end)
+
+
 def build(statements):
     names = one_name({s.bank for s in statements})
     statements = _latest_copies([replace(s, bank=names[s.bank]) for s in statements])
@@ -152,7 +165,7 @@ def build(statements):
         banks.setdefault(s.bank, {'name': s.name, 'color': s.color})
         if len(s.name) < len(banks[s.bank]['name']):
             banks[s.bank]['name'] = s.name
-    items = _rows([s for s in statements if s.type != 'investment'], place)
+    items = _rows([s for s in statements if s.type not in VALUED], place)
     items.sort(key=lambda m: (m['day'], m['account'], m['key']))
     _mark_own(items)
     _mark_mine(items, statements)
@@ -161,9 +174,11 @@ def build(statements):
     accounts = []
     for key, mine in sorted(groups.items()):
         product = next((s.product for s in mine if s.product), '')
-        a = _account(key, mine, product or (mine[0].name if mine[0].type == 'investment' else ''))
+        a = _account(key, mine, product or (mine[0].name if mine[0].type in VALUED else ''))
         if a['type'] == 'investment':
             first = a['bank'].split('-')[0]
             _worth(a, mine, [(m['day'], -m['amount']) for m in items if m['kind'] in ('invest', 'divest') and first in m['shop'].lower()])
+        elif a['type'] == 'pension':
+            _pension(a, mine)
         accounts.append(a)
     return {'accounts': accounts, 'movements': items, 'moved': {k: v for k, v in moved.items() if k != v}, 'banks': banks}

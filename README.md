@@ -109,6 +109,8 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **What was saved and what it earned.** `savings.js` works it out month by month, from statements alone. Added to savings is what went into investments, plus how much the checking accounts grew, less how much card debt grew. Earned is the change in value that was not put in, and interest. BICE Inversiones tells it every month. Fintual (`fintual.py`) emails two certificates only when asked for: together they give all it has earned, and two of them a month apart give that month. What is not known is said to be so, and never shown as zero.
 
+**A pension stands apart.** `uno.py` reads AFP UNO's monthly statement, whose value is proved by the units held times their price, and the one of each four months, which prints all that moved. What went in and what it earned come only from the latter, because the monthly one leaves out part of what moves. It is not in "Your savings" nor in "What you have": contributions are taken before the salary arrives and the money is not available until retirement.
+
 **Your own money moving is not spending.** A transfer is yours when its other side is in another account Saldo reads (`_mark_own` in `ledger.py`), when it carries your own name as your statements print it (`_mark_mine`), when BICE prints your ID number on both sides, or when you said so (`state.money.ownTo`).
 
 **The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.

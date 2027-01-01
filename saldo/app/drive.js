@@ -11,7 +11,7 @@ const RETRIES = 5;
 const same = (a, b) => a.trim().toLowerCase() === b.toLowerCase();
 export const folderOf = (s) => s.name || bankName(s.bank);
 export const fileName = (s) =>
-  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[folderOf(s), typeName(s.type).toLowerCase(), s.last4, s.type === 'investment' && s.closing === null && 'movements'].filter(Boolean).join(' ')}.pdf`;
+  `${new Date(s.end * 86400000).toISOString().slice(0, 10)} ${[folderOf(s), typeName(s.type).toLowerCase(), s.last4, s.type === 'investment' && s.closing === null && 'movements', s.type === 'pension' && s.opening !== null && 'four months'].filter(Boolean).join(' ')}.pdf`;
 
 /** `without` marks the refusals an update can go on without: Drive is turned off, or was not allowed. */
 function problem(status, body) {

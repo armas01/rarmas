@@ -444,3 +444,37 @@ FINTUAL_MOVES = '\n'.join([
     '=== page 2',
     _moved('11/08/2024', 'Inversión anual', '860,0000', '0', '1.000,0000', '860,0000', '$860.000', '0', 'Depósito', '$860.000'),
 ])
+
+# AFP UNO: every month, the value and the month's contribution. Every four months, all that moved.
+UNO_MONTH = '\n'.join([
+    '¡Hola, ANA SOTO PRUEBA!',
+    'Te presentamos tu Estado de Cuenta Mensual',
+    at((-0, 'A continuación te mostramos los saldos en tu'), (-52, 'Cuenta Obligatoria')),
+    'y el estado de pago de tus cotizaciones.',
+    at((-30, 'Total ahorrado al 30 de noviembre de 2026')),
+    at((-32, 'Saldo Acumulado $1.300.000')),
+    at((-30, 'Detalle de tus ahorros al 30 de noviembre de 2026')),
+    at((-40, 'Cuenta Obligatoria')),
+    at((-20, '$1.300.000'), (-50, 'A'), (-80, '26,00')),
+    at((-20, 'Los saldos mostrados consideran el Valor Cuota al 30/11/2026:')),
+    'Fondo A $50.000,00 - Fondo B $41.000,50 - Fondo C $40.000,00 - Fondo D $30.000,00 - Fondo E',
+    at((-40, '$52.000,10.')),
+    at((-8, 'Movimientos de tus cuentas durante noviembre 2026')),
+    at((-60, 'Cuenta Obligatoria')),
+    at((-6, '¿Cuánto aporté? *'), (-64, '$120.000')),
+    at((-6, '¿Cuánto giré?'), (-64, '$0')),
+    at((-6, 'Al 30 de noviembre de 2026, llevas 14 meses'), (-60, 'en UNO afp con tu cuenta')),
+])
+UNO_FOUR_MONTHS = '\n'.join([
+    'ANA SOTO PRUEBA', at((-60, 'RESUMEN')), at((-50, '(CUATRIMESTRE MAYO - AGOSTO 2026)')), at((-50, 'MI AHORRO TOTAL EN A.F.P. UNO')),
+    at((-10, 'Saldo Inicial al 30/04/2026'), (-80, 'Saldo Final al 31/08/2026')),
+    at((-10, '$ 400.000'), (-80, '$ 900.000')),
+    at((-1, '¿Cuánto ahorro tenía al 30/04/2026?'), (-90, '$ 400.000')),
+    at((-1, '¿Cuánto aporté?'), (-90, '$ 480.000')),
+    at((-1, '¿Cuánto pagué en comisiones a la A.F.P.?'), (-90, '$ -20.000')),
+    at((-1, '¿Tuve otros ingresos? 1'), (-90, '$ 210.000')),
+    at((-1, '¿Tuve otros egresos? 2'), (-90, '$ -200.000')),
+    at((-1, '¿Cuál fue mi ganancia o pérdida del cuatrimestre?'), (-90, '$ 30.000')),
+    at((-1, '¿Cuánto ahorro tengo al 31/08/2026?'), (-90, '$ 900.000')),
+    at((-1, '¿En qué Fondos de Pensiones están mis ahorros? 3'), (-90, 'A')),
+])

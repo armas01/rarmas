@@ -80,7 +80,12 @@ def make():
         put(name, layout, None)
     extra = [mail('hola@fintual.com', subject, 'Te envío el certificado que pediste.', when=day(2027, 1, 1), id=name, files=['certificado.pdf'])
              for name, subject in (('fintual1', 'Certificado de Inversión'), ('fintual2', 'Certificado de Transacciones'))]
+    # And the pension fund.
+    put('uno1', L.UNO_MONTH, None, BODY)
+    put('uno2', L.UNO_FOUR_MONTHS, None, BODY)
+    pension = [mail('noreply@unoafp.cl', subject, 'Te invitamos a revisar tu ahorro.', when=when, id=name, files=['estado.pdf'])
+               for name, subject, when in (('uno1', 'Ana, revisa tu Estado de Cuenta de UNO afp', D(9)), ('uno2', 'Cartola Cuatrimestral: conoce el detalle de tu ahorro', D(27, 10)))]
     # By hand or from Drive: a payslip whose net pay is one of the deposits, and a card statement that came by no email.
     put('payslip', L.PAYSLIP.replace('1.800.000', '1.250.000'), changed('PAYSLIP', ('1800000', '1250000')))
     put('byhand', L.SANTANDER_CARD.replace('0000', '7070'), changed('SANTANDER_CARD', ('"ending": "0000"', '"ending": "7070"'), ('"Santander"', '"Banco Lejano"'), ('WorldMember Visa', 'Visa Signature')))
-    return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told, 'extra': extra}, ensure_ascii=False)
+    return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told, 'extra': extra, 'pension': pension}, ensure_ascii=False)

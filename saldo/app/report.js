@@ -1,6 +1,7 @@
 // How much of your own money you really spent, on what, and how much of your pay you kept.
 // Pure functions over the pipeline's book and your decisions. Every table adds up to the total it shows.
 import { bankName, typeName } from './banks.js';
+import { isValued } from './ledger.js';
 import { categoryOf, CATEGORIES, plain, shopKey } from './categories.js';
 
 export const TOP = 25;
@@ -478,7 +479,7 @@ export function coverage({ ledger, money = {}, today, from, unused = () => false
   const earliest = Math.min(
     ...[...byAccount.values()]
       .flat()
-
+      .filter((s) => !isValued(s)) // a list of deposits goes back years
       .map((s) => s.start ?? s.end - 30),
   );
   const needs = Object.fromEntries(months.map((m) => [m, []]));
@@ -489,7 +490,7 @@ export function coverage({ ledger, money = {}, today, from, unused = () => false
   let missing = 0;
   let misread = 0;
   const rows = ledger.accounts
-    .filter((a) => a.type !== 'investment')
+    .filter((a) => !isValued(a))
     .map((a) => {
       const mine = byAccount.get(a.key) ?? [];
       const who = {

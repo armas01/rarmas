@@ -644,6 +644,16 @@ export function monthPage(app) {
             { class: 'quiet' },
             `As printed on your last statements${app.unknown ? `. ${plural(app.unknown, 'account')} without a value ${app.unknown === 1 ? 'is' : 'are'} left out` : ''}.`,
           ),
+          now.ledger.accounts
+            .filter((p) => p.type === 'pension' && p.balance !== null)
+            .map((p) =>
+              drill(
+                'Your pension',
+                p.balance,
+                (e) => now.openAccount(p, e.currentTarget),
+                `${bankName(p.bank)}, apart from the total`,
+              ),
+            ),
           now.every.owed.total > 0 &&
             drill('Owed to you', now.every.owed.total, go(backView('all')), 'Still counted as your spend'),
           app.soon.bills.length > 0 && [

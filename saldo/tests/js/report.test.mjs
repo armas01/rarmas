@@ -529,3 +529,35 @@ test('an investment valued only when you ask is asked for again once its value i
     [['Fund', true]],
   );
 });
+
+test('a list of deposits that goes back years does not make an account look new', () => {
+  const s = (bank, type, start, end, over = {}) => ({
+    bank,
+    type,
+    last4: '',
+    start: day(start),
+    end: day(end),
+    closing: 1,
+    rows: [{}],
+    ...over,
+  });
+  const cover = (more) =>
+    coverage({
+      ledger: {
+        facts: {
+          statements: [
+            s('b', 'checking', '2026-08-20', '2026-09-30'),
+            s('b', 'checking', '2026-10-01', '2026-10-31'),
+            ...more,
+          ],
+        },
+        accounts: [{ key: 'b:checking:', bank: 'b', type: 'checking', last4: '', product: '' }],
+        movements: [],
+      },
+      today: day('2026-11-20'),
+      from: day('2026-08-01'),
+    }).needs['2026-08'].map((n) => n.why);
+  assert.deepEqual(cover([]), ['before']);
+  assert.deepEqual(cover([s('f', 'investment', '2024-01-01', '2026-10-31')]), ['before']);
+  assert.deepEqual(cover([s('p', 'pension', '2025-09-01', '2025-12-31')]), ['before']);
+});

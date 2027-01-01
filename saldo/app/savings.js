@@ -1,5 +1,5 @@
 // What you added to your savings each month and what they earned, from statements alone: the accounts, the cards and the investments.
-import { isOf } from './ledger.js';
+import { isOf, isValued } from './ledger.js';
 import { converter, isCard, monthOf, wholePurchases } from './report.js';
 
 const MONTHLY = 45; // days between two values of an investment for what it earned to belong to one month
@@ -84,7 +84,7 @@ export function savingsBy({ ledger }) {
       ),
     });
     const investments = funds.map((a) => investment(a, month));
-    const plain = accounts.filter((a) => a.type !== 'investment');
+    const plain = accounts.filter((a) => !isValued(a));
     const cash = plain.filter((a) => !isCard(a.key) && (a.currency ?? 'CLP') === 'CLP').map(change);
     const debts = plain.filter((a) => isCard(a.key)).map(change);
     const interest = sum(

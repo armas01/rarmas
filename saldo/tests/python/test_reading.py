@@ -11,7 +11,7 @@ from saldo.passwords import candidates
 from saldo.pdf import Locked, Unreadable, unlock
 from saldo.reading import adds_up, slug, statements
 from saldo.run import Run as TheirRun
-from saldo.run import a_statement
+from saldo.run import VERSION, a_statement
 from saldo.table import kind_of
 from saldo.templates import find
 
@@ -227,6 +227,45 @@ class Fintual(unittest.TestCase):
             self.assertFalse(adds_up(statements(find(text.splitlines(), 'Fintual', TODAY), 'x', TODAY)), text[:30])
 
 
+class Pension(unittest.TestCase):
+    made = lambda self, text, when=TODAY, ref='x': statements(find(text.splitlines(), 'AFP UNO', when), ref, when)
+
+    def test_the_month(self):
+        for sender in ('AFP UNO', ''):
+            a = read(layouts.UNO_MONTH, sender)
+            self.assertEqual((a['type'], a['start'], a['end'], a['opening'], a['closing'], a['put_in'], a['taken_out']), ('pension', D(1, 11), D(30, 11), None, 1300000, 120000, 0))
+        self.assertTrue(adds_up(self.made(layouts.UNO_MONTH)))
+
+    def test_in_two_funds(self):
+        two = layouts.UNO_MONTH.replace('Acumulado $1.300.000', 'Acumulado $2.100.000').replace(at_row := next(l for l in layouts.UNO_MONTH.splitlines() if '26,00' in l), at_row + '\n   $800.000       C      20,00')
+        self.assertEqual(read(two, 'AFP UNO')['closing'], 2100000)
+        self.assertTrue(adds_up(self.made(two)))
+
+    def test_units_times_their_price_prove_the_value(self):
+        for a, b in (('26,00', '25,00'), ('Acumulado $1.300.000', 'Acumulado $1.400.000')):
+            self.assertFalse(adds_up(self.made(layouts.UNO_MONTH.replace(a, b))), b)
+
+    def test_an_amount_nobody_knows_is_not_passed_over(self):
+        self.assertIsNone(read(layouts.UNO_MONTH.replace('¿Cuánto giré?', '¿Cuánto zzzz?').replace('$0', '$5.000'), 'AFP UNO'))
+        self.assertEqual(read(layouts.UNO_MONTH.replace('$0', '$5.000'), 'AFP UNO')['taken_out'], 5000)
+
+    def test_the_four_months(self):
+        for sender in ('AFP UNO', ''):
+            a = read(layouts.UNO_FOUR_MONTHS, sender)
+            self.assertEqual((a['type'], a['start'], a['end'], a['opening'], a['closing'], a['put_in'] - a['taken_out']), ('pension', D(1, 5), D(31, 8), 400000, 900000, 470000))
+        self.assertTrue(adds_up(self.made(layouts.UNO_FOUR_MONTHS)))
+        self.assertFalse(adds_up(self.made(layouts.UNO_FOUR_MONTHS.replace('$ 30.000', '$ 31.000'))))
+
+    def test_the_value_is_the_newest_and_what_it_earned_only_what_was_printed(self):
+        august = layouts.UNO_MONTH.replace('30/11/2026', '31/08/2026').replace('1.300.000', '900.000').replace('26,00', '18,00')
+        both = self.made(layouts.UNO_MONTH, ref='n:0') + self.made(august, ref='a:0') + self.made(layouts.UNO_FOUR_MONTHS, ref='c:0')
+        [a] = build(both)['accounts']
+        self.assertEqual((a['key'], a['balance'], a['as_of']), ('afp-uno:pension:', 1300000, D(30, 11)))
+        self.assertEqual((a['put_in'], a['gain'], a['since'], a['until']), (870000, 30000, D(1, 5), D(31, 8)))
+        [a] = build(self.made(layouts.UNO_MONTH))['accounts']
+        self.assertEqual((a['balance'], a['gain'], a['until']), (1300000, None, None))
+
+
 class Debt(unittest.TestCase):
     def test_paying_a_debt_is_never_a_purchase_or_a_transfer_to_someone(self):
         for text in ('Transf a TARJETA DE CREDITO VISA', 'Cargo por abono/pago de tarjeta de crédito terminada en 0000', 'CARGO POR PAGO TC', 'PAGO TC NACIONAL', 'PAGO AUTOMATICO TARJETA CREDITO', 'Pago Visa Internet',
@@ -387,4 +426,4 @@ class TheRun(unittest.TestCase):
         run = Run(json.dumps({'version': 4, 'read': TODAY, 'facts': {'statements': [{'odd': 1}], 'payslips': {}, 'others': ['x:0']}}), TODAY, '[]')
         run.begin()
         book = json.loads(run.finish())
-        self.assertEqual((book['version'], book['facts']['statements'], book['facts']['others']), (7, [], []))
+        self.assertEqual((book['version'], book['facts']['statements'], book['facts']['others']), (VERSION, [], []))

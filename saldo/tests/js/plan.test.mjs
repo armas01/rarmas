@@ -81,7 +81,7 @@ test('investments count too, and one bank is asked once for all its accounts', (
 
 test('what you do not use is never looked for', () => {
   assert.deepEqual(plan(monthly('santander', 'checking', '1', M(8)), []).searches, []);
-  assert.ok(USABLE.every((u) => /^[a-z]+:[a-z]+$/.test(u.id)));
+  assert.ok(USABLE.every((u) => /^[a-z-]+:[a-z]+$/.test(u.id)));
 });
 
 test('Fintual sends its certificates when you ask, so no month of them is missing', () => {

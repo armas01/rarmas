@@ -35,16 +35,21 @@ export const INSTITUTIONS = [
       { name: 'Account', type: 'prepaid', product: '' },
     ],
   },
+  {
+    name: 'AFP UNO',
+    key: 'afp-uno',
+    domains: ['unoafp.cl'],
+    reads: [{ name: 'Pension savings', type: 'pension', product: '' }],
+  },
   { name: 'Falabella', key: 'falabella', domains: ['cmr.cl', 'bancofalabella.cl', 'bancofalabella.com'] },
   { name: 'Banco de Chile', key: 'chile', domains: ['bancochile.cl'] },
   { name: 'Mercado Pago', key: 'mercado', domains: ['mercadopago.cl', 'mercadopago.com'] },
-  { name: 'AFP UNO', group: 'AFPs', domains: ['unoafp.cl'] },
-  { name: 'AFP Habitat', group: 'AFPs', domains: ['afphabitat.cl'] },
-  { name: 'AFP Provida', group: 'AFPs', domains: ['provida.cl'] },
-  { name: 'AFP Capital', group: 'AFPs', domains: ['afpcapital.cl'] },
-  { name: 'AFP Cuprum', group: 'AFPs', domains: ['cuprum.cl'] },
-  { name: 'AFP Modelo', group: 'AFPs', domains: ['afpmodelo.cl'] },
-  { name: 'AFP PlanVital', group: 'AFPs', domains: ['planvital.cl'] },
+  { name: 'AFP Habitat', group: 'Other AFPs', domains: ['afphabitat.cl'] },
+  { name: 'AFP Provida', group: 'Other AFPs', domains: ['provida.cl'] },
+  { name: 'AFP Capital', group: 'Other AFPs', domains: ['afpcapital.cl'] },
+  { name: 'AFP Cuprum', group: 'Other AFPs', domains: ['cuprum.cl'] },
+  { name: 'AFP Modelo', group: 'Other AFPs', domains: ['afpmodelo.cl'] },
+  { name: 'AFP PlanVital', group: 'Other AFPs', domains: ['planvital.cl'] },
 ];
 /** What can be read today: [[institution, [statements]]]. */
 export const SUPPORTED = INSTITUTIONS.filter((i) => i.reads).map((i) => [i.name, i.reads.map((r) => r.name)]);

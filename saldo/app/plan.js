@@ -1,6 +1,6 @@
 // What is missing: the statements the accounts you use should have by now, against those in place. Gmail is asked only for these.
 import { INSTITUTIONS, USABLE } from './institutions.js';
-import { isOf } from './ledger.js';
+import { isOf, isValued } from './ledger.js';
 import { coverage, monthOf, nextMonth } from './report.js';
 
 const MONTHS = 13; // so that a month can be compared with the same one a year ago
@@ -50,18 +50,17 @@ export function planOf({ book, uses, today }) {
       const own = book.facts.statements.filter((s) => isOf(s, a, book.moved));
       have += own.length;
       if (use.asked) continue; // it comes when you ask for it, so no month of it can be missing
-      const lacks =
-        a.type === 'investment'
-          ? () => {
-              const there = new Set(own.map((s) => monthOf(s.end)));
-              const first = [...there].sort()[0];
-              const newest = [...there].sort().at(-1);
-              // The newest month is not missing until the next one has had time to arrive.
-              return months
-                .filter((m) => !there.has(m) && m > first)
-                .map((m) => [m, m < newest || today > dayOf(nextMonth(m)) + LATEST ? 'missing' : 'later']);
-            }
-          : () => months.flatMap((m) => cover.needs[m].filter((n) => n.key === a.key).map((n) => [m, n.why]));
+      const lacks = isValued(a)
+        ? () => {
+            const there = new Set(own.map((s) => monthOf(s.end)));
+            const first = [...there].sort()[0];
+            const newest = [...there].sort().at(-1);
+            // The newest month is not missing until the next one has had time to arrive.
+            return months
+              .filter((m) => !there.has(m) && m > first)
+              .map((m) => [m, m < newest || today > dayOf(nextMonth(m)) + LATEST ? 'missing' : 'later']);
+          }
+        : () => months.flatMap((m) => cover.needs[m].filter((n) => n.key === a.key).map((n) => [m, n.why]));
       for (const [month, why] of lacks()) {
         if (why === 'misread') continue; // it is here: another template is needed, not another copy
         want(use.key, month);
