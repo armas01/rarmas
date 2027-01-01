@@ -12,33 +12,24 @@
   <link rel="stylesheet" href="style.css" />
   <body class="sealed shut">
     <header>
-      <div class="wrap row">
-        <a class="brand" href="#home"><i>≋</i> Saldo</a>
-        <nav>
-          <a href="#home">This month</a><a href="#todo">To do<b id="needs" hidden></b></a
-          ><a href="#accounts">Accounts</a>
-        </nav>
+      <div class="wrap">
+        <a class="brand" href="#money"><i>≋</i> Saldo</a>
+        <nav aria-label="Pages"><a href="#money">Money</a><a href="#accounts">Accounts</a></nav>
         <div class="tools">
-          <button id="theme" aria-label="Toggle dark mode"></button
-          ><button class="primary" data-action="expense">＋ Add expense</button>
+          <a href="#search">Search</a><a href="#todo">To do<b id="needs" hidden></b></a>
+          <details class="menu">
+            <summary>More</summary>
+            <div>
+              <button id="theme">Light or dark</button><button id="backup">Download backup</button
+              ><button id="lock">Lock</button>
+            </div>
+          </details>
         </div>
       </div>
     </header>
-    <div class="vaultbar wrap">
-      <button id="backup">Download backup</button><button id="lock">Lock</button>
-    </div>
     <div id="warning" role="alert"></div>
-    <main></main>
-    <dialog id="editor" aria-labelledby="formTitle">
-      <form novalidate>
-        <h2 id="formTitle"></h2>
-        <section></section>
-        <p role="alert"></p>
-        <div class="row">
-          <button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button>
-        </div>
-      </form>
-    </dialog>
+    <main tabindex="-1"></main>
+    <footer class="wrap end">Encrypted on this device. Locks after 10 minutes without use.</footer>
     <div id="toast" role="status"></div>
     <div id="door" role="main">
       <article>

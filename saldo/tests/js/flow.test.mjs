@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { said } from './said.mjs';
-import { kept } from '../../app/spend.js';
 import { applyAnswer, readAnswer } from '../../app/answers.js';
 import { changedSince, closeMonth, todo, unclearShops } from '../../app/flow.js';
 import { coverage, report } from '../../app/report.js';
@@ -321,13 +320,4 @@ test('a closed month says when it changed afterwards', () => {
     },
   ]);
   assert.equal(todo(after)[0].kind, 'changed');
-});
-
-test('the total kept counts only months whose pay is known', () => {
-  const r = look(
-    [pay(), buy('2026-11-05', 400000, 'JUMBO'), buy('2026-10-05', 900000, 'JUMBO')],
-    PAYERS,
-  ).report;
-  assert.deepEqual(kept(r.months), { pay: 1000000, saved: 600000, rate: 0.6 });
-  assert.deepEqual(kept([]), { pay: 0, saved: 0, rate: null });
 });

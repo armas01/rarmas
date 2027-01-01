@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { explained, flowsOf, partsOf, sum } from '../../app/flows.js';
+import { explained, flowsOf, partsOf, personIn, sendersToAsk, sum } from '../../app/flows.js';
 import { spanOf, stepped, titleOf } from '../../app/periods.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -162,4 +162,49 @@ test('periods', () => {
     [stepped('2026-11', 'Q', -1), stepped('2026-11', 'M', 1), stepped('2026-02', 'Y', -1)],
     ['2026-09', '2026-12', '2025-12'],
   );
+});
+
+test('the name inside what a bank prints', () => {
+  const names = [
+    'TRANSF. DE ANA SOTO',
+    'Transferencia de Luis Prueba',
+    'Transf a PEDRO ROJAS',
+    'Traspaso De:Ana Soto',
+    'TRANSF RECIBIDA',
+    'Compañía de Seguros',
+    'Abono por transferencia de JUAN ROJAS DIAZ Rut desde Santand',
+    'Cargo por transferencia desde Banco BICE a ANA SOTO Rut 2-7',
+    'AGUAS ANDINAS',
+  ].map(personIn);
+  assert.deepEqual(names, [
+    'Ana Soto',
+    'Luis Prueba',
+    'Pedro Rojas',
+    'Ana Soto',
+    'TRANSF RECIBIDA',
+    'Compañía de Seguros',
+    'Juan Rojas Diaz',
+    'Ana Soto',
+    'Aguas Andinas',
+  ]);
+});
+
+test('who sent you money is asked once, the largest first, and the answer covers every deposit', () => {
+  const list = [
+    m('2026-10-02', 'transfer', 500000, { shop: 'Transf de Ana Soto' }),
+    m('2026-11-02', 'transfer', 300000, { shop: 'TRANSF. DE ANA SOTO' }),
+    m('2026-11-03', 'transfer', 400000, { shop: 'Transf de Luis Prueba' }),
+    m('2026-11-04', 'transfer', 100, { shop: 'Transf de Nadie' }),
+  ];
+  const asked = sendersToAsk(flows(list));
+  assert.deepEqual(
+    asked.map((s) => [s.name, s.times, s.total]),
+    [
+      ['Ana Soto', 2, 800000],
+      ['Luis Prueba', 1, 400000],
+    ],
+  );
+  const money = { senders: { [asked[0].key]: 'back', [asked[1].key]: 'in' } };
+  const f = flows(list, { money });
+  assert.deepEqual([sendersToAsk(f, money).length, sum(all(f.list, 'in')), f.back.length], [0, 400100, 2]);
 });

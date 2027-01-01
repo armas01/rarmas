@@ -9,8 +9,6 @@ export const monthName = (month, style = 'long') =>
     year: 'numeric',
     timeZone: 'UTC',
   });
-export const percent = (rate) =>
-  rate === null ? '–' : `${(rate * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const nameOf = (r) => r.shop || `${bankName(r.account.split(':')[0])} · no name given`;
 
@@ -50,7 +48,7 @@ export function askPay(candidates, choose) {
   return h(
     'div',
     { class: 'ask' },
-    h('p', {}, 'Which of these deposits is your pay? Without it there is no savings rate.'),
+    h('p', {}, 'Which of these deposits is your pay? Without it, it is mixed with what others send you.'),
     h(
       'div',
       {},
@@ -70,71 +68,6 @@ export function askPay(candidates, choose) {
   );
 }
 
-export const remarks = (report) =>
-  [
-    report.approximate &&
-      'Purchases in dollars are converted with the rate printed on your statements, so they are approximate.',
-    report.unconverted > 0 &&
-      `${dollars(report.unconverted)} of purchases are missing: no exchange rate has been read yet.`,
-  ]
-    .filter(Boolean)
-    .map((text) => h('p', { class: 'quiet' }, text));
-
-/** What was kept over several months. A month without pay says nothing about it. */
-export function kept(months) {
-  const paid = months.filter((m) => m.pay > 0);
-  const pay = paid.reduce((n, m) => n + m.pay, 0);
-  const saved = paid.reduce((n, m) => n + m.saved, 0);
-  return { pay, saved, rate: pay ? saved / pay : null };
-}
-export function monthTable(report, choose) {
-  const most = Math.max(1, ...report.months.map((m) => m.spend));
-  const all = kept(report.months);
-  return h(
-    'article',
-    {},
-    h('h2', {}, 'Month by month'),
-    report.months.length
-      ? table(
-          ['Month', 'Pay', 'Own spend', 'Saved', 'Rate', 'Invested'],
-          report.months.map((m) => [
-            h(
-              'button',
-              { type: 'button', class: 'link', onclick: () => choose(m.month) },
-              monthName(m.month, 'short'),
-            ),
-            m.pay ? money(m.pay) : '–',
-            h(
-              'span',
-              { class: 'amount' },
-              money(m.spend),
-              h(
-                'span',
-                { class: 'bar', 'aria-hidden': 'true' },
-                h('i', { style: `width:${Math.max(0, (m.spend / most) * 100)}%` }),
-              ),
-            ),
-            m.pay ? money(m.saved) : '–',
-            percent(m.rate),
-            money(m.invested),
-          ]),
-          [
-            'Total',
-            all.pay ? money(all.pay) : '–',
-            money(report.total.spend),
-            all.pay ? money(all.saved) : '–',
-            percent(all.rate),
-            money(report.total.invested),
-          ],
-          'Pay, own spend, savings and investments by month',
-        )
-      : h('p', { class: 'quiet' }, 'No movements yet. Update your accounts first.'),
-    report.months.some((m) => !m.pay) &&
-      all.pay > 0 &&
-      h('p', { class: 'quiet' }, 'What you saved counts only the months whose pay is known.'),
-    remarks(report),
-  );
-}
 export const purchase = (r, open, rank) =>
   h(
     'li',
@@ -261,6 +194,45 @@ export function purchaseSheet(r, { save, close, sent }) {
         h('button', { type: 'button', onclick: close }, 'Cancel'),
       ),
     ),
+  );
+}
+
+/** What one deposit was. `save` receives { as, always }. */
+export function depositSheet(d, { name, kinds, now, save, close }) {
+  const always = h('input', { type: 'checkbox', id: 'alwaysFrom', checked: true });
+  return h(
+    'dialog',
+    { class: 'sheet', 'aria-labelledby': 'depositTitle' },
+    h('h2', { id: 'depositTitle' }, name),
+    h(
+      'p',
+      { class: 'quiet' },
+      `${money(d.amount)} · ${shortDay(d.day, true)} · ${bankName(d.account.split(':')[0])}`,
+    ),
+    d.shop && d.shop !== name && h('p', { class: 'quiet' }, `On the statement: ${d.shop}`),
+    h('p', {}, 'What was this money?'),
+    h(
+      'div',
+      { class: 'choices' },
+      kinds.map(([as, label]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(as === now),
+            onclick: () => save({ as, always: always.checked }),
+          },
+          label,
+        ),
+      ),
+    ),
+    h('label', { class: 'check', for: 'alwaysFrom' }, always, `Every deposit from ${name}`),
+    h(
+      'p',
+      { class: 'quiet' },
+      'Money that pays you back is not money coming in. Mark the purchase it paid as well, so that it leaves what you spent.',
+    ),
+    h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: close }, 'Cancel')),
   );
 }
 

@@ -152,7 +152,7 @@ async function fullRun(page: Page) {
 }
 /** Opens one of the questions in To do. */
 const need = async (page: Page, title: string) => {
-  await page.click('nav a[href="#todo"]');
+  await page.click('header a[href="#todo"]');
   await page.locator('.queue button', { hasText: title }).click();
 };
 const tile = (page: Page, key: string) => page.locator(`[data-account="${key}"]`);
@@ -232,7 +232,7 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   await expect(page.locator('.notes')).toContainText('3 statements need a look');
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await expect(tile(page, 'santander:card:0000')).toContainText('$800.000 left');
-  await expect(tile(page, 'santander:card:0000')).toContainText('Statement, 20 Dec · Due 5 Jan');
+  await expect(tile(page, 'santander:card:0000')).toContainText('to pay by 5 Jan');
   await expect(tile(page, 'santander:checking:3344')).toContainText('$60.000');
   await expect(tile(page, 'bice:checking:')).toContainText('$35.000');
   await expect(tile(page, 'tenpo:card:2222')).toContainText('left');
@@ -251,6 +251,7 @@ test('it survives a lock, and a second update adds nothing', async ({ page, cont
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
   const before = await page.locator('.tile').allTextContents();
+  await page.locator('.menu summary').click();
   await page.click('#lock');
   await page.fill('#password', PASS);
   await page.click('#enter');
@@ -399,15 +400,10 @@ test('code hidden in a statement stays text, and the reader cannot reach other a
   expect(reached).toBe('blocked');
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await tile(page, 'santander:card:0000').click();
-  await expect(page.locator('.sheet')).toContainText('<img src=x onerror=alert(1)>');
-  await page.keyboard.press('Escape');
-  await expect(tile(page, 'santander:card:0000')).toBeFocused();
-  await page.click('nav a[href="#home"]');
-  await page.getByRole('button', { name: 'Find a movement' }).click();
+  await page.keyboard.press('/');
   await page.fill('#search', 'onerror');
-  await expect(deep(page)).toContainText('1 movement');
-  await expect(deep(page)).toContainText('<img src=x onerror=alert(1)>');
+  await expect(page.locator('main')).toContainText('1 movement');
+  await expect(page.locator('main')).toContainText('<img src=x onerror=alert(1)>');
   expect(dialogs).toBe(0);
 });
 
@@ -473,27 +469,38 @@ const pdf = (name: string) => ({
   mimeType: 'application/pdf',
   buffer: Buffer.from(box.files[name], 'base64url'),
 });
-/** The sheet behind the figures. */
-const deep = (page: Page) => page.locator('dialog.deep');
-/** Shows one closed month, or all of them, and opens every purchase of it. */
-async function purchasesOf(page: Page, which: string) {
-  await page.click('nav a[href="#home"]');
-  if (which === 'all') await page.getByRole('button', { name: /closed months together/ }).click();
-  else await page.locator(`.columns [data-month="${which}"]`).click();
-  await page.getByRole('button', { name: 'Every purchase' }).click();
-  await expect(deep(page).getByRole('heading', { name: 'Every purchase' })).toBeVisible();
+const say = (page: Page) => page.locator('.say');
+const column = (page: Page, flow: string) => page.locator(`.cols [data-flow="${flow}"]`);
+const list = (page: Page) => page.locator('.two > section').first();
+/** The Money page of one month. */
+async function money(page: Page, month: string) {
+  await page.click('nav a[href="#money"]');
+  await page.locator(`.strip [data-month="${month}"]`).click();
+  await expect(page.locator(`.strip [data-month="${month}"]`)).toHaveClass(/on/);
 }
-const month = (page: Page, name: string) => page.locator('.sums tbody tr', { hasText: name });
+const unit = async (page: Page, name: string) => {
+  await page.getByRole('radio', { name }).click();
+  await expect(page.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+};
 /** The invented mailbox holds too few statements to close a month by itself. */
 async function closeMonths(page: Page) {
-  await page.click('nav a[href="#home"]');
+  await page.click('nav a[href="#money"]');
+  await unit(page, 'Quarter');
+  await page.getByText('What keeps them open').click();
   await page.getByRole('button', { name: /^Close all \d+ as they are$/ }).click();
   await expect(page.locator('.openmonths')).toHaveCount(0);
+  await unit(page, 'Month');
 }
+const clean = async (page: Page) => {
+  await page.waitForTimeout(450); // once nothing moves
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html])).toEqual(
+    [],
+  );
+};
 const fits = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-test('your pay gives the savings rate, and what you correct changes every figure', async ({
+test('what you correct changes every figure, survives an update and can be taken back', async ({
   page,
   context,
 }) => {
@@ -503,81 +510,63 @@ test('your pay gives the savings rate, and what you correct changes every figure
   await open(page, '2027-01-05'); // December is over, so it can be closed
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await expect(page.locator('.tile').first()).toBeVisible();
   await closeMonths(page);
-  await need(page, 'Find your pay');
-  await expect(page.getByText('Which of these deposits is your pay?')).toBeVisible();
-  await page.click('nav a[href="#home"]');
-  await expect(month(page, 'Nov 2026')).toContainText('$1.704.756');
+  await money(page, '2026-11');
+  await expect(say(page).locator('.spend')).toHaveText('$1.704.756');
+  await expect(column(page, 'in')).toContainText('Juan Rojas Diaz');
   await need(page, 'Find your pay');
   await page.getByRole('button', { name: /JUAN ROJAS .*1\.250\.000/ }).click();
   await expect(page.locator('.queue')).not.toContainText('Find your pay');
 
-  // The sheet stays open and shows the change at once.
-  await purchasesOf(page, '2026-11');
-  await deep(page).locator('.purchase', { hasText: '23 Nov 2026' }).first().click();
+  await money(page, '2026-11');
+  await expect(column(page, 'in').locator('.rw').first()).toContainText('Juan Rojas Diaz');
+  await column(page, 'spend').locator('.rw', { hasText: 'Travel' }).click();
+  await page.locator('.entry', { hasText: 'HOTEL LEJANO' }).first().click();
   await page.getByRole('button', { name: 'This was not spending' }).click();
-  await expect(deep(page).locator('.purchase', { hasText: 'HOTEL LEJANO' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(month(page, 'Nov 2026')).toContainText('$161.631');
-  await expect(month(page, 'Nov 2026')).toContainText('19,2%');
+  await expect(page.locator('.hero .big')).toHaveText('$0');
+  await money(page, '2026-11');
+  await expect(say(page).locator('.spend')).toHaveText('$161.631');
 
   // It survives a new update, and can be taken back.
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await page.click('nav a[href="#home"]');
-  await expect(month(page, 'Nov 2026')).toContainText('$161.631');
-  await expect(month(page, 'Nov 2026')).toContainText('$200.000');
-  await page.locator('.columns [data-month="2026-11"]').click();
-  await page.getByRole('button', { name: 'How own spend adds up' }).click();
-  // The three card payments of that month are shown apart, outside the total.
-  await expect(deep(page).getByRole('button', { name: /^Paid to your cards/ })).toContainText('$280.500');
-  await deep(page)
-    .getByRole('button', { name: /Sent to other people/ })
-    .click();
-  await deep(page).getByText('Not counted, because you said so: 1').click();
-  await deep(page).getByRole('button', { name: 'Count it again' }).click();
-  await deep(page)
-    .getByRole('button', { name: /^Back to/ })
-    .click();
-  await deep(page)
-    .getByRole('button', { name: /Card and debit purchases/ })
-    .click();
-  await expect(deep(page).locator('.purchase', { hasText: 'HOTEL LEJANO' })).toHaveCount(1);
+  await money(page, '2026-11');
+  await expect(say(page).locator('.spend')).toHaveText('$161.631');
+  await say(page).locator('.spend').click();
+  await page.getByText('Not counted as spending, because you said so (1)').click();
+  await page.locator('.aside').getByRole('button', { name: 'Change' }).click();
+  await expect(page.locator('.hero .big')).toHaveText('$1.704.756');
   expect(errors).toEqual([]);
 });
 
 test('a shop gets its category once, and money paid back is taken out', async ({ page, context }) => {
   await fakeGmail(context);
-  await open(page, '2027-01-05'); // December is over, so it can be closed
+  await open(page, '2027-01-05');
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await closeMonths(page);
-  await purchasesOf(page, 'all');
-  await deep(page).locator('.purchase', { hasText: 'TIENDA EXTERIOR' }).first().click();
-  await page.getByLabel('What was it?').selectOption('Shopping');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(deep(page).locator('.purchase', { hasText: 'TIENDA EXTERIOR' }).last()).toContainText(
-    'Shopping',
-  );
-  await deep(page).locator('.purchase', { hasText: 'MUEBLERIA NORTE' }).click();
+  await money(page, '2026-12');
+  await column(page, 'spend').locator('.rw', { hasText: 'Unclear' }).click();
+  await page.getByLabel(/What is MUEBLERIA NORTE/).selectOption('Shopping');
+  await expect(page.locator('.note')).not.toContainText('MUEBLERIA NORTE');
+  await money(page, '2026-12');
+  await column(page, 'spend').locator('.rw', { hasText: 'Shopping' }).click();
+  await page.locator('.largest .entry', { hasText: 'MUEBLERIA NORTE' }).click();
   const back = page.getByLabel('How much was paid back to you?');
   await back.fill('500.000');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('dialog.sheet:not(.deep)')).toContainText(
-    'cannot be more than the purchase: $120.000',
-  );
+  await expect(page.locator('dialog.sheet')).toContainText('cannot be more than the purchase: $120.000');
   await back.fill('$ 100.000');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(deep(page).locator('.purchase', { hasText: 'MUEBLERIA NORTE' })).toContainText('$20.000');
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'How own spend adds up' }).click();
-  await expect(deep(page)).toContainText('Paid back to you−$100.000');
-  await deep(page)
-    .getByRole('button', { name: /Paid back to you/ })
-    .click();
-  await expect(deep(page)).toContainText('MUEBLERIA NORTE');
+  await expect(page.locator('.largest .entry', { hasText: 'MUEBLERIA NORTE' })).toContainText('$20.000');
+  await expect(page.locator('.largest .entry', { hasText: 'MUEBLERIA NORTE' })).toContainText(
+    '$100.000 paid back',
+  );
+  await money(page, '2026-12');
+  await say(page).locator('.spend').click();
+  await page.getByRole('button', { name: '$100.000 was paid back to you' }).click();
+  await expect(page.locator('main')).toContainText('MUEBLERIA NORTE');
 });
 
 test('a statement added by hand needs no bank chosen, and fills its month', async ({ page, context }) => {
@@ -700,6 +689,7 @@ test('an account you leave out is gone, and can come back', async ({ page, conte
   await page.getByRole('button', { name: 'See my accounts' }).click();
   page.on('dialog', (d) => d.accept());
   await tile(page, 'aurora:sight:8765').click();
+  await page.getByText(/statements? of this period/).click();
   await page.getByRole('button', { name: 'Leave Banco Aurora out of Saldo' }).click();
   await expect(tile(page, 'aurora:sight:8765')).toHaveCount(0);
   await page.getByText('Statements and private copy').click();
@@ -721,46 +711,48 @@ for (const [name, width, dark] of [
     await open(page, '2027-01-05');
     await fullRun(page);
     await page.getByRole('button', { name: 'See my accounts' }).click();
-    if (dark) await page.click('#theme');
+    if (dark) {
+      await page.locator('.menu summary').click();
+      await page.click('#theme');
+      await page.locator('.menu summary').click();
+    }
     const check = async () => {
-      await page.waitForTimeout(400);
       await fits(page);
-      expect(
-        (await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html]),
-      ).toEqual([]);
+      await clean(page);
     };
     await check();
-    await page.click('nav a[href="#home"]');
+    await page.click('nav a[href="#money"]');
+    await check();
+    await page.getByText('What keeps it open').click();
     await check();
     await closeMonths(page);
     await check();
-    await page.locator('.columns [data-month="2026-11"]').click();
+    await unit(page, 'Year');
     await check();
-    await page.getByRole('button', { name: /closed months together/ }).click();
-    await check();
-    // Every layer behind the figures.
-    await page.getByRole('button', { name: 'How own spend adds up' }).click();
-    await check();
-    for (const line of [/^Card and debit/, /^Paid back|^Refunds/, /^Sent to other/]) {
-      const row = deep(page).locator('.drill').filter({ hasText: line });
-      if (!(await row.count())) continue;
-      await row.first().click();
+    // Every level, and where what was kept is.
+    await money(page, '2026-12');
+    await unit(page, 'Month');
+    for (const path of ['spend', 'spend/Unclear', 'spend/Travel/HOTEL LEJANO', 'in', 'inv', 'kept', 'back']) {
+      await page.evaluate((p) => (location.hash = `#money/2026-12/M/${encodeURI(p)}`), path);
       await check();
-      await deep(page)
-        .getByRole('button', { name: /^Back to/ })
-        .click();
     }
-    await page.keyboard.press('Escape');
-    await page.locator('.usual button').first().click();
-    await check();
-    await deep(page).locator('.purchase, .drill').first().click();
+    await page.evaluate(() => (location.hash = '#money/2026-12/M/spend/Travel/HOTEL%20LEJANO'));
+    await page.locator('.entry').first().click();
     await check();
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Find a movement' }).click();
+    for (const key of [
+      'santander:card:0000',
+      'santander:checking:3344',
+      'bice:investment:',
+      'santander:checking:8877',
+    ]) {
+      await page.evaluate((k) => (location.hash = `#accounts/${encodeURIComponent(k)}/2026-12/H`), key);
+      await check();
+    }
+    await page.evaluate(() => (location.hash = '#search'));
     await check();
-    await page.keyboard.press('Escape');
-    await page.click('nav a[href="#todo"]');
+    await page.waitForTimeout(100);
+    await page.click('header a[href="#todo"]');
     const steps = page.locator('.queue button');
     for (let i = 0; i < (await steps.count()); i++) {
       await steps.nth(i).click();
@@ -827,14 +819,10 @@ test('the review finds what was reimbursed, by whom, and can be undone', async (
   await closeMonths(page);
   await need(page, 'Find what was paid back');
   const said = page.locator('.said');
-  const paidBack = async () => {
-    await page.click('nav a[href="#home"]');
-    if (!(await page.getByRole('button', { name: 'Back to one month' }).count()))
-      await page.getByRole('button', { name: /closed months together/ }).click();
-    await page.getByRole('button', { name: 'How own spend adds up' }).click();
-    await deep(page)
-      .getByRole('button', { name: /^Paid back to you/ })
-      .click();
+  const paidBack = async (month: string) => {
+    await money(page, month);
+    await say(page).locator('.spend').click();
+    await page.getByRole('button', { name: /was paid back to you$/ }).click();
   };
   const total = page.locator('.headline .big');
   const answer = async (text: string) => {
@@ -868,22 +856,24 @@ test('the review finds what was reimbursed, by whom, and can be undone', async (
     await page.getByRole('button', { name: /All \d+ were mine|It was mine/ }).click();
   }
   await expect(page.locator('.queue')).not.toContainText('Find what was paid back');
-  await paidBack();
+  await money(page, '2026-12');
+  await unit(page, 'Quarter');
+  await say(page).locator('.spend').click();
+  await page.getByRole('button', { name: /was paid back to you$/ }).click();
   await expect(total).toHaveText('$1.668.125');
   await expect(page.locator('article', { hasText: 'Who paid you back' })).toContainText('work, 2 purchases');
-  await page.keyboard.press('Escape');
-  // The same figure everywhere, and still there after another update.
+  // The same figure after another update, and only in the month of the purchase.
   await page.click('nav a[href="#accounts"]');
   await page.click('#update');
   await page.getByRole('button', { name: 'See my accounts' }).click();
-  await page.click('nav a[href="#home"]');
-  await page.locator('.columns [data-month="2026-12"]').click();
-  await page.getByRole('button', { name: 'How own spend adds up' }).click();
-  await expect(deep(page).getByRole('button', { name: /^Paid back to you/ })).toContainText('−$1.668.125');
-  await page.keyboard.press('Escape');
-  await page.locator('.columns [data-month="2026-11"]').click();
-  await page.getByRole('button', { name: 'How own spend adds up' }).click();
-  await expect(deep(page).getByRole('button', { name: /^Paid back to you/ })).toContainText('$0');
+  await page.click('nav a[href="#money"]');
+  await unit(page, 'Month');
+  await paidBack('2026-12');
+  await expect(total).toHaveText('$1.668.125');
+  await money(page, '2026-11');
+  await say(page).locator('.spend').click();
+  await expect(page.locator('.hero')).toContainText('Spent');
+  await expect(page.locator('main')).not.toContainText('was paid back to you');
   expect(errors).toEqual([]);
 });
 
@@ -929,12 +919,14 @@ test('after an update, To do leads to a closed month', async ({ page, context })
   await expect(queue.locator('[aria-current]')).toContainText('Find your pay');
 
   // Nothing is worked out from a month whose statements are not all in.
-  await page.click('nav a[href="#home"]');
-  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
-  await expect(page.locator('.month')).toContainText('Still open');
-  await expect(page.locator('.needs')).toContainText('its next statement has not arrived yet');
+  await page.click('nav a[href="#money"]');
+  await expect(page.locator('.when .title')).toHaveText('December 2026');
+  await expect(page.locator('.status')).toContainText('Still open.');
+  await expect(say(page)).toContainText('The rest is not known yet.');
+  await page.getByText('What keeps it open').click();
+  await expect(page.locator('.openmonths')).toContainText('its next statement has not arrived yet');
   await expect(queue).toHaveCount(0);
-  await page.click('nav a[href="#todo"]');
+  await page.click('header a[href="#todo"]');
   await expect(queue).not.toContainText('Find what was paid back');
   await need(page, 'Add missing statements');
   await expect(page.locator('.now')).toContainText('CMR Mastercard Premium');
@@ -959,17 +951,14 @@ test('after an update, To do leads to a closed month', async ({ page, context })
   }
   await expect(queue).not.toContainText('Find what was paid back');
   await expect(queue).not.toContainText('A month you closed has changed');
-  await page.click('nav a[href="#home"]');
-  await page.getByRole('button', { name: /^Owed to you/ }).click();
-  await expect(deep(page).locator('article', { hasText: 'Owed to you' })).toContainText('by Ana');
-  await expect(deep(page).locator('.headline .big')).toHaveText('$0');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
-  await expect(page.locator('.pace .readout')).toContainText('By day 31');
-  await page.getByRole('button', { name: 'Later month' }).click();
-  await expect(page.locator('.month')).toContainText('Under way');
-  await page.locator('.columns [data-month="2026-10"]').click();
-  await expect(page.getByRole('heading', { name: 'October 2026' })).toBeVisible();
+  await page.click('nav a[href="#money"]');
+  await page.getByRole('button', { name: '$50.000 is owed to you' }).click();
+  await expect(page.locator('article', { hasText: 'Owed to you' })).toContainText('by Ana');
+  await expect(page.locator('.headline .big')).toHaveText('$0');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('.when .title')).toHaveText('December 2026');
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(say(page)).toHaveText('Nothing has been read for January 2027 yet.');
   expect(errors).toEqual([]);
 });
 
@@ -992,7 +981,7 @@ test('a book from an older Saldo waits for one update, which reads everything ag
   await expect(
     page.getByRole('heading', { name: 'Saldo now reads each statement with its own template' }),
   ).toBeVisible();
-  await page.click('nav a[href="#todo"]');
+  await page.click('header a[href="#todo"]');
   await expect(page.locator('main')).toContainText('Update once to work everything out again');
   old = false;
   await page.click('nav a[href="#accounts"]');
@@ -1010,44 +999,118 @@ test('any figure opens down to one purchase and back, by one click or two', asyn
   await fullRun(page);
   await page.getByRole('button', { name: 'See my accounts' }).click();
   await closeMonths(page);
-  await expect(page.locator('nav a')).toHaveText(['This month', /^To do/, 'Accounts']);
-  await page.locator('.columns [data-month="2026-12"]').click();
-  const title = deep(page).locator('#deepTitle');
-  // A double click opens one layer: its second click chooses nothing in what has just opened.
-  await page.locator('.usual button', { hasText: 'Travel' }).dblclick();
+  await expect(page.locator('nav a')).toHaveText(['Money', 'Accounts']);
+  await money(page, '2026-12');
+  const title = page.locator('.hero h1');
+  const big = page.locator('.hero .big');
+  // A double click opens one level: its second click chooses nothing in what has just opened.
+  await page.locator('.seg[data-k="spend"]').dblclick();
+  await expect(title).toHaveText('Spent');
+  await list(page).locator('.rw', { hasText: 'Travel' }).dblclick();
   await expect(title).toHaveText('Travel');
-  await expect(deep(page).locator('.figure')).toHaveText('$1.543.125');
-  await expect(page.locator('dialog[open]')).toHaveCount(1);
-  await deep(page).getByRole('button', { name: 'November 2026: $1.543.125' }).click();
-  await expect(deep(page)).toContainText('November 2026, 1 purchase');
-  await deep(page).locator('.purchase').click();
+  await expect(big).toHaveText('$1.543.125');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  // The same thing in another month, and down to the purchase.
+  await page.getByRole('button', { name: 'November 2026: $1.543.125' }).click();
+  await expect(page.locator('.when .title')).toHaveText('November 2026');
+  await list(page).locator('.rw').first().click();
+  await expect(title).toHaveText('HOTEL LEJANO');
+  await page.locator('.entry').first().click();
   await expect(page.getByLabel('What was it?')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // The button goes back the way you came; Escape goes up; a reload stays in place.
+  const back = page.getByRole('button', { name: 'Back' });
+  await back.click();
   await expect(title).toHaveText('Travel');
+  await expect(page.locator('.when .title')).toHaveText('November 2026');
+  await back.click();
+  await expect(page.locator('.when .title')).toHaveText('December 2026');
   await page.keyboard.press('Escape');
-  await expect(deep(page)).toHaveCount(0);
+  await expect(title).toHaveText('Spent');
+  expect(decodeURIComponent(page.url())).toContain('#money/2026-12/M/spend');
 
-  // A day, an account, and a transfer that turns out to be to yourself.
-  await page.getByRole('slider').fill('5');
-  await page.getByRole('button', { name: 'See day 5' }).click();
-  await expect(title).toHaveText('5 December 2026');
-  await page.keyboard.press('Escape');
-  await page.locator('.worthbars button', { hasText: 'In your accounts' }).click();
-  await deep(page).locator('.drill').first().click();
-  await expect(page.locator('dialog.sheet:not(.deep)')).toContainText('As printed on the statement');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await page.locator('.usual button', { hasText: 'Sent to people' }).click();
-  await deep(page).locator('.purchase').first().click();
+  // A transfer that turns out to be to yourself.
+  await list(page).locator('.rw', { hasText: 'Sent to people' }).click();
+  await page.locator('.entry').first().click();
   await page.getByRole('button', { name: 'It went to my own account' }).click();
-  await expect(deep(page).locator('.figure')).toHaveText('$0');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.usual')).not.toContainText(['Sent to people']);
-  await expect(page.locator('.story').first()).toContainText('$1.860.156');
-
-  // The old address still leads somewhere.
-  await page.goto('/saldo/#spending');
+  await expect(big).toHaveText('$0');
+  await money(page, '2026-12');
+  await expect(column(page, 'spend')).not.toContainText('Sent to people');
+  await expect(say(page).locator('.spend')).toHaveText('$1.860.156');
   expect(errors).toEqual([]);
+});
+
+test('an account opens into what is happening in it, for any period', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fakeGmail(context);
+  await open(page, '2027-01-05');
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await expect(say(page)).toContainText('on cards.');
+  await tile(page, 'santander:card:0000').dblclick();
+  await expect(page.locator('.hero h1')).toHaveText('WorldMember Visa');
+  await expect(page.locator('.hero .now')).toContainText('$110.000to pay by 5 Jan');
+  const plot = page.locator('.plot svg');
+  await plot.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.read')).toContainText('since the last closing');
+  await expect(page.locator('main')).toContainText('What each statement billed');
+  await expect(page.locator('main')).toContainText('closes 20 Dec');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(tile(page, 'santander:checking:3344')).toBeVisible();
+
+  await tile(page, 'santander:checking:3344').click();
+  await unit(page, 'Year');
+  await expect(page.locator('.lead')).toContainText('and ended with $60.000');
+  await expect(page.locator('.eq')).toContainText('$60.000');
+  await page.locator('.plot svg').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.read')).toContainText('Balance $');
+  await expect(page.locator('.entry').first()).toBeVisible();
+  // Search finds a movement and leads to its account.
+  await page.keyboard.press('/');
+  await page.fill('#search', 'hotel');
+  await page.locator('.entry', { hasText: 'Hotel Lejano' }).first().click();
+  await expect(page.locator('.hero')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('what a person sent you is what you say it is, once for all', async ({ page, context }) => {
+  await fakeGmail(context);
+  await open(page, '2027-01-05');
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await closeMonths(page);
+  await need(page, 'Find your pay');
+  await page.getByRole('button', { name: /JUAN ROJAS .*1\.250\.000/ }).click();
+  await need(page, 'Say what people sent you money for');
+  const first = page.locator('.shops li').first();
+  const name = (await first.locator('strong').textContent())!;
+  await first.locator('select').selectOption('It pays me back');
+  await expect(page.locator('.shops')).not.toContainText(name);
+  await page.click('nav a[href="#money"]');
+  await unit(page, 'Quarter');
+  await expect(column(page, 'in')).not.toContainText(name);
+  await column(page, 'in').locator('h2 button').click();
+  await page.getByText(/^Not counted: it pays you back/).click();
+  await page.locator('.aside').getByRole('button', { name: 'Change' }).first().click();
+  await page.getByRole('button', { name: 'Money for me' }).click();
+  await expect(page.locator('.two')).toContainText('From people');
+});
+
+test('a payslip proves the pay, and its ESPP counts as pay and as invested', async ({ page, context }) => {
+  await fakeGmail(context, undefined, undefined, { files: [inDrive('payslip', 'november.pdf', 'payslips')] });
+  await open(page, '2027-01-05');
+  await fullRun(page);
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await closeMonths(page);
+  await money(page, '2026-11');
+  await expect(column(page, 'in')).toContainText('Empresa Inventada SpA');
+  await expect(column(page, 'in').locator('.rw', { hasText: 'ESPP shares' })).toContainText('$250.000');
+  await expect(column(page, 'inv').locator('.rw', { hasText: 'ESPP shares' })).toContainText('$250.000');
 });
 
 test('Gmail is asked only for the accounts you tick, and only around the dates that are missing', async ({
@@ -1132,7 +1195,7 @@ test('on a new device the statements come back from Drive, not from the email', 
   await other.close();
 });
 
-test('Fintual’s certificates and the accounts tell what was saved and what it earned', async ({
+test('Fintual’s certificates tell what it is worth, and December is not closed by itself', async ({
   page,
   context,
 }) => {
@@ -1146,37 +1209,16 @@ test('Fintual’s certificates and the accounts tell what was saved and what it 
   // 1.260.600 today, of which 910.000 were put in.
   await expect(tile(page, 'fintual:investment:')).toContainText('$1.260.600');
   await expect(tile(page, 'fintual:investment:')).toContainText('+$350.600');
-  await page.click('nav a[href="#home"]');
-  // The deposits go back to 2024, but the accounts are only known from here: November does not close by itself.
-  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
-  await page.getByRole('button', { name: 'Close it as it is' }).click();
-  const card = page.locator('article', { has: page.getByRole('heading', { name: 'Your savings' }) });
-  await expect(card.getByRole('button', { name: /^Put into investments/ })).toContainText('$100.000');
-  await expect(card.getByRole('button', { name: /^BICE Inversiones/ })).toContainText('−$10.000');
-  await expect(card.getByRole('button', { name: /^Fintual/ })).toContainText('$350.600');
-  await expect(card.getByRole('button', { name: /^Fintual/ })).toContainText(
-    'Since 11 Aug 2024, on $910.000 put in',
+  await tile(page, 'fintual:investment:').click();
+  await expect(page.locator('main')).toContainText('There is one value so far.');
+  await expect(page.locator('.lead')).toContainText(
+    'You put in $910.000, and it earned $350.600 since 11 Aug 2024.',
   );
-  await card.getByRole('button', { name: /^Put into investments/ }).click();
-  await expect(deep(page).locator('.figure')).toHaveText('$100.000');
-  await deep(page).getByText('1 movement').click();
-  await expect(deep(page)).toContainText('28 Dec 2026');
-  const clean = async () =>
-    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html])).toEqual(
-      [],
-    );
-  await page.waitForTimeout(400);
-  await clean();
-  await page.keyboard.press('Escape');
-
-  // Nobody has told what December earned yet, so no zero is made up.
-  await expect(card.getByRole('button', { name: /^This month/ })).toContainText('Not known yet');
-  await card.getByRole('button', { name: /^This month/ }).click();
-  await expect(deep(page)).toContainText('Month not known');
-  await expect(deep(page)).not.toContainText('Earned$0');
-  await expect(deep(page)).toContainText('Ask for both about once a month');
-  await page.waitForTimeout(400);
-  await clean();
+  await clean(page);
+  await page.click('nav a[href="#money"]');
+  // The deposits go back to 2024, but the accounts are only known from here.
+  await expect(page.locator('.when .title')).toHaveText('December 2026');
+  await expect(page.locator('.status')).toContainText('Still open.');
   expect(errors).toEqual([]);
 });
 
@@ -1186,7 +1228,6 @@ test('a pension shows what it is worth, apart from what you save and what you ha
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const worth = page.locator('article', { has: page.getByRole('heading', { name: 'What you have' }) });
   await fakeGmail(context, undefined, [...box.messages, ...box.pension]);
   await open(page, '2027-01-05', true);
   await fullRun(page);
@@ -1197,15 +1238,11 @@ test('a pension shows what it is worth, apart from what you save and what you ha
   await expect(pension).toContainText('$870.000 put in · +$30.000 from 1 May 2026 to 31 Aug 2026');
   await expect(page.getByRole('heading', { name: 'Pension', exact: true })).toBeVisible();
   await pension.click();
-  await expect(page.locator('dialog.sheet')).toContainText('not part of “Your savings” or “What you have”');
-  await page.waitForTimeout(400);
-  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => [v.id, v.nodes[0].html])).toEqual(
-    [],
+  await expect(page.locator('.lead')).toContainText(
+    'It is not counted in what you have or in what you save.',
   );
-  await page.keyboard.press('Escape');
-  await page.click('nav a[href="#home"]');
-  await expect(worth.getByRole('button', { name: /^Your pension/ })).toContainText('$1.300.000');
-  await worth.getByRole('button', { name: /^Invested/ }).click();
-  await expect(deep(page)).not.toContainText('AFP UNO');
+  await clean(page);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('.sits')).not.toContainText('AFP UNO');
   expect(errors).toEqual([]);
 });

@@ -41,7 +41,7 @@ export const changedSince = ({ every, money }) =>
   });
 
 /** Everything Saldo needs to know, as { kind, count }. `report` holds the closed months and `every` all of them. An empty list means the figures are as good as they get. */
-export function todo({ ledger, report, every, cover, money }) {
+export function todo({ ledger, report, every, cover, money, senders = [] }) {
   const back = toReview(report);
   const asksPay =
     !money.payers && !every.months.some((m) => m.pay > 0) && payCandidates(ledger.movements).length > 0;
@@ -49,6 +49,7 @@ export function todo({ ledger, report, every, cover, money }) {
     ['changed', changedSince({ every, money }).length],
     ['locked', ledger.waiting?.length ?? 0],
     ['pay', +asksPay],
+    ['senders', asksPay ? 0 : senders.length],
     ['arrived', every.owed.rows.filter((r) => r.arrived).length],
     ['back', back.rows.length, back.month],
     ['unclear', shopsToName(report).length],

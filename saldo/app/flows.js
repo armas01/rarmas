@@ -32,9 +32,22 @@ function namesBy(rows, keyOf) {
   return (shop, without) => seen.get(keyOf(shop) || plain(shop)) || without;
 }
 
+/** The person inside what a bank prints: `TRANSF. DE ANA SOTO` is Ana Soto, and so is `Abono por transferencia de ANA SOTO Rut 1-9 desde Banco X`. */
+export function personIn(text) {
+  let rest = /\b(?:transferencia|transf)\b.*?\s(?:de|a)\s+(.+?)\s+rut\b/i.exec(text ?? '')?.[1] ?? text ?? '';
+  const around =
+    /^\s*(?:transferencias?|transf|tef|traspaso|abono|cargo|dep[oó]sito|pago|giro|electr[oó]nica|internet|recibida|enviada|(?:de|a) terceros|fondos|desde|para|por|de|a)(?![\p{L}\d])[.:]?\s*/iu;
+  for (let next; (next = rest.replace(around, '')) !== rest;) rest = next;
+  rest = rest.trim();
+  if (!/\p{L}{2}/u.test(rest)) return text ?? '';
+  return rest === rest.toUpperCase()
+    ? rest.toLowerCase().replace(/(?<!\p{L})\p{L}/gu, (c) => c.toUpperCase())
+    : rest;
+}
+
 /** Deposits by someone who paid something back, up to what you said they paid. They already lowered what you spent. */
-function repaid(received, rows, deposits = {}) {
-  const said = (d) => d.keys.map((k) => deposits[k]).find(Boolean);
+function repaid(received, rows, { deposits = {}, senders = {} }) {
+  const said = (d) => d.keys.map((k) => deposits[k]).find(Boolean) ?? senders[payerKey(d.shop)];
   const left = new Map();
   for (const r of rows.filter((x) => x.paidBack > 0 && x.why !== 'payslip' && x.by)) {
     const key = payerKey(r.by);
@@ -72,7 +85,7 @@ const fundOf = (shop, account) => {
 export function flowsOf({ ledger, money = {}, today, from }) {
   const whole = report({ ledger, money, today, from });
   const { items, rows, sent, received } = whole;
-  const { back, mine } = repaid(received, rows, money.deposits);
+  const { back, mine } = repaid(received, rows, money);
   const shop = namesBy([...rows, ...items.refunds], shopKey);
   const payer = namesBy(received, payerKey);
   const person = namesBy(sent, payerKey);
@@ -92,11 +105,11 @@ export function flowsOf({ ledger, money = {}, today, from }) {
       ...extra,
     });
 
-  for (const e of items.pay) add('in', 'Pay', e.who || e.shop || 'Your pay', e);
+  for (const e of items.pay) add('in', 'Pay', e.who || personIn(e.shop) || 'Your pay', e);
   for (const d of received) {
     if (back.has(d) || mine.has(d)) continue;
     const group = d.kind === 'transfer' ? 'From people' : 'Other deposits';
-    add('in', group, payer(d.shop, 'Name not printed'), d, d.amount, { deposit: d });
+    add('in', group, personIn(payer(d.shop)) || 'Name not printed', d, d.amount, { deposit: d });
   }
   for (const e of items.interest) add('in', 'Interest', bankName(e.account.split(':')[0]), e);
 
@@ -109,7 +122,11 @@ export function flowsOf({ ledger, money = {}, today, from }) {
   for (const r of sent)
     if (CASH.test(plain(r.shop)))
       add('spend', 'Cash taken out', 'Cash machine', r, r.own, { row: r, sent: true });
-    else add('spend', 'Sent to people', person(r.shop, 'Name not printed'), r, r.own, { row: r, sent: true });
+    else
+      add('spend', 'Sent to people', personIn(person(r.shop)) || 'Name not printed', r, r.own, {
+        row: r,
+        sent: true,
+      });
   for (const e of items.fees)
     if (e.gap) add('spend', 'Not itemised', bankName(e.account.split(':')[0]), e);
     else add('spend', 'Bank charges', e.shop || bankName(e.account.split(':')[0]), e);
@@ -173,4 +190,20 @@ export function explained({ list, back, mine, whole, ledger, savings }, months) 
   );
   const moving = late - own - paying - aside - yours;
   return { kept, cash, cards, back: paidBack, moving, rest: kept - cash - cards - paidBack - moving };
+}
+
+const ASK = 0.01; // of what came in: a sender below this is not worth a question
+/** Who sent you money that nobody has said what it is, the largest first: { key, name, times, total, last }. */
+export function sendersToAsk({ list }, { deposits = {}, senders = {} } = {}) {
+  const by = new Map();
+  const all = sum(list.filter((e) => e.flow === 'in'));
+  for (const e of list) {
+    const key = e.deposit && payerKey(e.deposit.shop);
+    if (!key || senders[key] || e.keys.some((k) => deposits[k])) continue;
+    const one = by.get(key) ?? by.set(key, { key, name: e.who, times: 0, total: 0, last: 0 }).get(key);
+    one.times++;
+    one.total += e.value;
+    one.last = Math.max(one.last, e.day);
+  }
+  return [...by.values()].filter((s) => s.total >= all * ASK).sort((a, b) => b.total - a.total);
 }
