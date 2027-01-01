@@ -505,12 +505,11 @@ test.describe('card view', () => {
     await expect(page.locator('#stats .tile').first()).toBeVisible();
   });
 
-  test('has two "more" links: Professional and CV', async ({ page }) => {
+  test('links to Professional, and to no CV', async ({ page }) => {
     await page.goto('/card/');
     const links = page.locator('nav.more a');
-    await expect(links).toHaveCount(2);
-    await expect(links.nth(0)).toHaveAttribute('href', '/');
-    await expect(links.nth(1)).toHaveAttribute('href', /\.pdf$/);
+    await expect(links).toHaveCount(1);
+    await expect(links).toHaveAttribute('href', '/');
   });
 
   test('a signed-in owner sees sharing, QR, stats and QR downloads', async ({ page }) => {

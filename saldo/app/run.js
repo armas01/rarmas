@@ -52,6 +52,7 @@ export function createRun({
   let ids = null;
   let next = 0;
   let forged = 0;
+  let strange = 0;
   let missing = 0;
   let asked = false;
 
@@ -140,6 +141,7 @@ export function createRun({
           const answer = await engine.message(raw);
           if (answer.is === 'forged') run.counts.forged = ++forged;
           if (answer.is === 'alert') run.counts.notices++;
+          if (answer.is === 'new') strange++;
           for (const f of answer.files) {
             const ref = `${id}:${f.index}`;
             files.set(ref, {
@@ -169,7 +171,10 @@ export function createRun({
     }
     const rejected = forged ? `, ${forged} rejected as not genuine` : '';
     const gone = missing ? `, ${missing} no longer in Gmail` : '';
-    show(FIND, { state: missing ? 'notes' : 'done', text: `${ids.length} found${rejected}${gone}` });
+    show(FIND, {
+      state: missing || strange ? 'notes' : 'done',
+      text: `${ids.length} found${rejected}${gone}${strange ? `, ${strange} from Fintual that Saldo cannot read yet` : ''}`,
+    });
   }
 
   /** Payslips, and statements you left in Drive. Without Drive the update goes on with Gmail alone. */
@@ -382,7 +387,7 @@ export function createRun({
         started = false;
         next = 1;
         ids = null;
-        forged = missing = 0;
+        forged = missing = strange = 0;
         Object.assign(run.counts, { emails: 0, scanned: 0, notices: 0, forged: 0, payslips: 0, inDrive: 0 });
         seen.clear();
         files.clear();

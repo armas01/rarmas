@@ -22,9 +22,9 @@ class Bice(unittest.TestCase):
         a = one(build([], [OCT, NOV]), FUND)
         self.assertEqual((a['balance'], a['put_in'], a['gain'], a['since'], a['basis']), (2600, 2400, 200, D(1, 10), 'statement'))
 
-    def test_a_deposit_after_the_statement(self):
+    def test_a_deposit_after_the_statement_waits_for_the_next_one(self):
         a = one(build([mv(FUND, D(9), 500, 'invest')], [OCT, NOV]), FUND)
-        self.assertEqual((a['balance'], a['put_in'], a['gain'], a['basis'], a['as_of']), (3100, 2900, 200, 'estimated', D(9)))
+        self.assertEqual((a['balance'], a['put_in'], a['gain'], a['basis'], a['as_of']), (2600, 2400, 200, 'statement', D(30, 11)))
 
     def test_a_missing_month_starts_the_count_again(self):
         a = one(build([], [fund(D(31, 8), D(1, 8), 1, 100, 99), NOV]), FUND)
@@ -36,13 +36,14 @@ class Bice(unittest.TestCase):
             self.assertEqual([m['spending'] for m in book['movements']], [False, False])
 
 
-    def test_a_deposit_leaves_the_checking_account_even_before_its_statement(self):
+    def test_a_deposit_moves_neither_balance_before_its_statement(self):
         deposit = mv(FUND, D(9), 500, 'invest', other='bice', via='b:1')
         book = build([deposit], [st(CHECKING, D(1), closing=2000), NOV])
-        self.assertEqual((one(book, CHECKING)['balance'], one(book, FUND)['balance']), (1500, 3100))
+        self.assertEqual((one(book, CHECKING)['balance'], one(book, FUND)['balance']), (2000, 2600))
+        self.assertEqual([m['amount'] for m in book['movements'] if m['account'] == CHECKING], [-500])
         # Told by the bank too: once only. Already in the statement: nothing to add.
         told = build([deposit, mv(CHECKING, D(9), -500, 'transfer', via='c:1')], [st(CHECKING, D(1), closing=2000), NOV])
-        self.assertEqual(one(told, CHECKING)['balance'], 1500)
+        self.assertEqual([m['amount'] for m in told['movements'] if m['account'] == CHECKING], [-500])
         self.assertEqual(one(build([deposit], [st(CHECKING, D(20), closing=2000), NOV]), CHECKING)['balance'], 2000)
 
     def test_with_two_checking_accounts_it_does_not_guess(self):
@@ -58,8 +59,19 @@ class Fintual(unittest.TestCase):
         self.assertEqual((a['put_in'], a['balance'], a['gain'], a['basis'], a['since']), (1100, None, None, 'none', D(1)))
 
     def test_with_the_value_typed_in(self):
-        a = one(build(self.out, [], {'value:fintual': f'{D(5)}=1050'}), FINTUAL)
-        self.assertEqual((a['balance'], a['basis'], a['as_of'], a['gain']), (1150, 'estimated', D(12), None))
+        typed = {'value:fintual': f'{D(5)}=1050'}
+        a = one(build(self.out, [], typed), FINTUAL)
+        self.assertEqual((a['balance'], a['basis'], a['as_of'], a['gain']), (1050, 'typed', D(5), None))
+        # On the bank's statement, so it has already left that balance.
+        rows = [row(BANK, D(10), -300, 'invest', shop='FINTUAL', other='fintual')]
+        a = one(build(self.out, [st(BANK, D(11), rows=rows, closing=0)], typed), FINTUAL)
+        self.assertEqual((a['balance'], a['basis'], a['as_of']), (1350, 'estimated', D(10)))
+
+    def test_a_value_it_emails_counts_like_one_typed_in(self):
+        told = mv(FINTUAL, D(8), 1400, 'value')
+        a = one(build([told], [], {'value:fintual': f'{D(5)}=1050'}), FINTUAL)
+        self.assertEqual((a['balance'], a['basis'], a['as_of'], a['gain']), (1400, 'emailed', D(8), 350))
+        self.assertEqual(build([told], [])['movements'], [])
 
     def test_a_second_value_shows_the_gain(self):
         a = one(build(self.out, [], {'value:fintual': f'{D(5)}=1050;{D(20)}=1250'}), FINTUAL)

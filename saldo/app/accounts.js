@@ -29,6 +29,7 @@ export function newValue(before, day, text) {
 }
 export function basis(a) {
   if (a.basis === 'typed') return `Your entry, ${shortDay(a.as_of)}`;
+  if (a.basis === 'emailed') return `Fintual’s email, ${shortDay(a.as_of)}`;
   if (a.type === 'investment' && a.basis === 'none') return 'Open it to enter its value';
   if (a.basis === 'none')
     return isCard(a) && a.limit !== null ? 'No statement yet' : 'Waiting for its first statement';
@@ -36,7 +37,7 @@ export function basis(a) {
 }
 /** A date already gone means the next statement has not arrived, so it is not presented as a debt to pay. */
 export const dueText = (a, today) =>
-  a.type !== 'card' || !a.due || a.billed === 0
+  a.type !== 'card' || !a.due || a.billed === 0 || a.paid >= (a.billed ?? Infinity)
     ? ''
     : `${a.due < today ? 'Was due' : 'Due'} ${shortDay(a.due)}`;
 export const ending = (a) =>
@@ -45,18 +46,12 @@ export const ending = (a) =>
 function why(a) {
   if (a.type === 'investment') {
     if (a.bank === 'fintual')
-      return 'Fintual sends no statements by email. What went in comes from your bank; what it is worth, from you. Later deposits and withdrawals are added to your last entry.';
-    return a.basis === 'estimated'
-      ? 'The last statement’s value plus the deposits BICE confirmed later. Changes in price since then are not included.'
-      : `The value on the statement that closed on ${shortDay(a.as_of, true)}.`;
+      return 'What went in comes from your bank. What it is worth comes from Fintual’s emails, or from you while there are none. Later deposits and withdrawals are added once your bank’s statement shows them.';
+    return `The value on the statement that closed on ${shortDay(a.as_of, true)}.`;
   }
   if (a.basis === 'none')
     return 'Emails mention this one, but no statement has been read. Its balance is left out of your totals.';
-  if (a.basis === 'statement')
-    return `As printed on the statement that closed on ${shortDay(a.as_of, true)}. No later movement has been emailed.`;
-  return isCard(a)
-    ? 'The last statement, less later purchases and plus payments. Purchases your bank does not email are missing.'
-    : 'The last statement’s closing balance, plus and minus later movements. Movements your bank does not email are missing.';
+  return `As printed on the statement that closed on ${shortDay(a.as_of, true)}. Later movements are listed below and count once the next statement is in.`;
 }
 
 export function tile(a, open, flagged, today) {
@@ -171,7 +166,8 @@ export function detail(a, { ledger, statements, close, download, today, separate
       {},
       figure('Limit', pesos(a.limit)),
       figure('Used', isCard(a) ? pesos(a.used) : ''),
-      figure('Still to pay this month', a.billed ? pesos(a.billed) : ''),
+      figure('Billed', a.billed ? pesos(a.billed) : ''),
+      figure('Paid since', a.paid ? pesos(a.paid) : ''),
       figure(a.due < today ? 'Was due' : 'Due', a.due && a.billed !== 0 ? shortDay(a.due, true) : ''),
     ),
     flagged &&
@@ -268,7 +264,7 @@ export function questions({ ledger, manual, answer, answerManual }) {
       h(
         'p',
         {},
-        `${bankName(m.bank)} did not say which one this was: ${what}. It is not in any balance yet.`,
+        `${bankName(m.bank)} did not say which one this was: ${what}. It is not in any account yet.`,
       ),
       h(
         'div',

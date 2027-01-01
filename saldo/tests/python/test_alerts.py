@@ -89,6 +89,17 @@ class Transfers(unittest.TestCase):
             [m] = read(sender, subject, 'Monto $ 90.000 Cuenta de origen Tipo de cuenta CUENTA CORRIENTE Número de cuenta 1234567 Cuenta de destino Nombre Fintual RUT 76.000.000-0 Banco Fintual Tipo de cuenta CUENTA VISTA Número de cuenta 12345678')
             self.assertEqual((m.kind, m.amount, m.last4, m.other), ('invest', -90000, last4, 'fintual'))
 
+    def test_fintual_says_what_it_is_worth(self):
+        for subject, body in (('Tu resumen de noviembre', 'Hola Ana. Saldo total $ 1.250.000 Este mes depositaste $ 90.000'),
+                              ('Tu cartola mensual', 'El valor total de tus inversiones es de $1.250.000. Ganaste $10.000')):
+            [m] = read('hola@fintual.com', subject, body)
+            self.assertEqual((m.bank, m.type, m.kind, m.amount), ('fintual', 'investment', 'value', 1250000))
+
+    def test_fintual_never_guesses(self):
+        for subject, body in (('Invierte desde $1.000', 'Saldo total $ 1.250.000'), ('Tu resumen', 'Invierte desde $ 1.000'),
+                              ('Tu resumen', 'Jubilación: saldo total $ 1.000.000 Viaje: saldo total $ 250.000'), ('Tu resumen', 'Saldo total US$ 1.250,00')):
+            self.assertEqual(read('hola@fintual.com', subject, body), [], body)
+
     def test_a_deposit_confirmed_by_bice(self):
         [m] = read('biceinversiones@info.bice.cl', 'Confirmación de aporte', 'Tu dinero invertido. Invertiste $1.000.000 Pesos Chilenos 631,2613 cuotas compradas a $1.584,1301 Pesos Chilenos cada una. Fecha solicitud de aporte: 09-12-2026 - 09:00 horas.')
         self.assertEqual((m.bank, m.type, m.kind, m.amount, m.day), ('bice', 'investment', 'invest', 1000000, day(2026, 12, 9)))
