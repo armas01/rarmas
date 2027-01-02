@@ -21,8 +21,8 @@ export function share(n, total) {
 const ROOM = 5.5; // % of the width under which a part has no room for words
 const WIDE = 14; // and over which the whole amount fits
 /** One bar cut into parts: { name, value, key, color, cls, cue, note, open }. */
-export function lane(parts, total) {
-  let at = 0;
+export function lane(parts, total, from = 0) {
+  let at = (from / total) * 100;
   return h(
     'div',
     { class: 'lane' },
@@ -99,11 +99,12 @@ export function move(root, before, { from, to, pressed }) {
   });
 }
 
-/** What came in above the line, spent and invested below, at one scale. It is also how a month is chosen. */
+/** What came in above the line, what was spent below it, and what was invested on a line of its own, at one scale. It is also how a month is chosen. */
 export function strip(rows, { chosen, choose }) {
   const up = Math.max(1, ...rows.map((r) => r.in));
-  const down = Math.max(1, ...rows.map((r) => r.spend + Math.max(0, r.inv)));
-  const px = Math.min(62 / up, 72 / down);
+  const spent = Math.max(1, ...rows.map((r) => r.spend));
+  const invested = Math.max(1, ...rows.map((r) => r.inv));
+  const px = Math.min(62 / up, 52 / spent, 52 / invested);
   const bar = (value) => h('i', { style: `height:calc(${Math.max(0, value * px)}px*var(--z))` });
   const on = rows.map((r) => r.month).filter((m) => chosen.includes(m));
   return h(
@@ -148,7 +149,8 @@ export function strip(rows, { chosen, choose }) {
             onclick: () => choose(r.month),
           },
           h('span', { class: 'u' }, bar(r.in)),
-          h('span', { class: 'd' }, bar(r.spend), bar(r.inv)),
+          h('span', { class: 'd' }, bar(r.spend)),
+          h('span', { class: 'v' }, bar(r.inv)),
           h(
             'span',
             { class: 'n' },

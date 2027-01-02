@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { explained, flowsOf, partsOf, personIn, sendersToAsk, sum } from '../../app/flows.js';
+import { explained, flowsOf, partsOf, personIn, saving, sendersToAsk, sum } from '../../app/flows.js';
 import { spanOf, stepped, titleOf } from '../../app/periods.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -108,6 +108,49 @@ test('a deposit that pays you back is not money coming in: it already lowered wh
   // And your word on a deposit wins.
   const said = flows(list, { money: { ...money, deposits: { [list[2].key]: 'mine' } } });
   assert.equal(all(said.list, 'in').length, 0);
+});
+
+test('money you said pays you back lowers what you spent, also when no purchase is marked', () => {
+  const list = [
+    m('2026-11-01', 'credit', 1000000, { shop: 'EMPRESA UNO' }),
+    m('2026-11-02', 'purchase', -80000, { shop: 'SUSHI', account: CARD }),
+    m('2026-11-05', 'purchase', -30000, { shop: 'PIZZA', account: CARD }),
+    m('2026-11-09', 'transfer', 60000, { shop: 'Transf de Ana Soto' }),
+  ];
+  const payers = ['empresa uno'];
+  const f = flows(list, { money: { payers, senders: { 'ana soto': 'back' } } });
+  assert.equal(sum(all(f.list, 'in')), 1000000);
+  assert.equal(sum(all(f.list, 'spend')), 50000);
+  assert.equal(explained(f, ['2026-11']).rest, 0);
+  // A purchase already marked as paid back is not lowered twice, with or without a name.
+  for (const backBy of [{}, { [list[1].key]: 'Ana' }, { [list[1].key]: 'friends' }]) {
+    const paidBack = { [list[1].key]: 40000 };
+    const marked = flows(list, { money: { payers, senders: { 'ana soto': 'back' }, paidBack, backBy } });
+    assert.equal(sum(all(marked.list, 'spend')), 50000);
+    assert.equal(explained(marked, ['2026-11']).rest, 0);
+  }
+});
+
+test('investing is not spending: what goes beyond the month came from money you already had', () => {
+  assert.deepEqual(saving({ came: 2100000, spent: 1000000, invested: 2600000 }), {
+    saved: 1100000,
+    fromThis: 1100000,
+    fromBefore: 1500000,
+    left: 0,
+  });
+  assert.deepEqual(saving({ came: 2000000, spent: 1000000, invested: 300000 }), {
+    saved: 1000000,
+    fromThis: 300000,
+    fromBefore: 0,
+    left: 700000,
+  });
+  assert.deepEqual(saving({ came: 100, spent: 300, invested: 50 }), {
+    saved: -200,
+    fromThis: 0,
+    fromBefore: 50,
+    left: -200,
+  });
+  assert.equal(saving({ came: 100, spent: 50, invested: -70 }).left, 120);
 });
 
 test('each level adds up to the one above, in any period', () => {

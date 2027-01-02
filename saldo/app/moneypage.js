@@ -1,12 +1,12 @@
 // The Money page: how much came in and from whom, what was spent, what was invested. And the inside of each part, down to one movement.
 import { bankName } from './banks.js';
 import { h, money, shortDay } from './dom.js';
-import { explained, partsOf, sum } from './flows.js';
+import { explained, partsOf, saving, sum } from './flows.js';
 import { change, inside, usual } from './insights.js';
 import { brief, color, history, lane, reading, share, strip } from './measure.js';
 import { nameOfMonth, spanOf, titleOf } from './periods.js';
 
-const FLOWS = { in: 'Came in', spend: 'Spent', inv: 'Invested' };
+export const FLOWS = { in: 'Came in', spend: 'Spent', inv: 'Invested' };
 const OF = { in: 'what came in', spend: 'what you spent', inv: 'what you invested' };
 const HEADS = { in: 'Who paid you', spend: 'What you spent on', inv: 'Where you invested' };
 const TOLD = {
@@ -91,7 +91,7 @@ export function moneyPage(app) {
   const complete = use.some((m) => data.closed.includes(m));
   const of = (flow) => sum(inside(data.list, [flow], use));
   const [came, spent, invested] = [of('in'), of('spend'), of('inv')];
-  const kept = came - spent - invested;
+  const { saved, fromThis, fromBefore, left } = saving({ came, spent, invested });
   const figure = (flow, value, end = '') =>
     h(
       'span',
@@ -108,13 +108,12 @@ export function moneyPage(app) {
         'h1',
         { class: 'say' },
         `${when} `,
-        came ? [figure('in', came), ' came in.'] : 'nothing came in.',
-        ' You spent ',
-        figure('spend', spent),
-        invested < 0 ? ' and took ' : ' and invested ',
-        figure('inv', Math.abs(invested), invested < 0 ? '' : '.'),
-        invested < 0 && ' out of your investments.',
-        kept >= 0 ? ` You kept ${money(kept)}.` : ` That is ${money(-kept)} more than came in.`,
+        came ? [figure('in', came), ' came in'] : 'nothing came in',
+        ' and you spent ',
+        figure('spend', spent, '.'),
+        saved >= 0
+          ? [' You saved ', figure('kept', saved, '.')]
+          : ` You spent ${money(-saved)} more than came in.`,
       )
     : h(
         'h1',
@@ -124,8 +123,17 @@ export function moneyPage(app) {
         ' in the statements read so far. The rest is not known yet.',
       );
 
-  const out = Math.max(0, -invested);
-  const total = Math.max(came + out, spent + Math.max(0, invested), 1);
+  const went = [];
+  if (complete && invested > 0) {
+    went.push('You put ', figure('inv', invested), ' into investments: ');
+    if (!fromBefore) went.push(left > 0 ? `${money(left)} of what you saved is left.` : 'all you saved.');
+    else if (fromThis > 0)
+      went.push(`${money(fromThis)} saved now and ${money(fromBefore)} you already had.`);
+    else went.push('all of it money you already had.');
+  } else if (complete && invested < 0)
+    went.push('You took ', figure('inv', -invested), ' out of your investments.');
+
+  const total = Math.max(came, spent + Math.max(0, invested), 1);
   const into = (path) => (el) => go({ path }, el);
   const sources = payers(inside(data.list, ['in'], use)).filter((p) => p.value > 0);
   const big = sources.filter((p) => p.value / total >= 0.012);
@@ -146,18 +154,10 @@ export function moneyPage(app) {
       cls: 'k3',
       open: into(['in']),
     },
-    out && {
-      name: 'Out of investments',
-      value: out,
-      key: 'out',
-      color: color('inv'),
-      cls: 'k1',
-      open: into(['inv']),
-    },
     !came && {
       name: 'No pay read yet',
       note: 'Its statement is not here yet',
-      value: total - out,
+      value: total,
       key: 'none',
       cls: 'kept',
     },
@@ -172,29 +172,35 @@ export function moneyPage(app) {
       cue: 'spend',
       open: into(['spend']),
     },
+    came > 0 && { name: 'Saved', value: saved, key: 'kept', cls: 'kept', open: into(['kept']) },
+  ].filter((p) => p && p.value > 0);
+  // Investing starts where spending ends: inside what was saved first, and then out of money you already had.
+  const moved = [
     {
-      name: 'Invested',
-      value: invested,
+      name: fromBefore ? 'Invested' : 'Of it, invested',
+      value: fromThis,
       key: 'inv',
       color: color('inv'),
       cls: 'k0',
       cue: 'inv',
       open: into(['inv']),
     },
-    came > 0 && { name: 'Kept', value: kept, key: 'kept', cls: 'kept', open: into(['kept']) },
-  ].filter((p) => p && p.value > 0);
-  const box = h('div', { class: 'measure' }, lane(top, total), lane(bottom, total));
-  if (kept < 0 && came > 0) {
-    const edge = ((came + out) / total) * 100;
-    box.append(
-      h('div', { class: 'edge', style: `left:${edge}%` }),
-      h(
-        'div',
-        { class: 'over', style: `left:${edge}%;width:${100 - edge}%` },
-        100 - edge > 9 && [h('span', {}, 'Over'), h('small', {}, money(-kept))],
-      ),
-    );
-  }
+    {
+      name: 'Invested, already yours',
+      value: fromBefore,
+      key: 'inv|before',
+      color: color('inv'),
+      cls: 'k2',
+      open: into(['inv']),
+    },
+  ].filter((p) => p.value > 0);
+  const box = h(
+    'div',
+    { class: 'measure' },
+    lane(top, total),
+    lane(bottom, total),
+    moved.length > 0 && lane(moved, total, spent),
+  );
 
   const column = (flow) => {
     const list = inside(data.list, [flow], use);
@@ -215,6 +221,7 @@ export function moneyPage(app) {
   };
   return [
     sentence,
+    went.length > 0 && h('p', { class: 'went' }, went),
     box,
     reading(box, came ? total / came : 1, came ? 'what came in' : 'all of it'),
     byMonth,
@@ -377,11 +384,13 @@ export function insidePage(app) {
   ];
 }
 
-/** Where what was kept is now. */
-export function keptPage(app) {
+/** Where what was saved is now. */
+export function savedPage(app) {
   const { data, at, flows } = app;
   const months = counted(data, spanOf(at.month, at.unit));
   const x = explained(flows, months);
+  const invested = sum(inside(data.list, ['inv'], months));
+  const saved = x.kept + invested;
   const line = (label, value, about) =>
     h(
       'li',
@@ -401,15 +410,24 @@ export function keptPage(app) {
       h(
         'div',
         {},
-        h('h1', {}, 'Kept'),
-        h('p', {}, 'What came in, less what you spent and invested, and where it is now.'),
+        h('h1', {}, 'Saved'),
+        h('p', {}, 'What came in, less what you spent, and where it is now.'),
       ),
-      h('div', { class: 'now' }, h('p', { class: 'big' }, money(x.kept))),
+      h('div', { class: 'now' }, h('p', { class: 'big' }, money(saved))),
     ),
     h(
       'ul',
       { class: 'rows sums' },
-      line('Your accounts', x.cash, x.cash >= 0 ? 'They grew by this much.' : 'They went down by this much.'),
+      line('Your investments', invested, invested >= 0 ? 'You put this much in.' : 'You took this much out.'),
+      line(
+        'Your accounts',
+        x.cash,
+        x.cash >= 0
+          ? 'They grew by this much.'
+          : invested > 0
+            ? 'They went down by this much, because some of it was invested.'
+            : 'They went down by this much.',
+      ),
       line(
         'Your cards',
         x.cards,
@@ -433,7 +451,7 @@ export function keptPage(app) {
       h(
         'li',
         {},
-        h('div', { class: 'rw plain total' }, h('strong', {}, 'Kept'), h('em'), h('b', {}, money(x.kept))),
+        h('div', { class: 'rw plain total' }, h('strong', {}, 'Saved'), h('em'), h('b', {}, money(saved))),
       ),
     ),
   ];

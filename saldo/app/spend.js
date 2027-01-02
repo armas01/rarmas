@@ -230,7 +230,7 @@ export function depositSheet(d, { name, kinds, now, save, close }) {
     h(
       'p',
       { class: 'quiet' },
-      'Money that pays you back is not money coming in. Mark the purchase it paid as well, so that it leaves what you spent.',
+      'Money that pays you back lowers what you spent. You can also mark the purchase it paid, and it will lower that one.',
     ),
     h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: close }, 'Cancel')),
   );

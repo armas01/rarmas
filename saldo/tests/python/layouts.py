@@ -299,6 +299,26 @@ PAYSLIP = '\n'.join([
     at((-0, 'LÍQUIDO A RECIBIR:'), (70, '$ 1.800.000')),
 ])
 
+# The same employer's older design: every total in one row, under its names.
+PAYSLIP_OLD = '\n'.join([
+    'EMPRESA INVENTADA SPA',
+    at((-0, 'Av. Inventada 100, Santiago')),
+    at((-0, 'RUT: 76.123.456-0')),
+    at((-30, 'Liquidación de remuneraciones')),
+    at((-30, 'Sueldo Octubre 2025')),
+    at((-0, 'Soto, Ana'), (-70, 'Código de Empleado 12.345.678-5')),
+    at((-0, 'Fecha de contratación 01/09/2025'), (-70, 'Sueldo Base $ 900.000')),
+    at((-0, 'HABERES'), (-70, 'DESCUENTOS')),
+    at((-0, 'Sueldo Base'), (40, '30,00'), (60, '900.000'), (-70, 'Cotización Previsional'), (130, '110.000')),
+    at((-0, 'Gratificación'), (60, '200.000'), (-70, 'Fonasa'), (130, '70.000')),
+    at((-0, 'TOTAL'), (60, '1.100.000'), (-70, 'TOTAL'), (130, '180.000')),
+    at((-0, 'Total haberes'), (-40, 'Descuentos legales'), (-75, 'Descuentos varios'), (-110, 'Líquido a pagar')),
+    at((20, '$ 1.100.000'), (60, '$ 180.000'), (130, '$ 920.000')),
+    'Son: NOVECIENTOS VEINTE MIL',
+    'por lo cual no tengo reclamo alguno en contra de EMPRESA INVENTADA SPA',
+    at((-0, 'Nombre :Soto, Ana'), (-60, 'Fecha de Ingreso :01 de septiembre de 2025')),
+])
+
 CMR_CARD = '\n'.join([
     at((-0, 'N° de Contrato:'), (-40, '512345******0000')),
     at((-60, '· Pagar hasta'), (-100, '10/11/2026')),

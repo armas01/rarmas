@@ -26,7 +26,7 @@ import { completeness } from './insights.js';
 import { USABLE } from './institutions.js';
 import { applyLedger, isOf } from './ledger.js';
 import { move, places, still } from './measure.js';
-import { insidePage, keptPage, moneyPage, counted } from './moneypage.js';
+import { FLOWS, insidePage, savedPage, moneyPage, counted } from './moneypage.js';
 import { SENT, shopsView, todoPage } from './pages.js';
 import { UNITS, spanOf, stepped, titleOf } from './periods.js';
 import { planOf } from './plan.js';
@@ -219,9 +219,10 @@ function go(patch, from) {
   const before = places($('main'));
   Object.assign(at, patch);
   if ('path' in patch || 'account' in patch || 'page' in patch) showing.all = false;
-  history.pushState({ steps: (history.state?.steps ?? 0) + 1 }, '', address());
-  render();
   const moved = was.page !== at.page || was.account !== at.account || was.path.join() !== at.path.join();
+  // Another period is the same place.
+  history[moved ? 'pushState' : 'replaceState'](null, '', address());
+  render();
   if (at.page === 'money' && was.page === 'money')
     move($('main'), before, { from: was.path, to: at.path, pressed: from?.place });
   if (moved) {
@@ -237,10 +238,6 @@ const parent = () =>
       : at.page !== 'money'
         ? { page: 'money', path: [], account: '' }
         : null;
-function goBack() {
-  if (history.state?.steps) history.back();
-  else if (parent()) go(parent());
-}
 window.onpopstate = () => {
   if (!session) return;
   document.querySelectorAll('dialog.sheet[open]').forEach((d) => d.close());
@@ -268,14 +265,24 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-const backButton = () =>
-  (history.state?.steps > 0 || parent()) &&
-  h(
+/** Up one level, to the bigger picture of the period you are looking at. */
+const backButton = () => {
+  const up = parent();
+  if (!up) return false;
+  const name = up.path?.length
+    ? up.path.length > 1
+      ? up.path.at(-1)
+      : FLOWS[up.path[0]]
+    : up.page || at.page === 'money'
+      ? 'Money'
+      : 'Accounts';
+  return h(
     'button',
-    { type: 'button', class: 'back', onclick: goBack },
+    { type: 'button', class: 'back', onclick: () => go(parent()) },
     h('span', { 'aria-hidden': 'true' }, '‹'),
-    ' Back',
+    ` Back to ${name}`,
   );
+};
 function periodBar(now) {
   const { known } = now.data;
   const step = (n) => {
@@ -399,7 +406,7 @@ function drawMoney(now) {
   };
   const [flow, group] = at.path;
   const here = (x) => counted(now.data, months).includes(monthOf(x.day));
-  if (flow === 'kept') return keptPage(app);
+  if (flow === 'kept') return savedPage(app);
   if (flow === 'back') {
     const shown = report({ ...now, only: new Set(counted(now.data, months)) });
     return [
@@ -988,7 +995,7 @@ async function leaveOut(account) {
   book.facts.others = [...new Set([...book.facts.others, ...gone.map((s) => s.ref.split('#')[0])])];
   state.ledger = { ...book, made: 0 };
   at.account = '';
-  history.replaceState(history.state, '', address());
+  history.replaceState(null, '', address());
   await finish(`${name} left out`);
   bringUpToDate();
 }

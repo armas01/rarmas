@@ -1020,13 +1020,33 @@ test('any figure opens down to one purchase and back, by one click or two', asyn
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 
-  // The button goes back the way you came; Escape goes up; a reload stays in place.
+  // The button goes up to the bigger picture of the month you are looking at; so does Escape; a reload stays in place.
   const back = page.getByRole('button', { name: 'Back' });
   await back.click();
   await expect(title).toHaveText('Travel');
   await expect(page.locator('.when .title')).toHaveText('November 2026');
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: 'Earlier' }).click();
+  await expect(back).toHaveText('‹ Back to Spent');
   await back.click();
-  await expect(page.locator('.when .title')).toHaveText('December 2026');
+  await expect(title).toHaveText('Spent');
+  await expect(back).toHaveText('‹ Back to Money');
+  await back.click();
+  await expect(say(page)).toContainText('In November');
+  await expect(back).toHaveCount(0);
+  // The arrows stay in one place, whatever the period is called.
+  const later = page.getByRole('button', { name: 'Later' });
+  const place = async () => (await later.boundingBox())!.x;
+  const before = await place();
+  for (const name of ['Quarter', 'Half', 'Year', 'Month']) {
+    await page.getByRole('radio', { name }).click();
+    expect(await place()).toBe(before);
+  }
+  await page.getByRole('button', { name: 'Earlier' }).click();
+  expect(await place()).toBe(before);
+  await money(page, '2026-12');
+  await say(page).locator('.spend').click();
+  await page.locator('.rw', { hasText: 'Unclear' }).first().click();
   await page.keyboard.press('Escape');
   await expect(title).toHaveText('Spent');
   expect(decodeURIComponent(page.url())).toContain('#money/2026-12/M/spend');

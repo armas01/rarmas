@@ -55,22 +55,39 @@ function repaid(received, rows, { deposits = {}, senders = {} }) {
     one.amount += r.paidBack;
     one.from = Math.min(one.from, r.day - ADVANCE);
   }
+  // Marks that name nobody who sent you money may be about any of them.
+  const named = (key) =>
+    received.some((d) => key.split(' ').every((w) => payerKey(d.shop).split(' ').includes(w)));
+  const loose = rows
+    .filter((x) => x.paidBack > 0 && x.why !== 'payslip' && !(x.by && named(payerKey(x.by))))
+    .map((r) => ({ amount: r.paidBack, from: r.day - ADVANCE }));
+  const take = (from, d, most) => {
+    const taken = from.from <= d.day ? Math.min(from.amount, most) : 0;
+    from.amount -= taken;
+    return taken;
+  };
   const back = new Set();
+  const more = [];
   for (const d of [...received].sort((a, b) => a.day - b.day)) {
-    if (said(d)) {
-      if (said(d) === 'back') back.add(d);
-      continue;
-    }
     const words = payerKey(d.shop).split(' ');
     const [, one] =
       [...left].find(
         ([key, o]) => key && d.day >= o.from && key.split(' ').every((w) => words.includes(w)),
       ) ?? [];
+    if (said(d)) {
+      if (said(d) !== 'back') continue;
+      back.add(d);
+      // What no marked purchase has lowered yet lowers what you spent now.
+      let rest = d.amount - (one ? take(one, d, d.amount) : 0);
+      for (const x of loose) rest -= take(x, d, rest);
+      if (rest) more.push({ deposit: d, value: rest });
+      continue;
+    }
     if (!one || one.amount < d.amount) continue;
     one.amount -= d.amount;
     back.add(d);
   }
-  return { back, mine: new Set(received.filter((d) => said(d) === 'mine')) };
+  return { back, more, mine: new Set(received.filter((d) => said(d) === 'mine')) };
 }
 
 const fundOf = (shop, account) => {
@@ -85,7 +102,7 @@ const fundOf = (shop, account) => {
 export function flowsOf({ ledger, money = {}, today, from }) {
   const whole = report({ ledger, money, today, from });
   const { items, rows, sent, received } = whole;
-  const { back, mine } = repaid(received, rows, money);
+  const { back, more, mine } = repaid(received, rows, money);
   const shop = namesBy([...rows, ...items.refunds], shopKey);
   const payer = namesBy(received, payerKey);
   const person = namesBy(sent, payerKey);
@@ -127,6 +144,10 @@ export function flowsOf({ ledger, money = {}, today, from }) {
         row: r,
         sent: true,
       });
+  for (const { deposit: d, value } of more)
+    add('spend', 'Paid back to you', personIn(payer(d.shop)) || 'Name not printed', d, -value, {
+      deposit: d,
+    });
   for (const e of items.fees)
     if (e.gap) add('spend', 'Not itemised', bankName(e.account.split(':')[0]), e);
     else add('spend', 'Bank charges', e.shop || bankName(e.account.split(':')[0]), e);
@@ -134,7 +155,16 @@ export function flowsOf({ ledger, money = {}, today, from }) {
   for (const e of items.invested)
     add('inv', fundOf(e.shop, e.account), e.value > 0 ? 'Put in' : 'Taken out', e, e.value, { text: e.shop });
 
-  return { list, back: [...back], mine: [...mine], whole, ledger, savings: savingsBy({ ledger }) };
+  return { list, back: [...back], more, mine: [...mine], whole, ledger, savings: savingsBy({ ledger }) };
+}
+
+/**
+ * Investing is not spending: it is where savings go. { saved, fromThis: invested out of it, fromBefore: invested out of money you already had, left }
+ */
+export function saving({ came, spent, invested }) {
+  const saved = came - spent;
+  const fromThis = invested < 0 ? invested : Math.min(invested, Math.max(0, saved));
+  return { saved, fromThis, fromBefore: Math.max(0, invested - fromThis), left: saved - fromThis };
 }
 
 /**
@@ -142,7 +172,7 @@ export function flowsOf({ ledger, money = {}, today, from }) {
  * cash: how much your accounts grew · cards: below zero when you owe more · back: what was paid back in another month than the purchase
  * moving: money between your own things that one of these months does not see whole · rest: what nothing explains
  */
-export function explained({ list, back, mine, whole, ledger, savings }, months) {
+export function explained({ list, back, more, mine, whole, ledger, savings }, months) {
   const inside = list.filter((e) => months.includes(e.month));
   const of = (flow) => sum(inside.filter((e) => e.flow === flow));
   const here = (day) => months.includes(monthOf(day));
@@ -165,6 +195,10 @@ export function explained({ list, back, mine, whole, ledger, savings }, months) 
     total(
       back.filter((d) => here(d.day)),
       (d) => d.amount,
+    ) +
+    total(
+      more.filter((x) => here(x.deposit.day)),
+      (x) => x.value,
     ) +
     wellbeing;
 

@@ -2086,27 +2086,6 @@ body > header .tools {
     opacity: 0.5;
   }
 }
-.edge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--text);
-}
-.over {
-  position: absolute;
-  top: 0;
-  height: 64px;
-  padding: 9px 12px;
-  overflow: hidden;
-  background: repeating-linear-gradient(135deg, var(--border) 0 3px, transparent 3px 9px);
-  font-size: 14px;
-  line-height: 20px;
-}
-.over span {
-  display: block;
-  font-weight: 650;
-}
 .page :is(.peek, .read) {
   min-height: 24px;
   margin: 2px 0 0;
@@ -2148,7 +2127,7 @@ body > header .tools {
 }
 .page .mo {
   display: grid;
-  grid-template-rows: 64px 78px 26px;
+  grid-template-rows: 64px 56px 56px 26px;
   padding: 0 17%;
   border-radius: 6px;
 }
@@ -2186,7 +2165,13 @@ body > header .tools {
   margin-top: 2px;
   background: var(--spend);
 }
-.mo .d i:last-child {
+.mo .d i {
+  border-radius: 0 0 2px 2px;
+}
+.mo .v {
+  border-top: 1px solid var(--border);
+}
+.mo .v i {
   border-radius: 0 0 2px 2px;
   background: var(--inv);
 }
@@ -2715,7 +2700,7 @@ body > header .tools {
     --z: 0.8;
   }
   .page .mo {
-    grid-template-rows: 54px 66px 24px;
+    grid-template-rows: 54px 46px 46px 24px;
     padding: 0 9%;
   }
   .mo .n {
@@ -2935,4 +2920,34 @@ body > header .menu summary {
   padding: 0;
   border: 0;
   text-align: left;
+}
+.page .say button.kept {
+  color: inherit;
+}
+.page .went {
+  margin: -10px 0 22px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 28px;
+}
+.page .went button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--inv);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.measure .lane + .lane + .lane {
+  height: 64px;
+}
+/* The longest title is 'September 2026': the arrows stay where they are. */
+.page .when .title {
+  width: 8.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

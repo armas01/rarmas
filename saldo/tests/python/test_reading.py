@@ -290,6 +290,17 @@ class Payslips(unittest.TestCase):
         [slip] = json.loads(run.finish())['facts']['payslips'].values()
         self.assertEqual((slip['net'], slip['espp'], slip['wellbeing'], slip['refs']), (2050000, 0, 0, ['a:0', 'b:0']))
 
+    def test_the_older_design_prints_its_totals_in_one_row(self):
+        run = Run('{}', TODAY, '[]')
+        self.assertEqual(self.add(run, layouts.PAYSLIP_OLD, 'a:0')['state'], 'read')
+        # With other deductions, which fill the third column.
+        more = layouts.PAYSLIP_OLD.replace('Octubre', 'Noviembre').replace('$ 180.000' + ' ' * 40, '$ 180.000   $ 20.000' + ' ' * 29).replace('$ 920.000', '$ 900.000')
+        self.assertEqual(self.add(run, more, 'b:0')['state'], 'read')
+        self.assertEqual(self.add(run, layouts.PAYSLIP_OLD.replace('$ 180.000', '$ 170.000'), 'c:0')['state'], 'mismatch')
+        slips = json.loads(run.finish())['facts']['payslips']
+        self.assertEqual([(s['month'], s['net'], s['espp'], s['employer']) for s in slips.values()],
+                         [('2025-10', 920000, 0, 'EMPRESA INVENTADA SPA'), ('2025-11', 900000, 0, 'EMPRESA INVENTADA SPA')])
+
     def test_one_that_does_not_add_up_gives_no_figures(self):
         run = Run('{}', TODAY, '[]')
         self.assertEqual(self.add(run, layouts.PAYSLIP.replace('$ 750.000', '$ 700.000'), 'a:0')['state'], 'mismatch')
