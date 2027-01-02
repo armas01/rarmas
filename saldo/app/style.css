@@ -2951,3 +2951,42 @@ body > header .menu summary {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.receipt {
+  margin: 14px 0 20px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.receipt h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.receipt ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+.receipt li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.receipt small {
+  display: block;
+  font-size: 13px;
+}
+.receipt p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.receipt a {
+  color: var(--in);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

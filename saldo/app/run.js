@@ -1,5 +1,6 @@
 // One update: always these steps, in this order, whoever sent the statements. It knows nothing about the screen, nor how any statement is read.
 import { EMAILS_A_MINUTE } from './gmail.js';
+import { pair, queryFor } from './receipts.js';
 
 export const STEPS = [
   'Connect Google',
@@ -11,9 +12,11 @@ export const STEPS = [
   'Work out accounts',
   'Save encrypted',
   'File in Drive',
+  'Find receipts',
 ];
-const [CONNECT, DRIVE, CHECK, FIND, OPEN, READ, ACCOUNTS, SAVE, FILE] = STEPS.keys();
+const [CONNECT, DRIVE, CHECK, FIND, OPEN, READ, ACCOUNTS, SAVE, FILE, RECEIPTS] = STEPS.keys();
 const AT_ONCE = 4;
+const MAILS_FOR_ONE = 5; // emails looked at for one purchase
 /** It opened, whatever became of it. */
 export const isOpen = (f) => ['opened', 'read', 'unsupported', 'mismatch'].includes(f.state);
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -26,6 +29,7 @@ const bytesOf = (s) =>
  * drive: list, download, file · canDrive() · hash(bytes) · known(ref): already kept on this device
  * plan(book) -> { have, missing, searches: [{ name, domains, ranges }] } · knownMail(id): nothing new in that email
  * toFile(book) -> [{ref, statement}], every statement read
+ * purchases(book) -> [{key, day, amount, currency}] to look for receipts of · keepReceipts(found, asked)
  * save(book, files) · askId() -> whether there is now a number to open them with · waiting: PDFs still to read from before, as {ref, from, day}
  */
 export function createRun({
@@ -36,6 +40,8 @@ export function createRun({
   hash,
   known = async () => false,
   toFile = () => [],
+  purchases = () => [],
+  keepReceipts = async () => {},
   engine,
   stored,
   save,
@@ -396,7 +402,60 @@ export function createRun({
     });
   }
 
-  const work = [null, look, check, find, open, read, accounts, store, keep];
+  /** What shops emailed about your purchases, found by the amount. The accounts are already saved, so a fault here stops nothing. */
+  async function receipts() {
+    const all = purchases(run.book);
+    if (!all.length) return show(RECEIPTS, { state: 'done', text: 'No new purchases to look for' });
+    const mails = new Map();
+    const candidates = [];
+    const asked = [];
+    const text = () => `${asked.length} of ${count(all.length, 'purchase')} looked for`;
+    let failure = null;
+    try {
+      await each(all, async (p) => {
+        const params = new URLSearchParams({ q: queryFor(p), maxResults: MAILS_FOR_ONE });
+        const answer = await gmail(`messages?${params}`, token, stop.signal, paused(RECEIPTS));
+        for (const { id } of answer.messages ?? []) {
+          if (!mails.has(id))
+            mails.set(
+              id,
+              gmail(
+                `messages/${encodeURIComponent(id)}?format=full`,
+                token,
+                stop.signal,
+                paused(RECEIPTS),
+              ).catch((error) => {
+                if (!error.gone) throw error;
+                return null;
+              }),
+            );
+          const raw = await mails.get(id);
+          alive();
+          const receipt = raw && (await engine.receipt(raw, p));
+          if (receipt) candidates.push({ ...p, receipt });
+        }
+        asked.push(p);
+        show(RECEIPTS, { text: text() });
+      });
+    } catch (error) {
+      if (run.cancelled) throw error;
+      if (error.reconnect) token = '';
+      failure = error;
+    }
+    const found = pair(candidates);
+    await keepReceipts(found, asked);
+    const n = Object.keys(found).length;
+    const listed = Object.values(found).filter((r) => r.items.length).length;
+    const said = n
+      ? `${count(n, 'receipt')} found for ${count(asked.length, 'purchase')}, ${listed} with what you bought`
+      : `None found for ${count(asked.length, 'purchase')}`;
+    show(RECEIPTS, {
+      state: failure ? 'notes' : 'done',
+      text: failure ? `${said}. ${failure.message} The next update looks for the rest.` : said,
+    });
+  }
+
+  const work = [null, look, check, find, open, read, accounts, store, keep, receipts];
 
   /** Starts, or continues where it stopped. The first call must come from a click: Google opens a window. */
   async function go() {

@@ -100,6 +100,44 @@ export const sumLine = (label, value, total) =>
   h('div', { class: `row line${total ? ' total' : ''}` }, h('span', {}, label), h('b', {}, money(value)));
 
 const NAMELESS = /otros? bancos?|terceros/; // transfers whose name says nothing of who got them
+/** What the shop's email says was bought, and a way to open it. */
+function receiptView(r) {
+  const amount = (n) => (r.dollars ? dollars(n) : money(n));
+  const { items, more, subject, from, mail } = r.receipt;
+  const line = (i, quiet) =>
+    h(
+      'li',
+      { class: quiet ? 'quiet' : '' },
+      h('span', {}, i.name, i.detail && h('small', { class: 'quiet' }, i.detail)),
+      h('b', {}, amount(i.price)),
+    );
+  return h(
+    'section',
+    { class: 'receipt', 'aria-label': 'What you bought' },
+    h('h3', {}, items.length ? 'What you bought' : 'Its receipt'),
+    items.length > 0 &&
+      h(
+        'ul',
+        {},
+        items.map((i) => line(i)),
+        more.map((i) => line(i, true)),
+      ),
+    h(
+      'p',
+      { class: 'quiet' },
+      items.length ? `From ${from}’s email. ` : `${from}: “${subject}”. It does not list what you bought. `,
+      h(
+        'a',
+        {
+          href: `https://mail.google.com/mail/#all/${encodeURIComponent(mail)}`,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+        'Open the email',
+      ),
+    ),
+  );
+}
 /** What one purchase, or transfer, was. `save` receives { category, always, paidBack, notSpending, ownTo }. */
 export function purchaseSheet(r, { save, close, sent }) {
   const back = h('input', {
@@ -154,6 +192,7 @@ export function purchaseSheet(r, { save, close, sent }) {
       { class: 'quiet' },
       `${money(r.bought ?? r.own)} · ${shortDay(r.day, true)} · ${bankName(r.account.split(':')[0])}`,
     ),
+    r.receipt && receiptView(r),
     h(
       'form',
       { onsubmit: submit, novalidate: true },

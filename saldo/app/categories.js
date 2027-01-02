@@ -77,6 +77,8 @@ export function categoryOf(m, money = {}) {
   const words = plain(m.shop);
   return (
     KNOWN.find(([, words_]) => words_.test(words))?.[0] ??
+    // A payment company's name says nothing; the shop that emailed the receipt does.
+    (m.receipt && KNOWN.find(([, words_]) => words_.test(plain(m.receipt.from)))?.[0]) ??
     (CATEGORIES.includes(m.category) ? m.category : 'Unclear')
   );
 }

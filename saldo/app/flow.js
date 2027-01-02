@@ -15,6 +15,7 @@ export function unclearShops(report) {
     s.times++;
     s.total += r.own;
     if (r.day > s.last.day) s.last = r;
+    s.receipt ??= r.receipt;
   }
   return [...by.values()].sort((a, b) => b.total - a.total);
 }

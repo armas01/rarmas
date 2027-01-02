@@ -32,6 +32,7 @@ import { UNITS, spanOf, stepped, titleOf } from './periods.js';
 import { planOf } from './plan.js';
 import { paidBackView } from './reimbursed.js';
 import { coverage, monthOf, payCandidates, payerKey, report } from './report.js';
+import { inShort, settled, toLookFor, withReceipts } from './receipts.js';
 import { coverageGrid, depositSheet, plural, purchaseSheet } from './spend.js';
 import { forgetAccess, openUpdate } from './update.js';
 import { Vault } from './vault.js';
@@ -153,7 +154,11 @@ async function setUse(id, on) {
 }
 /** Everything the pages are drawn from, worked out once for each drawing. */
 function figures() {
-  const all = { ledger: state.ledger, money: state.money ?? {}, today, from: firstDay(), unused, onDemand };
+  const ledger = {
+    ...state.ledger,
+    movements: withReceipts(state.ledger.movements, state.receipts?.found),
+  };
+  const all = { ledger, money: state.money ?? {}, today, from: firstDay(), unused, onDemand };
   const cover = coverage(all);
   const flows = flowsOf(all);
   const closed = [...cover.closed].sort();
@@ -561,7 +566,7 @@ const plainText = (s) =>
     .toLowerCase();
 /** Every movement, by name or amount. */
 function searchView() {
-  const rows = [...state.ledger.movements].sort((a, b) => b.day - a.day);
+  const rows = withReceipts(state.ledger.movements, state.receipts?.found).sort((a, b) => b.day - a.day);
   const list = h('ul', { class: 'rows' });
   const count = h('p', { class: 'quiet', role: 'status' });
   const show = () => {
@@ -571,6 +576,7 @@ function searchView() {
       (m) =>
         !words ||
         plainText(m.shop).includes(words) ||
+        m.receipt?.items.some((i) => plainText(i.name).includes(words)) ||
         (/^\d+$/.test(digits) && String(Math.abs(m.amount)).includes(digits)),
     );
     count.textContent = `${plural(hits.length, 'movement')}${hits.length > SHOWN ? `, the latest ${SHOWN} shown` : ''}`;
@@ -588,7 +594,13 @@ function searchView() {
             },
             h('strong', {}, personIn(m.shop) || 'Name not printed'),
             h('b', {}, `${m.amount > 0 ? '+' : ''}${(m.currency === 'USD' ? dollars : money)(m.amount)}`),
-            h('em', {}, `${shortDay(m.day, true)} · ${bankName(m.account.split(':')[0])}`),
+            h(
+              'em',
+              {},
+              [shortDay(m.day, true), bankName(m.account.split(':')[0]), m.receipt && inShort(m.receipt)]
+                .filter(Boolean)
+                .join(' · '),
+            ),
           ),
         ),
       ),
@@ -854,6 +866,13 @@ function update() {
         (state.documents ?? [])
           .map((d) => ({ ref: d.ref, statement: book.facts.statements.find((s) => s.ref === d.ref) }))
           .filter((d) => d.statement),
+      purchases: (book) => toLookFor(book.movements, state.receipts, { from: firstDay() }),
+      keepReceipts: async (found, asked) => {
+        const kept = (state.receipts ??= { found: {}, looked: {} });
+        Object.assign(kept.found, found);
+        for (const key of settled(asked, found, today)) kept.looked[key] = true;
+        await save();
+      },
       save: saveBook,
       backup: downloadBackup,
       touch: resetIdle,

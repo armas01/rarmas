@@ -4,6 +4,7 @@ import { h, money, shortDay } from './dom.js';
 import { explained, partsOf, saving, sum } from './flows.js';
 import { change, inside, usual } from './insights.js';
 import { brief, color, history, lane, reading, share, strip } from './measure.js';
+import { inShort } from './receipts.js';
 import { nameOfMonth, spanOf, titleOf } from './periods.js';
 
 export const FLOWS = { in: 'Came in', spend: 'Spent', inv: 'Invested' };
@@ -237,6 +238,7 @@ export function entry(e, open) {
     shortDay(e.day, true),
     e.account ? bankName(e.account.split(':')[0]) : 'On your payslip',
     e.row?.paidBack > 0 && `${money(e.row.paidBack)} paid back`,
+    e.row?.receipt && inShort(e.row.receipt),
     e.refund && 'refund',
     shop && shop !== e.who && shop,
   ];

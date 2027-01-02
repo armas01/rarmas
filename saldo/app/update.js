@@ -1,4 +1,4 @@
-// The pop-up: one path, nine steps, and a tray with one slip for each statement.
+// The pop-up: one path, ten steps, and a tray with one slip for each statement.
 import { h, shortDay } from './dom.js';
 import { createDrive } from './drive.js';
 import { createEngine } from './engine.js';
@@ -88,6 +88,8 @@ export function openUpdate(app) {
     hash: app.hash,
     known: app.known,
     toFile: app.toFile,
+    purchases: app.purchases,
+    keepReceipts: app.keepReceipts,
     engine,
     stored: app.stored,
     save: app.save,
@@ -142,7 +144,12 @@ export function openUpdate(app) {
       {},
       `Not supported yet: statements from ${NAMES.filter((n) => !SUPPORTED.some(([s]) => s === n)).join(', ')}. They are not looked for until Saldo can read them.`,
     ),
-    h('p', {}, 'Emails from anyone else are never opened.'),
+    h(
+      'p',
+      {},
+      h('strong', {}, 'Receipts'),
+      ': emails that carry the exact amount of one of your purchases, around its day. Promotions are left out, and no other email is opened.',
+    ),
   );
   const live = h('p', { class: 'sr', role: 'status' });
   const notes = h('div', { class: 'notes' });

@@ -31,6 +31,12 @@ notices = [
     ('info@mercadopago.cl', 'Pago aprobado en TIENDA UNO', 'Pagaste $ 45.990 con tu tarjeta de crédito', D(2)),
     ('reply@info.bice.cl', 'Hicimos la transferencia', 'Monto $5.000 desde tu cuenta corriente', D(17)),
 ]
+# What shops email. Only found by the amount of a purchase.
+receipts = [
+    ('pedidos@tiendauno.cl', 'Tu pedido 1001 está confirmado', '<h2>Tu pedido</h2><p>Lámpara de mesa</p><p>Cantidad: 1</p><p>$30.000</p><p>Ampolleta cálida</p><p>Cantidad: 2</p><p>$12.000</p><p>Subtotal $42.000</p><p>Envío $3.990</p><p>Total $45.990</p>', D(2)),
+    ('ofertas@otra.cl', 'Zapatillas', '<p>Zapatillas desde $45.990</p>', D(3)),
+    ('pedidos@falsa.cl', 'Tu pedido', '<p>Otra cosa</p><p>$45.990</p><p>Total</p><p>$45.990</p>', D(2)),
+]
 # A layout nobody has seen before, a bill from a sender that is not an institution, and a market report from one that is.
 AURORA = '\n'.join(['BANCO AURORA DEL SUR', 'ESTADO DE CUENTA   CUENTA VISTA DIGITAL', 'Titular: Ana Soto Prueba      N cuenta 00-123-98765', 'Periodo: 01/11/2026 - 30/11/2026', 'Saldo inicial      250.000',
                     'Fecha   Detalle                         Cargo        Abono       Saldo', '03/11   COMPRA JUMBO BILBAO             45.300                   204.700', '07/11   TRANSFERENCIA DE PEDRO ROJAS                 80.000      284.700',
@@ -89,4 +95,6 @@ def make():
     # By hand or from Drive: a payslip whose net pay is one of the deposits, and a card statement that came by no email.
     put('payslip', L.PAYSLIP.replace('1.800.000', '1.250.000').replace('2.550.000', '2.000.000'), changed('PAYSLIP', ('1800000', '1250000')))
     put('byhand', L.SANTANDER_CARD.replace('0000', '7070'), changed('SANTANDER_CARD', ('"ending": "0000"', '"ending": "7070"'), ('"Santander"', '"Banco Lejano"'), ('WorldMember Visa', 'Visa Signature')))
-    return json.dumps({'rut': RUT, 'messages': messages, 'files': files, 'told': told, 'extra': extra, 'pension': pension}, ensure_ascii=False)
+    shops = [mail(sender, subject, body, when=when, id=f'e{i:07x}', auth='mx.google.com; dmarc=fail header.from=falsa.cl' if 'falsa' in sender else None)
+             for i, (sender, subject, body, when) in enumerate(receipts)]
+    return json.dumps({'receipts': shops, 'rut': RUT, 'messages': messages, 'files': files, 'told': told, 'extra': extra, 'pension': pension}, ensure_ascii=False)

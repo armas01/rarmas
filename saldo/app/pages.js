@@ -1,4 +1,5 @@
 // To do: what Saldo needs from you, one question at a time.
+import { inShort } from './receipts.js';
 import { bankName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { h, money, shortDay } from './dom.js';
@@ -47,7 +48,7 @@ export function shopsView(report, name, worth) {
             h(
               'span',
               { class: 'quiet' },
-              `${plural(s.times, 'purchase')}, ${money(s.total)}, last on ${shortDay(s.last.day)}`,
+              `${plural(s.times, 'purchase')}, ${money(s.total)}, last on ${shortDay(s.last.day)}${s.receipt ? `. Receipt: ${inShort(s.receipt)}` : ''}`,
             ),
           ),
           h(

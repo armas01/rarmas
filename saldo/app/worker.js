@@ -26,6 +26,10 @@ const work = {
   message: ({ raw }) => JSON.parse(run.message(JSON.stringify(raw))),
   file: ({ ref, bytes, password }) => JSON.parse(run.file(ref, bytes, password ?? null)),
   read: ({ ref }) => JSON.parse(run.read(ref)),
+  receipt: ({ raw, amount, currency }) =>
+    JSON.parse(
+      py.pyimport('json').dumps(py.pyimport('saldo.receipts').read_receipt(py.toPy(raw), amount, currency)),
+    ),
   finish: () => JSON.parse(run.finish()),
 };
 

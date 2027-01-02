@@ -63,7 +63,7 @@ function setup(over = {}) {
   return { run, log, deps, states: () => run.steps.map((s) => s.state) };
 }
 
-test('goes once through the nine steps, in order', async () => {
+test('goes once through the ten steps, in order', async () => {
   const { run, log, states } = setup();
   assert.deepEqual(STEPS, [
     'Connect Google',
@@ -75,9 +75,10 @@ test('goes once through the nine steps, in order', async () => {
     'Work out accounts',
     'Save encrypted',
     'File in Drive',
+    'Find receipts',
   ]);
   assert.equal(await run.go(), true);
-  assert.deepEqual(states(), Array(9).fill('done'));
+  assert.deepEqual(states(), Array(10).fill('done'));
   assert.deepEqual(log, [
     'connect',
     'start',
@@ -112,6 +113,7 @@ test('a failure stops there, saves nothing and continues from that step', async 
     'done',
     'done',
     'failed',
+    'waiting',
     'waiting',
     'waiting',
     'waiting',
@@ -460,4 +462,42 @@ test('with nothing ticked nothing is asked of Gmail', async () => {
   const s = setup({ plan: () => ({ have: 0, missing: [], searches: [] }) });
   assert.equal(await s.run.go(), true);
   assert.ok(!s.log.some((l) => l.startsWith('messages')));
+});
+
+test('receipts are looked for last, by amount, and a fault there loses nothing', async () => {
+  const purchases = () => [
+    { key: 'a', day: 20600, amount: 45990, currency: 'CLP' },
+    { key: 'b', day: 20601, amount: 9.99, currency: 'USD' },
+  ];
+  const kept = [];
+  const queries = [];
+  const receipt = { mail: 'r1', day: 20600, items: [{ name: 'Lamp', price: 45990 }], subject: 'Order' };
+  const over = {
+    purchases,
+    keepReceipts: async (found, asked) => kept.push([found, asked.map((a) => a.key).sort()]),
+  };
+  const s = setup(over);
+  const mail = s.deps.gmail;
+  s.deps.gmail = async (path, ...rest) => {
+    const q = new URLSearchParams(path.split('?')[1]).get('q') ?? '';
+    if (!q.includes('"')) return mail(path, ...rest);
+    queries.push(q);
+    return q.includes('45.990') ? { messages: [{ id: 'r1' }] } : {};
+  };
+  s.deps.engine.receipt = async (raw, p) => (p.key === 'a' && raw.id === 'r1' ? receipt : null);
+  assert.equal(await s.run.go(), true);
+  assert.deepEqual(kept, [[{ a: receipt }, ['a', 'b']]]);
+  assert.equal(s.run.steps[9].text, '1 receipt found for 2 purchases, 1 with what you bought');
+  assert.match(queries[0], /^\{"45\.990" "45,990" "45990"\} after:/);
+  assert.ok(s.log.includes('save'));
+
+  const broken = setup(over);
+  const fine = broken.deps.gmail;
+  broken.deps.gmail = async (path, ...rest) => {
+    if (path.includes('%22')) throw Error('Gmail is not answering.');
+    return fine(path, ...rest);
+  };
+  assert.equal(await broken.run.go(), true);
+  assert.equal(broken.run.steps[9].state, 'notes');
+  assert.deepEqual(kept.at(-1), [{}, []]);
 });

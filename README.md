@@ -117,6 +117,8 @@ Rules that keep it safe: the Google token never enters the Python worker; the wo
 
 **Payslips.** `payslip.py` reads them from `Personal/payslips` and uses one only when earnings less deductions give what was paid. ESPP is taken before the pay reaches the bank: it counts as pay and as invested. Wellbeing inside the pay pays back the gym.
 
+**Receipts.** The last step of an update looks for what shops emailed about each purchase, by searching Gmail for its exact amount around its day (`receipts.js`). One reader serves every shop (`receipts.py`): it lists what was bought only when the names and amounts add up to the purchase, and otherwise shows just who wrote. Promotions, banks and senders that are not who they say are left out. A receipt never adds a movement or changes an amount. Each email goes with one purchase, and a purchase older than ten days is looked for once.
+
 **Your own money moving is not spending.** A transfer is yours when its other side is in another account Saldo reads (`_mark_own` in `ledger.py`), when it carries your own name as your statements print it (`_mark_mine`), when BICE prints your ID number on both sides, or when you said so (`state.money.ownTo`).
 
 **The flow.** Update, To do, This month. `flow.js` decides what Saldo needs from you, in the order that changes the figures most; `pages.js` draws both and `charts.js` the pictures. Something owed to you (`state.money.owed`) stays your spend until it arrives.

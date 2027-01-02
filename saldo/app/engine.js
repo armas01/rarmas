@@ -73,6 +73,8 @@ export function createEngine({ previous, today, secrets, leftOut = () => [] }) {
     },
     /** { state }: read, unsupported, mismatch (it does not add up) or other (not a statement). */
     read: (ref) => call('read', { ref }),
+    /** What an email says was bought, or null when it is not the receipt of that purchase. */
+    receipt: (raw, { amount, currency }) => call('receipt', { raw, amount, currency }),
     finish: () => call('finish'),
     stop: () => end('cancelled'),
   };

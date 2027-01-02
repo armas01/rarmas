@@ -8,11 +8,17 @@ import { asOwner, mockSupabase, seedSession } from './helpers/owner';
 const box = JSON.parse(readFileSync('saldo/tests/mailbox.json', 'utf8')) as {
   rut: string;
   messages: { id: string }[];
+  receipts: { id: string }[];
   extra: { id: string }[];
   pension: { id: string }[];
   told: Record<string, unknown>;
   files: Record<string, string>;
 };
+/** Everything an invented email says, as Gmail's search sees it. */
+const textOf = (m: object) =>
+  [...JSON.stringify(m).matchAll(/"data":"([^"]+)"/g)]
+    .map((x) => Buffer.from(x[1]!, 'base64url').toString())
+    .join(' ');
 const PASS = 'an invented passphrase';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
@@ -91,13 +97,19 @@ async function fakeGmail(
     if (status) return route.fulfill({ status, json: {}, headers: cors });
     const [, id, attachment] = path.split('/');
     // As Gmail does: it goes by the name of the file, and not by what it is.
+    const amounts = [
+      ...(new URL(route.request().url()).searchParams.get('q') ?? '').matchAll(/"([\d.,]+)"/g),
+    ].map((x) => x[1]!);
+    const everything = [...messages, ...box.receipts];
     const named = /filename:pdf/.test(new URL(route.request().url()).searchParams.get('q') ?? '');
-    const found = messages.filter((m) => !named || /"filename":"[^"]*\.pdf"/.test(JSON.stringify(m)));
+    const found = (
+      amounts.length ? everything.filter((m) => amounts.some((a) => textOf(m).includes(a))) : messages
+    ).filter((m) => !named || /"filename":"[^"]*\.pdf"/.test(JSON.stringify(m)));
     const json = !id
       ? { messages: found.map((m) => ({ id: m.id })) }
       : attachment
         ? { data: box.files[id] }
-        : messages.find((m) => m.id === id);
+        : everything.find((m) => m.id === id);
     return route.fulfill({ json, headers: cors });
   });
   const drive = await fakeDrive(context, files);
@@ -245,6 +257,43 @@ test('one button goes from Gmail to accounts, cards and balances', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('receipts that shops email say what was bought, and add no spending', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { asked } = await fakeGmail(context);
+  await open(page);
+  await fullRun(page);
+  await expect(step(page, 'Find receipts')).toContainText('1 receipt found for');
+  await expect(step(page, 'Find receipts')).toContainText('1 with what you bought');
+  await page.getByRole('button', { name: 'See my accounts' }).click();
+  await page.keyboard.press('/');
+  await page.fill('#search', 'ampolleta');
+  await expect(page.locator('.entry')).toHaveCount(1);
+  await expect(page.locator('.entry')).toContainText('Lámpara de mesa and 1 more');
+  await money(page, '2026-12');
+  await expect(say(page)).toBeVisible();
+  await page.evaluate(() => (location.hash = '#money/2026-12/M/spend/Unclear'));
+  await page.locator('.entry', { hasText: 'Lámpara de mesa' }).first().click();
+  const receipt = page.getByRole('region', { name: 'What you bought' });
+  await expect(receipt).toContainText('Ampolleta cálida');
+  await expect(receipt).toContainText('$12.000');
+  await expect(receipt).toContainText('Envío');
+  await expect(receipt.getByRole('link', { name: 'Open the email' })).toHaveAttribute(
+    'href',
+    /^https:\/\/mail\.google\.com\//,
+  );
+  await clean(page);
+  await page.keyboard.press('Escape');
+  // Found once: the next update does not read that email again.
+  const before = asked.filter((p) => p === '/e0000000').length;
+  expect(before).toBe(1);
+  await page.click('nav a[href="#accounts"]');
+  await page.click('#update');
+  await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
+  expect(asked.filter((p) => p === '/e0000000').length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('it survives a lock, and a second update adds nothing', async ({ page, context }) => {
   await fakeGmail(context);
   await open(page);
@@ -286,13 +335,16 @@ test('when Google access expires halfway it reconnects and carries on', async ({
   await open(page);
   await page.click('#update');
   await expect(step(page, 'Open them')).toContainText('Google access expired');
-  const read = gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length;
+  const statements = () => gmail.asked.filter((p) => box.messages.some((m) => p === `/${m.id}`));
+  const read = new Set(statements()).size;
+  expect(statements()).toHaveLength(read);
   expired = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await giveRut(page);
   await expect(page.getByRole('button', { name: 'See my accounts' })).toBeVisible();
   expect(gmail.signins()).toBe(2);
-  expect(gmail.asked.filter((p) => /^\/[^/]+$/.test(p)).length).toBe(read);
+  // Each once, before and after. One more is a payment notice that a receipt's search finds too.
+  expect(statements().length - read).toBeLessThanOrEqual(1);
 });
 
 for (const [name, path] of [
@@ -1140,7 +1192,8 @@ test('Gmail is asked only for the accounts you tick, and only around the dates t
   const queries: string[] = [];
   page.on('request', (r) => {
     const q = new URL(r.url()).searchParams.get('q');
-    if (r.method() === 'GET' && r.url().includes('gmail') && q) queries.push(q);
+    // Receipts are looked for by amount, in quotes.
+    if (r.method() === 'GET' && r.url().includes('gmail') && q && !q.includes('"')) queries.push(q);
   });
   const gmail = await fakeGmail(context);
   await open(page, '2027-01-05', true);

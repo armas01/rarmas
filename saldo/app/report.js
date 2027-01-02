@@ -343,6 +343,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         not: settled?.not ?? [],
         own: value - paid,
         dollars: m.currency === 'CLP' ? 0 : Math.abs(m.amount),
+        receipt: m.receipt ?? null,
       });
       const c = categories.get(name) ?? categories.get('Unclear');
       c.bought += value;
