@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { explained, flowsOf, partsOf, personIn, saving, sendersToAsk, sum } from '../../app/flows.js';
+import { explained, flowsOf, partsOf, personIn, saving, sum } from '../../app/flows.js';
 import { spanOf, stepped, titleOf } from '../../app/periods.js';
 
 const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -42,13 +42,14 @@ const all = (list, flow, months) =>
 
 test('pay counts in its month, also when it arrives after it ends, with ESPP as pay and as invested', () => {
   const f = flows([m('2026-12-01', 'credit', 2000000, { shop: 'EMPRESA UNO' })], { payslips: [slip] });
-  assert.equal(sum(all(f.list, 'in', ['2026-11'])), 2170000); // 2.000.000, less 30.000 of wellbeing, and 200.000 of ESPP
+  assert.equal(sum(all(f.list, 'in', ['2026-11'])), 2200000); // 2.000.000, and 200.000 of ESPP
   assert.equal(sum(all(f.list, 'inv', ['2026-11'])), 200000);
   assert.deepEqual(
     partsOf(all(f.list, 'in'), ['in', 'Pay']).map((p) => [p.name, p.value]),
     [
       ['Empresa Uno SpA', 1970000],
       ['ESPP shares', 200000],
+      ['Wellbeing', 30000],
     ],
   );
   assert.equal(all(f.list, 'in', ['2026-12']).length, 0);
@@ -88,46 +89,25 @@ test('every kind of money has one place', () => {
   ]);
 });
 
-test('a deposit that pays you back is not money coming in: it already lowered what you spent', () => {
+test('whatever someone sends you is money that came in, and a purchase counts whole', () => {
   const list = [
     m('2026-11-02', 'purchase', -80000, { shop: 'SUSHI', account: CARD }),
-    m('2026-12-03', 'transfer', 50000, { shop: 'Ana Soto' }),
-    m('2026-12-09', 'transfer', 20000, { shop: 'Ana Soto' }),
+    m('2026-11-03', 'transfer', 50000, { shop: 'Ana Soto' }),
+    m('2026-11-09', 'transfer', 20000, { shop: 'Luis Prueba' }),
   ];
-  const money = { paidBack: { [list[0].key]: 50000 }, backBy: { [list[0].key]: 'Ana' } };
-  const f = flows(list, { money });
-  assert.equal(sum(all(f.list, 'spend')), 30000);
-  assert.deepEqual(
-    all(f.list, 'in').map((e) => e.value),
-    [20000],
-  ); // only what paid nothing back
-  assert.deepEqual(
-    f.back.map((d) => d.amount),
-    [50000],
-  );
-  // And your word on a deposit wins.
-  const said = flows(list, { money: { ...money, deposits: { [list[2].key]: 'mine' } } });
-  assert.equal(all(said.list, 'in').length, 0);
-});
-
-test('money you said pays you back lowers what you spent, also when no purchase is marked', () => {
-  const list = [
-    m('2026-11-01', 'credit', 1000000, { shop: 'EMPRESA UNO' }),
-    m('2026-11-02', 'purchase', -80000, { shop: 'SUSHI', account: CARD }),
-    m('2026-11-05', 'purchase', -30000, { shop: 'PIZZA', account: CARD }),
-    m('2026-11-09', 'transfer', 60000, { shop: 'Transf de Ana Soto' }),
-  ];
-  const payers = ['empresa uno'];
-  const f = flows(list, { money: { payers, senders: { 'ana soto': 'back' } } });
-  assert.equal(sum(all(f.list, 'in')), 1000000);
-  assert.equal(sum(all(f.list, 'spend')), 50000);
-  assert.equal(explained(f, ['2026-11']).rest, 0);
-  // A purchase already marked as paid back is not lowered twice, with or without a name.
-  for (const backBy of [{}, { [list[1].key]: 'Ana' }, { [list[1].key]: 'friends' }]) {
-    const paidBack = { [list[1].key]: 40000 };
-    const marked = flows(list, { money: { payers, senders: { 'ana soto': 'back' }, paidBack, backBy } });
-    assert.equal(sum(all(marked.list, 'spend')), 50000);
-    assert.equal(explained(marked, ['2026-11']).rest, 0);
+  // Answers from an earlier Saldo about being paid back change nothing.
+  const old = {
+    paidBack: { [list[0].key]: 50000 },
+    owed: { [list[0].key]: { amount: 9, by: '' } },
+    rules: [{ category: 'Eating out and delivery', by: '' }],
+    senders: { 'ana soto': 'back', 'luis prueba': 'mine' },
+  };
+  for (const money of [{}, old]) {
+    const f = flows(list, { money });
+    assert.equal(sum(all(f.list, 'spend')), 80000);
+    // Only what you said was already yours stays out.
+    assert.equal(sum(all(f.list, 'in')), money.senders ? 50000 : 70000);
+    assert.equal(explained(f, ['2026-11']).rest, 0);
   }
 });
 
@@ -173,25 +153,20 @@ test('each level adds up to the one above, in any period', () => {
   );
 });
 
-test('what was kept is explained by the accounts, the cards and what was paid back in another month', () => {
-  const list = [
-    m('2026-11-01', 'credit', 1000000, { shop: 'EMPRESA UNO' }),
-    m('2026-11-02', 'purchase', -80000, { shop: 'SUSHI', account: CARD }),
-    m('2026-11-20', 'invest', -300000, { shop: 'Fintual' }),
-    m('2026-12-03', 'transfer', 80000, { shop: 'Ana Soto' }),
-  ];
-  const f = flows(list, {
-    money: {
-      payers: ['empresa uno'],
-      paidBack: { [list[1].key]: 80000 },
-      backBy: { [list[1].key]: 'Ana Soto' },
-    },
-  });
+test('what was kept is explained by the accounts and the cards', () => {
+  const f = flows(
+    [
+      m('2026-11-01', 'credit', 1000000, { shop: 'EMPRESA UNO' }),
+      m('2026-11-02', 'purchase', -80000, { shop: 'SUSHI', account: CARD }),
+      m('2026-11-20', 'invest', -300000, { shop: 'Fintual' }),
+      m('2026-12-03', 'transfer', 80000, { shop: 'Ana Soto' }),
+    ],
+    { money: { payers: ['empresa uno'] } },
+  );
   const nov = explained(f, ['2026-11']);
-  assert.deepEqual([nov.kept, nov.cash, nov.cards, nov.back, nov.rest], [700000, 700000, -80000, 80000, 0]);
+  assert.deepEqual([nov.kept, nov.cash, nov.cards, nov.rest], [620000, 700000, -80000, 0]);
   const dec = explained(f, ['2026-12']);
-  assert.deepEqual([dec.kept, dec.cash, dec.back, dec.rest], [0, 80000, -80000, 0]);
-  assert.equal(explained(f, ['2026-11', '2026-12']).rest, 0);
+  assert.deepEqual([dec.kept, dec.cash, dec.rest], [80000, 80000, 0]);
 });
 
 test('periods', () => {
@@ -230,24 +205,4 @@ test('the name inside what a bank prints', () => {
     'Ana Soto',
     'Aguas Andinas',
   ]);
-});
-
-test('who sent you money is asked once, the largest first, and the answer covers every deposit', () => {
-  const list = [
-    m('2026-10-02', 'transfer', 500000, { shop: 'Transf de Ana Soto' }),
-    m('2026-11-02', 'transfer', 300000, { shop: 'TRANSF. DE ANA SOTO' }),
-    m('2026-11-03', 'transfer', 400000, { shop: 'Transf de Luis Prueba' }),
-    m('2026-11-04', 'transfer', 100, { shop: 'Transf de Nadie' }),
-  ];
-  const asked = sendersToAsk(flows(list));
-  assert.deepEqual(
-    asked.map((s) => [s.name, s.times, s.total]),
-    [
-      ['Ana Soto', 2, 800000],
-      ['Luis Prueba', 1, 400000],
-    ],
-  );
-  const money = { senders: { [asked[0].key]: 'back', [asked[1].key]: 'in' } };
-  const f = flows(list, { money });
-  assert.deepEqual([sendersToAsk(f, money).length, sum(all(f.list, 'in')), f.back.length], [0, 400100, 2]);
 });

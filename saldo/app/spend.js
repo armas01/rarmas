@@ -68,34 +68,6 @@ export function askPay(candidates, choose) {
   );
 }
 
-export const purchase = (r, open, rank) =>
-  h(
-    'li',
-    {},
-    h(
-      'button',
-      { type: 'button', class: 'purchase', 'data-key': r.key, onclick: (e) => open(r, e.currentTarget) },
-      rank && h('span', { class: 'rank' }, String(rank)),
-      h(
-        'span',
-        { class: 'about' },
-        h('strong', {}, nameOf(r)),
-        h(
-          'span',
-          { class: 'quiet' },
-          [
-            shortDay(r.day, true),
-            r.category,
-            r.dollars > 0 && dollars(r.dollars),
-            r.paidBack > 0 && `${money(r.paidBack)} paid back`,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-        ),
-      ),
-      h('b', {}, money(r.own)),
-    ),
-  );
 export const sumLine = (label, value, total) =>
   h('div', { class: `row line${total ? ' total' : ''}` }, h('span', {}, label), h('b', {}, money(value)));
 
@@ -138,16 +110,8 @@ function receiptView(r) {
     ),
   );
 }
-/** What one purchase, or transfer, was. `save` receives { category, always, paidBack, notSpending, ownTo }. */
+/** What one purchase, or transfer, was. `save` receives { category, always, notSpending, ownTo }. */
 export function purchaseSheet(r, { save, close, sent }) {
-  const back = h('input', {
-    id: 'paidBack',
-    inputmode: 'numeric',
-    autocomplete: 'off',
-    value: r.paidBack ? String(r.paidBack) : '',
-    placeholder: '0',
-    'aria-describedby': 'paidBackHelp',
-  });
   const category = h(
     'select',
     { id: 'category' },
@@ -159,28 +123,12 @@ export function purchaseSheet(r, { save, close, sent }) {
     checked: !!r.shop && !(sent && NAMELESS.test(plain(r.shop))),
     disabled: !r.shop,
   });
-  const by = h('input', {
-    id: 'paidBy',
-    autocomplete: 'off',
-    maxlength: 40,
-    value: r.by ?? '',
-    placeholder: 'Friends, work…',
-  });
-  const error = h('p', { class: 'error', role: 'alert' });
   const submit = (e) => {
     e.preventDefault();
     if (sent) return;
-    const digits = back.value.replace(/[\s$.]/g, '');
-    if (digits && !/^\d{1,12}$/.test(digits))
-      return (error.textContent = 'Enter a whole amount in pesos, such as 25.000.');
-    if (Number(digits) > r.bought)
-      return (error.textContent = `It cannot be more than the purchase: ${money(r.bought)}.`);
     save({
       category: category.value === r.category ? null : category.value,
       always: always.checked,
-      paidBack:
-        Number(digits || 0) === r.paidBack && by.value.trim() === (r.by ?? '') ? null : Number(digits || 0),
-      by: by.value.trim(),
     });
   };
   return h(
@@ -200,11 +148,6 @@ export function purchaseSheet(r, { save, close, sent }) {
         h('label', { for: 'category' }, 'What was it?'),
         category,
         r.shop && h('label', { class: 'check', for: 'always' }, always, 'Every purchase from this shop'),
-        h('label', { for: 'paidBack' }, 'How much was paid back to you?'),
-        back,
-        h('p', { class: 'quiet', id: 'paidBackHelp' }, 'It is taken out of your own spend.'),
-        h('label', { for: 'paidBy' }, 'Who paid you back?'),
-        by,
       ],
       sent &&
         r.shop &&
@@ -214,7 +157,6 @@ export function purchaseSheet(r, { save, close, sent }) {
           always,
           `Every transfer called “${r.shop}”, before and after`,
         ),
-      error,
       h(
         'div',
         { class: 'buttons' },
@@ -266,11 +208,6 @@ export function depositSheet(d, { name, kinds, now, save, close }) {
       ),
     ),
     h('label', { class: 'check', for: 'alwaysFrom' }, always, `Every deposit from ${name}`),
-    h(
-      'p',
-      { class: 'quiet' },
-      'Money that pays you back lowers what you spent. You can also mark the purchase it paid, and it will lower that one.',
-    ),
     h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: close }, 'Cancel')),
   );
 }

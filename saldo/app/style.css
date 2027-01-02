@@ -950,7 +950,7 @@ nav {
   border-radius: 0 4px 4px 0;
   background: var(--green);
 }
-.purchases,
+
 .added {
   list-style: none;
   margin: 8px 0 0;
@@ -1197,33 +1197,6 @@ nav {
   color: var(--amber);
   font-size: 14px;
   font-weight: 600;
-}
-.said {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: 16px;
-  padding: 8px 8px 8px 16px;
-  border-radius: 12px;
-  background: var(--soft);
-  color: var(--text);
-}
-.answer {
-  margin-top: 16px;
-}
-.answer label {
-  margin: 0;
-}
-.answer div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin: 4px 0 8px;
-}
-.answer input {
-  margin: 0;
 }
 .rest {
   margin-top: 16px;
@@ -2831,36 +2804,6 @@ body > header .menu summary {
   background: var(--in);
   color: var(--on);
 }
-.page .purchase {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 60px;
-  padding: 8px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-.page .purchase:not(:has(.rank)) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.page .purchase:hover {
-  background: var(--bg);
-}
-.purchase .rank {
-  min-width: 2ch;
-  color: var(--muted);
-  font-weight: 700;
-  text-align: right;
-}
-.purchase .about > * {
-  display: block;
-}
 .page .line {
   display: flex;
   justify-content: space-between;
@@ -2871,14 +2814,6 @@ body > header .menu summary {
 }
 .page article + article {
   margin-top: 30px;
-}
-.page .headline .big {
-  margin: 0;
-  color: var(--text);
-  font-size: 44px;
-  line-height: 52px;
-  font-weight: 750;
-  letter-spacing: -1.4px;
 }
 .page .sums .amount {
   display: inline-block;
@@ -2915,11 +2850,6 @@ body > header .menu summary {
 }
 .page > h1:not(.say) {
   margin-top: 18px;
-}
-.page .headline button.link {
-  padding: 0;
-  border: 0;
-  text-align: left;
 }
 .page .say button.kept {
   color: inherit;

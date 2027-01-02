@@ -4,30 +4,24 @@ import { bankName } from './banks.js';
 import { CATEGORIES } from './categories.js';
 import { h, money, shortDay } from './dom.js';
 import { changedSince, shopsToName, unclearShops } from './flow.js';
-import { askPay, monthName, nameOf, plural } from './spend.js';
-import { review } from './reimbursed.js';
+import { askPay, monthName, plural } from './spend.js';
 
-const SENDERS_AT_ONCE = 8;
 const SHOPS_AT_ONCE = 6;
 const TITLES = {
   changed: 'A month you closed has changed',
   locked: 'Open locked statements',
   pay: 'Find your pay',
-  senders: 'Say what people sent you money for',
-  arrived: 'Money you were owed arrived',
-  back: 'Find what was paid back',
   unclear: 'Name unclear shops',
   bring: 'Get a statement no one sends you',
   missing: 'Add missing statements',
 };
 /** What a deposit can be: [as it is kept, in words]. */
 export const SENT = [
-  ['in', 'Money for me'],
-  ['back', 'It pays me back'],
+  ['in', 'Money that came in'],
   ['mine', 'My own money'],
   ['pay', 'My pay'],
 ];
-const titleOf = (t) => (t.month ? `${TITLES[t.kind]} in ${monthName(t.month)}` : TITLES[t.kind]);
+const titleOf = (t) => TITLES[t.kind];
 
 /** Shops nobody could name, the dearest first. One answer settles each. With `worth` 0, all of them. */
 export function shopsView(report, name, worth) {
@@ -106,67 +100,6 @@ export function todoPage(app) {
       h('button', { type: 'button', class: 'primary', onclick: app.update }, 'Update my accounts'),
     ],
     pay: () => askPay(app.candidates, app.choosePay),
-    senders: () => [
-      h(
-        'p',
-        {},
-        'Until you say, it counts as money that came in. One answer covers every deposit from that person, past and future.',
-      ),
-      h(
-        'ul',
-        { class: 'shops' },
-        app.senders.slice(0, SENDERS_AT_ONCE).map((s) =>
-          h(
-            'li',
-            {},
-            h(
-              'span',
-              { class: 'about' },
-              h('strong', {}, s.name),
-              h(
-                'span',
-                { class: 'quiet' },
-                `${plural(s.times, 'deposit')}, ${money(s.total)}, last on ${shortDay(s.last, true)}`,
-              ),
-            ),
-            h(
-              'select',
-              {
-                'aria-label': `What is the money from ${s.name}?`,
-                onchange: (e) => e.target.value && app.nameSender(s.key, e.target.value),
-              },
-              h('option', { value: '' }, 'Choose…'),
-              SENT.map(([value, label]) => h('option', { value }, label)),
-            ),
-          ),
-        ),
-      ),
-    ],
-    arrived: () =>
-      now.every.owed.rows
-        .filter((r) => r.arrived)
-        .map((r) =>
-          h(
-            'div',
-            { class: 'ask' },
-            h(
-              'p',
-              {},
-              `${r.arrived.shop || 'Someone'} sent you ${money(r.arrived.amount)} on ${shortDay(r.arrived.day)}. ${r.by || 'Someone'} owed you that for ${nameOf(r)}. Is it the same money?`,
-            ),
-            h(
-              'div',
-              {},
-              h(
-                'button',
-                { type: 'button', class: 'primary', onclick: () => app.arrived(r, true) },
-                'Yes, paid back',
-              ),
-              h('button', { type: 'button', onclick: () => app.arrived(r, false) }, 'No, something else'),
-            ),
-          ),
-        ),
-    back: () => review(app.review),
     unclear: () => shopsView(report, app.nameShop),
     bring: () => [
       h('p', {}, 'These do not come by themselves, and a new one should be out.'),
@@ -233,13 +166,6 @@ export function todoPage(app) {
         { class: 'clear' },
         h('h2', {}, 'Nothing needs you'),
         h('p', {}, 'Your figures are as complete as your statements allow.'),
-        app.review.state.says &&
-          h(
-            'p',
-            { class: 'said', role: 'status' },
-            app.review.state.says,
-            h('button', { type: 'button', onclick: app.review.undo }, 'Undo'),
-          ),
         h('a', { class: 'link', href: '#money' }, 'See your money'),
       ),
     );
@@ -270,7 +196,7 @@ export function todoPage(app) {
       h(
         'section',
         { class: 'now', 'aria-label': titleOf(current) },
-        current.kind !== 'back' && h('h2', {}, titleOf(current)),
+        h('h2', {}, titleOf(current)),
         views[current.kind](),
         list.length > 1 &&
           h(

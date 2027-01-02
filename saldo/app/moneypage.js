@@ -1,5 +1,6 @@
 // The Money page: how much came in and from whom, what was spent, what was invested. And the inside of each part, down to one movement.
 import { bankName } from './banks.js';
+import { MAINTENANCE, RECURRING } from './categories.js';
 import { h, money, shortDay } from './dom.js';
 import { explained, partsOf, saving, sum } from './flows.js';
 import { change, inside, usual } from './insights.js';
@@ -33,11 +34,11 @@ function payers(list) {
   return [...by.values()].sort((a, b) => b.value - a.value);
 }
 
-function rows(items, flow, total, { go, all, showAll, limit, about }) {
+function rows(items, flow, total, { go, all, showAll, limit, about, always = [] }) {
   const mixed = items.some((x) => x.value < 0);
   const top = Math.max(1, ...items.map((x) => Math.abs(x.value)));
-  const shown = all ? items : items.slice(0, limit);
-  const rest = items.slice(shown.length);
+  const shown = all ? items : items.filter((x, i) => i < limit || always.includes(x.name));
+  const rest = items.filter((x) => !shown.includes(x));
   return h(
     'ul',
     { class: 'rows' },
@@ -73,7 +74,7 @@ function rows(items, flow, total, { go, all, showAll, limit, about }) {
   );
 }
 
-/** app: { data: { list, closed }, flows, at: { month, unit, path }, go, months, all, showAll, openEntry, later } */
+/** app: { data: { list, closed }, flows, at: { month, unit, path }, go, months, all, showAll, openEntry } */
 export function moneyPage(app) {
   const { data, at, go } = app;
   const months = spanOf(at.month, at.unit);
@@ -217,7 +218,7 @@ export function moneyPage(app) {
       ),
       h('p', { class: 'fig' }, complete || flow === 'spend' ? money(value) : 'Not known yet'),
       h('p', { class: 'quiet why' }, change(data, [flow], at)),
-      items.length > 0 && rows(items, flow, value, { ...app, limit: 5 }),
+      items.length > 0 && rows(items, flow, value, { ...app, limit: 5, always: [RECURRING, MAINTENANCE] }),
     );
   };
   return [
@@ -227,7 +228,6 @@ export function moneyPage(app) {
     reading(box, came ? total / came : 1, came ? 'what came in' : 'all of it'),
     byMonth,
     h('div', { class: 'cols' }, column('in'), column('spend'), column('inv')),
-    app.later,
   ];
 }
 
@@ -237,7 +237,6 @@ export function entry(e, open) {
   const bits = [
     shortDay(e.day, true),
     e.account ? bankName(e.account.split(':')[0]) : 'On your payslip',
-    e.row?.paidBack > 0 && `${money(e.row.paidBack)} paid back`,
     e.row?.receipt && inShort(e.row.receipt),
     e.refund && 'refund',
     shop && shop !== e.who && shop,
@@ -437,12 +436,6 @@ export function savedPage(app) {
           ? 'You owe this much more than before. You will pay it later.'
           : 'You owe this much less than before.',
       ),
-      x.back !== 0 &&
-        line(
-          'Paid back to you',
-          x.back,
-          'It already lowered what you spent, and reached your accounts in another month, or not yet.',
-        ),
       x.moving !== 0 &&
         line(
           'On its way',

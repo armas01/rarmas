@@ -21,12 +21,12 @@ const KNOWN = [
     /uber|cabify|didi|metro\b|\bbip\b|estaciona|parking|autopista|tag\b|costanera norte|vespucio|\btaxi/,
   ],
   [
-    'Motorcycle and car',
+    'Maintenance',
     /\bmoto\b|motocic|yamaha|honda|neumatic|lubricant|taller mec|revision tecnica|permiso de circ/,
   ],
   ['Travel', /latam ?air|\blatam\b|sky ?air|jetsmart|airbnb|booking|hotel|hostal|despegar|turbus|pullman/],
   [
-    'Subscriptions',
+    'Recurring and subscriptions',
     /netflix|spotify|prime video|disney|\bhbo\b|\bmax\.com|youtube|icloud|apple\.com|google ?\*|openai|anthropic|claude|github|microsoft|adobe|patreon/,
   ],
   ['Gym and supplements', /gimnasio|\bgym\b|smart ?fit|crossfit|sportlife|suplement|protein|creatin/],

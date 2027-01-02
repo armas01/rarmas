@@ -2,7 +2,7 @@
 // Pure functions over the pipeline's book and your decisions. Every table adds up to the total it shows.
 import { bankName, typeName } from './banks.js';
 import { isValued } from './ledger.js';
-import { categoryOf, CATEGORIES, plain, shopKey } from './categories.js';
+import { categoryOf, CATEGORIES, everyMonth, plain, shopKey } from './categories.js';
 
 export const TOP = 25;
 const TOP_OF_MONTH = 5;
@@ -13,7 +13,6 @@ const TERMS = [
   'wellbeing',
   'gross',
   'refunds',
-  'paidBack',
   'ownCard',
   'sent',
   'fees',
@@ -103,60 +102,14 @@ export function wholePurchases(movements) {
 
 const zero = () => Object.fromEntries(TERMS.map((t) => [t, 0]));
 function close(x) {
-  x.ownCard = x.gross - x.refunds - x.paidBack;
+  x.ownCard = x.gross - x.refunds;
   x.spend = x.ownCard + x.sent + x.fees;
   x.saved = x.pay - x.spend;
   x.rate = x.pay > 0 ? x.saved / x.pay : null;
   return x;
 }
 
-const OWED_FOR = 120; // days to wait for money someone owes you
-const GYM = 'Gym and supplements';
-const LOOK_BACK = 60; // days before a payslip's month in which the gym it pays back was paid
-
-/** What was paid back of each purchase: your word first, then your rules, then the wellbeing on your payslips. */
-function settle(purchases, money, payslips) {
-  const out = new Map();
-  for (const p of purchases) {
-    const said = decided(p, money.paidBack);
-    const rule = (money.rules ?? []).find((r) =>
-      r.category ? r.category === p.category : shopKey(p.shop).includes(r.shop),
-    );
-    if (said > 0)
-      out.set(p.key, { amount: Math.min(p.value, said), by: decided(p, money.backBy) ?? '', why: 'you' });
-    else if (decided(p, money.owed)) {
-      const { amount, by } = decided(p, money.owed);
-      out.set(p.key, {
-        amount: 0,
-        by,
-        why: 'owed',
-        due: Math.min(p.value, amount),
-        not: decided(p, money.owed).not ?? [],
-      });
-    } else if (decided(p, money.mine)) out.set(p.key, { amount: 0, by: '', why: 'mine' });
-    else if (rule) out.set(p.key, { amount: p.value, by: rule.by, why: 'rule' });
-  }
-  const unmatched = new Map();
-  for (const slip of [...payslips].sort((a, b) => (a.month < b.month ? -1 : 1))) {
-    let left = slip.wellbeing;
-    const end = dayOf(nextMonth(slip.month));
-    const gym = purchases
-      .filter(
-        (p) => p.category === GYM && !out.has(p.key) && p.day < end && p.day >= dayOf(slip.month) - LOOK_BACK,
-      )
-      .sort((a, b) => b.day - a.day);
-    for (const p of gym) {
-      if (left <= 0) break;
-      const amount = Math.min(left, p.value);
-      out.set(p.key, { amount, by: 'Work, on your payslip', why: 'payslip' });
-      left -= amount;
-    }
-    unmatched.set(slip.month, (unmatched.get(slip.month) ?? 0) + left);
-  }
-  return { back: out, unmatched };
-}
-
-/** With `only`, the months to count. `money` holds your decisions: payers, paidBack, backBy, owed, mine, rules, notSpending, ownTo, category, shops, accepted. */
+/** With `only`, the months to count. `money` holds your decisions: payers, deposits, senders, notSpending, ownTo, category, shops, accepted. */
 export function report({ ledger, money = {}, today, from = -Infinity, only }) {
   const statements = ledger.facts?.statements ?? [];
   const payslips = Object.values(ledger.facts?.payslips ?? {});
@@ -179,9 +132,7 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       value,
       ...more,
     });
-  const categories = new Map(
-    CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, paidBack: 0, own: 0 }]),
-  );
+  const categories = new Map(CATEGORIES.map((name) => [name, { name, bought: 0, refunded: 0, own: 0 }]));
   let approximate = false;
   let unconverted = 0;
 
@@ -200,22 +151,11 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
   const isPurchase = (m) =>
     m.kind === 'purchase' || (isCard(m.account) && (m.kind === 'fee' || m.kind === 'interest'));
   // What you said of a purchase is kept under the name it has in every statement that prints one of its instalments.
-  const whole = wholePurchases(ledger.movements).map((m) => ({ ...m, key: m.keys[0] }));
-  // Settled over everything, whatever the period shown, so that one month says the same alone and among others.
-  const { back, unmatched } = settle(
-    whole
-      .filter((m) => isPurchase(m) && !m.own && !decided(m, money.notSpending))
-      .map((m) => ({
-        key: m.key,
-        keys: m.keys,
-        day: m.day,
-        shop: m.shop,
-        category: categoryOf(m, money),
-        value: m.currency === 'CLP' ? Math.abs(m.amount) : (convert(Math.abs(m.amount), m.day) ?? 0),
-      })),
-    money,
-    payslips,
+  const each = wholePurchases(ledger.movements).map((m) => ({ ...m, key: m.keys[0] }));
+  const monthly = everyMonth(
+    each.filter((m) => m.kind === 'purchase' && !m.own && m.total === Math.abs(m.amount)),
   );
+  const whole = each.map((m) => (monthly.has(m.key) ? { ...m, recurring: true } : m));
   const received = [];
   const paidSlips = new Set();
   const slipFor = (m) =>
@@ -323,11 +263,8 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
       spent(gap);
     } else if (purchase) {
       const name = categoryOf(m, money);
-      const settled = back.get(m.key);
-      const paid = settled?.amount ?? 0;
       month.gross += value;
-      month.paidBack += paid;
-      spent(value - paid);
+      spent(value);
       month.rows.push({
         key: m.key,
         keys: m.keys,
@@ -336,18 +273,12 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
         account: m.account,
         category: name,
         bought: value,
-        paidBack: paid,
-        by: settled?.by ?? '',
-        why: settled?.why ?? '',
-        due: settled?.due ?? 0,
-        not: settled?.not ?? [],
-        own: value - paid,
+        own: value,
         dollars: m.currency === 'CLP' ? 0 : Math.abs(m.amount),
         receipt: m.receipt ?? null,
       });
       const c = categories.get(name) ?? categories.get('Unclear');
       c.bought += value;
-      c.paidBack += paid;
     } else if (m.kind === 'refund' && m.amount > 0) {
       month.refunds += value;
       const category = categoryOf({ ...m, kind: 'purchase' }, money);
@@ -369,20 +300,21 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     }
   }
 
-  // ESPP never reaches the bank, and wellbeing arrives inside the pay without being pay.
+  // ESPP never reaches the bank. Wellbeing arrives inside the pay: it is money in, on a line of its own.
   for (const p of payslips) {
     const month = months.get(p.month);
     if (!month?.pay || dayOf(p.month) < from) continue;
     month.espp += p.espp;
     month.wellbeing += p.wellbeing;
-    month.pay += p.espp - p.wellbeing;
+    month.pay += p.espp;
     month.invested += p.espp;
     const day = dayOf(nextMonth(p.month)) - 1;
     const slip = (kind, shop, value, more) =>
       value &&
       items[kind].push({ key: `${p.month}:${shop}`, day, month: p.month, shop, account: '', value, ...more });
     slip('pay', 'ESPP, before your pay reached the bank', p.espp, { who: 'ESPP shares' });
-    slip('pay', 'Wellbeing, paid back with your pay', -p.wellbeing, { who: p.employer, wellbeing: true });
+    slip('pay', 'Your pay, without its wellbeing', -p.wellbeing, { who: p.employer });
+    slip('pay', 'Wellbeing, inside your pay', p.wellbeing, { who: 'Wellbeing' });
     slip('invested', 'ESPP, from your payslip', p.espp);
   }
 
@@ -410,41 +342,13 @@ export function report({ ledger, money = {}, today, from = -Infinity, only }) {
     left.set(r.category, (left.get(r.category) ?? 0) + r.own);
   }
   rest.categories = [...left].map(([name, own]) => ({ name, own })).sort((a, b) => b.own - a.own);
-  for (const c of categories.values()) c.own = c.bought - c.refunded - c.paidBack;
+  for (const c of categories.values()) c.own = c.bought - c.refunded;
 
   const everything = list.flatMap((x) => x.rows);
-  const people = new Map();
-  for (const r of everything.filter((x) => x.paidBack > 0)) {
-    const key = plain(r.by);
-    const p = people.get(key) ?? people.set(key, { name: r.by, amount: 0, times: 0 }).get(key);
-    p.amount += r.paidBack;
-    p.times++;
-  }
-
-  // Money that arrived after a purchase someone owes you, for the same amount. One deposit answers for one purchase.
-  const free = [...received].sort((a, b) => a.day - b.day);
-  const owed = everything
-    .filter((r) => r.due > 0)
-    .sort((a, b) => a.day - b.day)
-    .map((r) => {
-      const at = free.findIndex(
-        (d) => !r.not.includes(d.key) && d.amount === r.due && d.day >= r.day && d.day <= r.day + OWED_FOR,
-      );
-      return { ...r, arrived: at < 0 ? null : free.splice(at, 1)[0] };
-    });
-
   for (const list of Object.values(items)) list.sort((a, b) => b.day - a.day);
   return {
     items,
     blind,
-    owed: { rows: owed, total: owed.reduce((n, r) => n + r.due, 0) },
-    back: {
-      rows: everything.filter((r) => r.paidBack > 0).sort((a, b) => b.paidBack - a.paidBack || b.day - a.day),
-      people: [...people.values()].sort((a, b) => b.amount - a.amount),
-      unmatched: [...unmatched].reduce((n, [month, left]) => n + (months.has(month) ? left : 0), 0),
-    },
-    /** Purchases you have not said anything about, the dearest first. */
-    open: everything.filter((r) => !r.why && r.category !== 'Fees').sort(byCost),
     rows: everything,
     received: received.sort((a, b) => b.amount - a.amount),
     months: list,

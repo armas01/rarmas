@@ -1,7 +1,6 @@
 import { addSheet } from './add.js';
 import { accountPage } from './accountpage.js';
 import { accountsPage } from './accounts.js';
-import { applyAnswer } from './answers.js';
 import { bankName, learn } from './banks.js';
 import { shopKey } from './categories.js';
 import {
@@ -21,7 +20,7 @@ import {
 import { dollars, h, money, shortDay } from './dom.js';
 import { createEngine } from './engine.js';
 import { changedSince, closeMonth, todo } from './flow.js';
-import { flowsOf, personIn, sendersToAsk } from './flows.js';
+import { flowsOf, personIn } from './flows.js';
 import { completeness } from './insights.js';
 import { USABLE } from './institutions.js';
 import { applyLedger, isOf } from './ledger.js';
@@ -30,7 +29,6 @@ import { FLOWS, insidePage, savedPage, moneyPage, counted } from './moneypage.js
 import { SENT, shopsView, todoPage } from './pages.js';
 import { UNITS, spanOf, stepped, titleOf } from './periods.js';
 import { planOf } from './plan.js';
-import { paidBackView } from './reimbursed.js';
 import { coverage, monthOf, payCandidates, payerKey, report } from './report.js';
 import { inShort, settled, toLookFor, withReceipts } from './receipts.js';
 import { coverageGrid, depositSheet, plural, purchaseSheet } from './spend.js';
@@ -55,6 +53,15 @@ function loadProfile() {
   ({ state } = store.personal);
   today = dayNumber();
   learn(state.ledger?.banks);
+  countWhole();
+}
+/** Purchases used to be lowered by what was paid back. The months you had closed take the new figures once, without asking. */
+function countWhole() {
+  if (!state.money?.closed || state.money.whole || !current()) return;
+  const now = figures();
+  for (const { month } of changedSince(now))
+    Object.assign(state.money, closeMonth({ ...now, money: state.money }, month));
+  state.money.whole = true;
 }
 window.addEventListener('storage', (e) => {
   if (e.key === storageKey || e.key === null) block('Data changed in another tab. Reload before editing.');
@@ -81,22 +88,13 @@ function openPurchase(r, sent) {
   const sheet = purchaseSheet(r, {
     sent,
     close: () => sheet.close(),
-    save({ category, always, paidBack, by, notSpending, ownTo }) {
+    save({ category, always, notSpending, ownTo }) {
       sheet.close();
       decide(
         'Saved',
         (m) => {
           if (ownTo && always) return void ((m.ownTo ??= {})[shopKey(r.shop)] = true);
           if (notSpending || ownTo) return void ((m.notSpending ??= {})[r.key] = true);
-          if (paidBack !== null) {
-            for (const part of ['paidBack', 'backBy', 'mine', 'owed']) {
-              m[part] ??= {};
-              for (const k of r.keys) delete m[part][k];
-            }
-            if (paidBack) m.paidBack[r.key] = paidBack;
-            else m.mine[r.key] = true;
-            if (paidBack && by) m.backBy[r.key] = by;
-          }
           if (!category) return;
           m.category ??= {};
           for (const k of r.keys) delete m.category[k];
@@ -112,12 +110,13 @@ function openPurchase(r, sent) {
   sheet.showModal();
 }
 /** What you said you use, of what Saldo can read. Everything, until you say otherwise. */
-/** What a deposit was: money for you, yours already, your pay, or someone paying you back. */
+/** What a deposit was: money for you, yours already, or your pay. */
 function openDeposit(e) {
   const d = e.deposit;
   const key = payerKey(d.shop);
   const kept = state.money ?? {};
-  const was = e.keys.map((k) => kept.deposits?.[k]).find(Boolean) ?? kept.senders?.[key] ?? 'in';
+  const said = e.keys.map((k) => kept.deposits?.[k]).find(Boolean) ?? kept.senders?.[key];
+  const was = said === 'mine' ? 'mine' : 'in';
   const sheet = depositSheet(d, {
     name: e.who ?? (personIn(d.shop) || 'Name not printed'),
     kinds: SENT,
@@ -172,7 +171,6 @@ function figures() {
     data: { list: flows.list, closed, known: cover.known, gaps },
     every: flows.whole,
     report: report({ ...all, only: cover.closed }),
-    senders: sendersToAsk(flows, all.money),
   };
 }
 const needed = (now = figures()) => todo(now);
@@ -184,7 +182,7 @@ const close = (months) =>
 
 // Where you are. The address says it, so Back and a reload come to the same place.
 const at = { page: 'money', month: '', unit: 'M', path: [], account: '' };
-const showing = { step: '', all: false };
+const showing = { step: '', all: false, search: '' };
 function readPlace() {
   const [page, ...rest] = location.hash.slice(1).split('/').map(decodeURIComponent);
   Object.assign(at, {
@@ -412,34 +410,7 @@ function drawMoney(now) {
   const [flow, group] = at.path;
   const here = (x) => counted(now.data, months).includes(monthOf(x.day));
   if (flow === 'kept') return savedPage(app);
-  if (flow === 'back') {
-    const shown = report({ ...now, only: new Set(counted(now.data, months)) });
-    return [
-      h('h1', { class: 'spend' }, 'Paid back to you'),
-      paidBackView({
-        report: shown,
-        open: (r) => openPurchase(r),
-        decisions: now.money,
-        removeRule: (rule) => decide('Rule removed', (m) => (m.rules = m.rules.filter((r) => r !== rule))),
-      }),
-    ];
-  }
-  if (!flow) {
-    const owed = now.every.owed.total;
-    app.later =
-      owed > 0 &&
-      h(
-        'p',
-        { class: 'later' },
-        h(
-          'button',
-          { type: 'button', onclick: () => go({ path: ['back'] }) },
-          `${money(owed)} is owed to you`,
-        ),
-        ' and still counts as what you spent.',
-      );
-    return moneyPage(app);
-  }
+  if (!flow) return moneyPage(app);
   if (flow === 'spend' && group === 'Unclear' && at.path.length === 2)
     app.note = h(
       'section',
@@ -449,19 +420,7 @@ function drawMoney(now) {
     );
   const page = insidePage(app);
   if (flow === 'spend' && !group) {
-    const back = now.every.rows.filter((r) => here(r)).reduce((n, r) => n + r.paidBack, 0);
     page.push(
-      back > 0 &&
-        h(
-          'p',
-          { class: 'later' },
-          h(
-            'button',
-            { type: 'button', onclick: () => go({ path: ['back'] }) },
-            `${money(back)} was paid back to you`,
-          ),
-          ' and is already out of these figures.',
-        ),
       leftAside('Not counted as spending, because you said so', now.every.dismissed.filter(here), (r) =>
         decide('Counted again', (m) => {
           if (r.ownTo) delete m.ownTo?.[r.ownTo];
@@ -472,10 +431,8 @@ function drawMoney(now) {
   }
   if (flow === 'in' && !group)
     page.push(
-      leftAside(
-        'Not counted: it pays you back, or it was already yours',
-        [...now.flows.back, ...now.flows.mine].filter(here),
-        (d) => openDeposit({ deposit: d, keys: d.keys, key: d.key }),
+      leftAside('Not counted, because it was already yours', now.flows.mine.filter(here), (d) =>
+        openDeposit({ deposit: d, keys: d.keys, key: d.key }),
       ),
     );
   return page;
@@ -499,64 +456,7 @@ function drawTodo(now) {
     candidates: payCandidates(state.ledger.movements),
     choosePay: (payers) => decide(payers.length ? 'Pay found' : 'Saved', (m) => (m.payers = payers)),
     nameShop,
-    senders: now.senders,
-    nameSender: (key, as) =>
-      decide('Saved', (m) => {
-        const keys = now.flows.list
-          .filter((e) => e.deposit && payerKey(e.deposit.shop) === key)
-          .flatMap((e) => e.keys);
-        sayDeposit(m, { keys, key, as, always: true });
-      }),
-    arrived: (r, yes) =>
-      decide(yes ? 'Paid back' : 'Still owed', (m) => {
-        if (yes) for (const k of r.arrived.keys) (m.deposits ??= {})[k] = 'back';
-        if (yes)
-          Object.assign(
-            m,
-            applyAnswer(m, [r], {
-              set: [{ key: r.key, keys: r.keys, amount: r.due, by: r.by }],
-              mine: [],
-              rules: [],
-            }),
-          );
-        else {
-          const mine = r.keys.map((k) => m.owed[k]).find(Boolean);
-          mine.not = [...(mine.not ?? []), r.arrived.key];
-        }
-      }),
-    review: reviewing(now),
   });
-}
-const answering = { says: '', before: null };
-/** The ten-at-a-time review of what was paid back. */
-function reviewing(now) {
-  const { report: whole, money: decisions } = now;
-  const change = async (next, says, before) => {
-    state.money = next;
-    Object.assign(answering, { says, before });
-    await finish('Saved');
-    ($('#answer') ?? $('.said button'))?.focus();
-  };
-  return {
-    report: whole,
-    decisions,
-    state: answering,
-    open: (r) => openPurchase(r),
-    decide(next, answer) {
-      const gained = report({ ...now, only: now.cover.closed, money: next });
-      const byRule =
-        gained.back.rows.filter((r) => r.why === 'rule').length -
-        whole.back.rows.filter((r) => r.why === 'rule').length;
-      const rule = answer.rules.length
-        ? `Rule saved: it covers ${byRule} ${byRule === 1 ? 'purchase' : 'purchases'} so far`
-        : '';
-      const says = [answer.says, rule, `Paid back in all: ${money(gained.total.paidBack)}`]
-        .filter(Boolean)
-        .join('. ');
-      change(next, `${says}.`, decisions);
-    },
-    undo: () => change(answering.before, '', null),
-  };
 }
 const SHOWN = 60;
 const plainText = (s) =>
@@ -570,6 +470,7 @@ function searchView() {
   const list = h('ul', { class: 'rows' });
   const count = h('p', { class: 'quiet', role: 'status' });
   const show = () => {
+    showing.search = input.value; // a page drawn again, or come back to, still has it
     const words = plainText(input.value.trim());
     const digits = words.replace(/[$.\s]/g, '');
     const hits = rows.filter(
@@ -611,6 +512,7 @@ function searchView() {
     id: 'search',
     autocomplete: 'off',
     placeholder: 'A shop, a person or an amount',
+    value: showing.search,
     oninput: show,
   });
   show();

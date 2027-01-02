@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { said } from './said.mjs';
-import { applyAnswer, readAnswer } from '../../app/answers.js';
 import { changedSince, closeMonth, todo, unclearShops } from '../../app/flow.js';
 import { coverage, report } from '../../app/report.js';
 
@@ -75,7 +74,6 @@ test('what changes the figures most is asked first', () => {
     [
       ['locked', 2],
       ['pay', 1],
-      ['back', 2],
       ['unclear', 1],
     ],
   );
@@ -83,15 +81,13 @@ test('what changes the figures most is asked first', () => {
 
 test('nothing left to ask is an empty list', () => {
   const b = buy('2026-11-05', 90000, 'JUMBO');
-  assert.deepEqual(todo(look([pay(), b], { ...PAYERS, mine: { [b.key]: true } })), []);
+  assert.deepEqual(todo(look([pay(), b], { ...PAYERS })), []);
   assert.deepEqual(todo(look([pay()], { payers: [] })), [], '“none of these” is an answer');
 });
 
 test('small things are not worth asking about', () => {
   const big = buy('2026-11-05', 1000000, 'JUMBO');
-  const list = todo(
-    look([pay(), big, buy('2026-11-06', 900, 'ZZZ')], { ...PAYERS, mine: { [big.key]: true } }),
-  );
+  const list = todo(look([pay(), big, buy('2026-11-06', 900, 'ZZZ')], { ...PAYERS }));
   assert.deepEqual(list, []);
 });
 
@@ -129,45 +125,6 @@ test('unclear shops come grouped, the dearest first', () => {
       ['yyy', 1, 50],
     ],
   );
-});
-
-test('owed to you: still your spend until it arrives, then it is crossed off', () => {
-  const dinner = buy('2026-11-05', 60000, 'RESTAURANT'),
-    taxi = buy('2026-11-06', 9000, 'UBER');
-  const s = look([pay(), dinner, taxi], PAYERS);
-  const answer = readAnswer('1: 40k owed by Ana', s.report.open);
-  const money = applyAnswer(s.money, s.report.open, answer);
-  const then = look([pay(), dinner, taxi], money);
-  assert.deepEqual(
-    [then.report.total.paidBack, then.report.owed.total, then.report.open.length],
-    [0, 40000, 1],
-  );
-  assert.deepEqual(
-    then.report.owed.rows.map((r) => [r.key, r.due, r.by, r.arrived]),
-    [[dinner.key, 40000, 'Ana', null]],
-  );
-  const ana = m('2026-11-20', 'transfer', 40000, { shop: 'Ana Soto' });
-  const arrived = look([pay(), dinner, taxi, ana], money);
-  assert.equal(arrived.report.owed.rows[0].arrived.key, ana.key);
-  assert.equal(todo(arrived)[0].kind, 'arrived');
-  const settled = look(
-    [pay(), dinner, taxi, ana],
-    applyAnswer(money, [dinner], {
-      set: [{ key: dinner.key, keys: dinner.keys, amount: 40000, by: 'Ana' }],
-      mine: [],
-      owed: [],
-      rules: [],
-    }),
-  );
-  assert.deepEqual([settled.report.total.paidBack, settled.report.owed.total], [40000, 0]);
-});
-
-test('one deposit cannot pay back two purchases', () => {
-  const a = buy('2026-11-05', 5000, 'UNO'),
-    b = buy('2026-11-06', 5000, 'DOS');
-  const money = { ...PAYERS, owed: { [a.key]: { amount: 5000, by: '' }, [b.key]: { amount: 5000, by: '' } } };
-  const r = look([a, b, m('2026-11-10', 'transfer', 5000, { shop: 'Ana' })], money).report;
-  assert.equal(r.owed.rows.filter((x) => x.arrived).length, 1);
 });
 
 test('only closed months are analysed, and a month closes by itself when every statement is in', () => {
@@ -268,24 +225,6 @@ test('a month with no closing date is not missing when the statements meet', () 
   assert.equal(over.cover.closed.has('2026-11'), true);
 });
 
-test('purchases are asked about one month at a time, and only those that weigh', () => {
-  const s = look(
-    [
-      pay(),
-      buy('2026-11-05', 500000, 'JUMBO'),
-      buy('2026-11-06', 400, 'JUMBO'),
-      buy('2026-10-05', 90000, 'JUMBO'),
-      buy('2026-10-06', 80000, 'JUMBO'),
-    ],
-    PAYERS,
-  );
-  const back = todo(s).find((t) => t.kind === 'back');
-  assert.deepEqual([back.month, back.count], ['2026-11', 1]);
-  const mine = Object.fromEntries(s.report.open.filter((r) => r.own === 500000).map((r) => [r.key, true]));
-  const then = todo(look(s.ledger.movements, { ...PAYERS, mine })).find((t) => t.kind === 'back');
-  assert.deepEqual([then.month, then.count], ['2026-10', 2]);
-});
-
 test('each day’s spending adds up to the month', () => {
   const s = look(
     [
@@ -306,7 +245,7 @@ test('each day’s spending adds up to the month', () => {
 
 test('a closed month says when it changed afterwards', () => {
   const b = buy('2026-11-05', 90000, 'JUMBO');
-  const answered = { ...PAYERS, mine: { [b.key]: true } };
+  const answered = { ...PAYERS };
   const s = look([pay(), b], answered);
   const money = closeMonth(s, '2026-11');
   assert.deepEqual(changedSince({ ...s, money }), []);
